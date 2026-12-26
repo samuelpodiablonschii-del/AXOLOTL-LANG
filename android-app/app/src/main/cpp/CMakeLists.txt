@@ -12,7 +12,13 @@ target_compile_options(trg PRIVATE
     -Wall
     -Wextra
     -Wno-unused-parameter
-    "$<$<CONFIG:Debug>:-O0;-g0>"
-    "$<$<NOT:$<CONFIG:Debug>>:-O2>"
+    "$<$<CONFIG:Debug>:-Os;-g0>"
+    "$<$<NOT:$<CONFIG:Debug>>:-Os>"
+    -ffunction-sections
+    -fdata-sections
+    "$<$<CXX_COMPILER_ID:Clang>:-fno-unwind-tables;-fno-asynchronous-unwind-tables>"
+    "$<$<CXX_COMPILER_ID:GNU>:-fno-unwind-tables;-fno-asynchronous-unwind-tables>"
+
 )
+target_link_options(trg PRIVATE "-Wl,--gc-sections")
 target_link_libraries(trg PRIVATE log)
