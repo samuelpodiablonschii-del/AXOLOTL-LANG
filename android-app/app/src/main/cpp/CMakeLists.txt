@@ -11,10 +11,11 @@ target_compile_options(trg PRIVATE
     -Wall
     -Wextra
     -Wno-unused-parameter
-    "$<$<CONFIG:Debug>:-Os;-g0>"
-    "$<$<NOT:$<CONFIG:Debug>>:-Os>"
+    "$<$<CONFIG:Debug>:-Oz;-g0>"
+    "$<$<NOT:$<CONFIG:Debug>>:-Oz>"
+    -flto
     -ffunction-sections
     -fdata-sections
 )
-target_link_options(trg PRIVATE "-Wl,--gc-sections")
+target_link_options(trg PRIVATE "-Wl,--gc-sections" "-Wl,--strip-all" "-flto")
 target_link_libraries(trg PRIVATE log)
