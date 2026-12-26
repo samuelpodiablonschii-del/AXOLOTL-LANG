@@ -286,6 +286,8 @@ num score
 word player = "Alex"
 toggle ready = true
 color gray = #333333
+unit panel_height = 15vh
+unit player_x = 20vw
 
 say "Player:" player "Score:" score
 ask "What is your name?" player
