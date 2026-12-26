@@ -477,6 +477,15 @@ struct PhysicsBody {
     double squishScaleY = 1.0;
     double squishVelocityX = 0.0;
     double squishVelocityY = 0.0;
+    // Material properties used by squishy bodies and object declarations.
+    double toughness = 1.0;
+    double durability = 100.0;
+    double fragmentation = 0.0;
+    double fragmentMax = 100.0;
+    double fragmentMin = 1.0;
+    double smoothness = 1.0;
+    int maxSides = 12;
+    int minSides = 3;
 };
 
 
@@ -8996,6 +9005,71 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             } else if (members.empty() && validEnum) {
                 reportError(i + 1, "enum must contain at least one member", tokens[1]);
             }
+            i = close;
+            continue;
+        }
+
+        // Core object instances: object NAME ( property value ... ).
+        // This is intentionally separate from record/new and leaves legacy UI syntax untouched.
+        if (cmd == "object") {
+            std::size_t open = 0, close = 0;
+            const bool headerShape = tokens.size() == 2 || (tokens.size() == 3 && tokens[2] == "(");
+            if (!headerShape || !validName(tokens[1]) || !findBlock(program, i, end, open, close, blockIndex)) {
+                reportError(i + 1, "use object NAME ( property value )", tokens.size() > 1 ? tokens[1] : "");
+                continue;
+            }
+            bool validObject = true;
+            for (std::size_t row = open + 1; row < close; ++row) {
+                const std::string propertyLine = trim(program[row]);
+                if (propertyLine.empty()) continue;
+                const auto property = tokenize(propertyLine);
+                if (property.size() < 2 || !validName(property[0])) {
+                    reportError(row + 1, "object properties use: property value");
+                    validObject = false;
+                    continue;
+                }
+                std::string raw;
+                for (std::size_t part = 1; part < property.size(); ++part) {
+                    if (!raw.empty()) raw += ' ';
+                    raw += property[part];
+                }
+                std::string numeric = raw;
+                bool percentage = false;
+                if (!numeric.empty() && numeric.back() == '%') {
+                    percentage = true;
+                    numeric.pop_back();
+                }
+                const std::string key = tokens[1] + "." + property[0];
+                const std::string lowered = lower(raw);
+                double number = 0.0;
+                if (lowered == "true" || lowered == "false") {
+                    variables[key] = lowered == "true";
+                    types[key] = "toggle";
+                } else if (evaluateExpression(numeric, variables, number) && std::isfinite(number)) {
+                    variables[key] = number;
+                    types[key] = "num";
+                } else {
+                    variables[key] = valueFor(raw, variables);
+                    types[key] = "word";
+                }
+
+                // If this object names an existing physics body, synchronize its
+                // material properties and dimensions with the physics runtime.
+                auto bodyIt = physicsBodies.find(tokens[1]);
+                if (bodyIt != physicsBodies.end()) {
+                    PhysicsBody& body = bodyIt->second;
+                    const std::string field = lower(property[0]);
+                    if (field == "toughness" && types[key] == "num") body.toughness = number;
+                    else if (field == "durability" && types[key] == "num") body.durability = number;
+                    else if (field == "fragmentation" && types[key] == "num") body.fragmentation = number;
+                    else if (field == "fragment-max" && types[key] == "num") body.fragmentMax = number;
+                    else if (field == "fragment-min" && types[key] == "num") body.fragmentMin = number;
+                    else if (field == "smoothness" && types[key] == "num") body.smoothness = number;
+                    else if (field == "max-sides" && types[key] == "num") body.maxSides = static_cast<int>(number);
+                    else if (field == "min-sides" && types[key] == "num") body.minSides = static_cast<int>(number);
+                }
+            }
+            if (!validObject) reportError(i + 1, "object was created with invalid properties");
             i = close;
             continue;
         }
