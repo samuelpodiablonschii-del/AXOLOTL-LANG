@@ -45,6 +45,7 @@
 #include "TRG-Art.h"
 #include "TRG-Audio.h"
 #include "TRG-Memory.h"
+#include "TRG-Memory-Variant.h"
 #include "TRG-PixelBuffer.h"
 #include "trg-game-engine/include/trg_game_engine.h"
 #include "trg-game-engine/src/trg_game_engine.cpp"
@@ -476,6 +477,15 @@ struct PhysicsBody {
     double squishScaleY = 1.0;
     double squishVelocityX = 0.0;
     double squishVelocityY = 0.0;
+    // Material properties used by squishy bodies and object declarations.
+    double toughness = 1.0;
+    double durability = 100.0;
+    double fragmentation = 0.0;
+    double fragmentMax = 100.0;
+    double fragmentMin = 1.0;
+    double smoothness = 1.0;
+    int maxSides = 12;
+    int minSides = 3;
 };
 
 
@@ -1133,6 +1143,8 @@ struct TrgTryDepthGuard {
     TrgTryDepthGuard& operator=(const TrgTryDepthGuard&) = delete;
 };
 std::chrono::steady_clock::time_point uiStart;
+std::atomic<double> trgCurrentFps{0.0};
+std::chrono::steady_clock::time_point trgLastPaintAt{};
 std::mt19937 trgRandomEngine(std::random_device{}());
 bool uiEntityBounds(const std::string& name, double& x, double& y, double& width, double& height);
 void refreshCollisionWatches(Vars& variables, Types& types);
@@ -2093,6 +2105,8 @@ void showDesktopDictionary(HWND owner) {
         L"  pointer HANDLE -> RESULT | offset HANDLE BYTES -> RESULT | read HANDLE TYPE -> RESULT\r\n"
         L"  offset HANDLE BYTES -> RESULT | read HANDLE TYPE -> RESULT | write HANDLE TYPE VALUE\r\n"
         L"  copy SOURCE DEST SIZE | memory_size HANDLE -> RESULT | memory_address HANDLE -> RESULT\r\n\r\n"
+        L"  variant_write HANDLE TYPE VALUE | variant_read HANDLE -> RESULT\r\n"
+        L"  variant_type HANDLE -> RESULT (word, num, toggle, f32/f64, i/u1..256)\r\n\r\n"
         L"TEXT PATTERNS AND COMPRESSION\r\n"
         L"  add (regex): regex match|search TEXT PATTERN RESULT\r\n"
         L"  regex replace TEXT PATTERN REPLACEMENT RESULT\r\n"
@@ -3572,6 +3586,17 @@ static bool evaluateCodeVariableNumber(const std::string& expression, Vars& vari
     return foundSay;
 }
 
+static bool evaluateConditionNumber(const std::string& expression, Vars& variables, double& result) {
+    std::string numeric = trim(expression);
+    const std::string lowered = lower(numeric);
+    // `fps` is a live global variable; only strip the suffix from literals such as 30fps.
+    if (lowered != "fps" && lowered.size() > 3 && lowered.compare(lowered.size() - 3, 3, "fps") == 0) {
+        numeric = trim(numeric.substr(0, numeric.size() - 3));
+        if (numeric.empty()) return false;
+    }
+    return evaluateExpression(numeric, variables, result);
+}
+
 static bool evaluateConditionNode(const std::shared_ptr<const TrgConditionNode>& node,
                                   Vars& variables, const Types* types = nullptr) {
     if (!node) return false;
@@ -3586,8 +3611,8 @@ static bool evaluateConditionNode(const std::shared_ptr<const TrgConditionNode>&
             return !evaluateConditionNode(node->left, variables, types);
         case TrgConditionNode::Kind::Compare: {
             double leftNumber = 0.0, rightNumber = 0.0;
-            if ((evaluateCodeVariableNumber(node->leftText, variables, types, leftNumber) || evaluateExpression(node->leftText, variables, leftNumber)) &&
-                (evaluateCodeVariableNumber(node->rightText, variables, types, rightNumber) || evaluateExpression(node->rightText, variables, rightNumber))) {
+            if ((evaluateCodeVariableNumber(node->leftText, variables, types, leftNumber) || evaluateConditionNumber(node->leftText, variables, leftNumber)) &&
+                (evaluateCodeVariableNumber(node->rightText, variables, types, rightNumber) || evaluateConditionNumber(node->rightText, variables, rightNumber))) {
                 if (node->operation == "==" || node->operation == "=") return leftNumber == rightNumber;
                 if (node->operation == "!=") return leftNumber != rightNumber;
                 if (node->operation == "<=") return leftNumber <= rightNumber;
@@ -5336,7 +5361,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 #endif
 
-        // Expose the interpreter's cumulative diagnostics count to TRG code.
+        // Expose live runtime globals to every executing TRG block.
+        variables["fps"] = trgCurrentFps.load(std::memory_order_relaxed);
+        types["fps"] = "num";
         variables["error_count"] = static_cast<double>(errorCount);
         types["error_count"] = "num";
         const std::string& sourceLine = blockIndex->trimmedLine(i);
@@ -8982,6 +9009,71 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
+        // Core object instances: object NAME ( property value ... ).
+        // This is intentionally separate from record/new and leaves legacy UI syntax untouched.
+        if (cmd == "object") {
+            std::size_t open = 0, close = 0;
+            const bool headerShape = tokens.size() == 2 || (tokens.size() == 3 && tokens[2] == "(");
+            if (!headerShape || !validName(tokens[1]) || !findBlock(program, i, end, open, close, blockIndex)) {
+                reportError(i + 1, "use object NAME ( property value )", tokens.size() > 1 ? tokens[1] : "");
+                continue;
+            }
+            bool validObject = true;
+            for (std::size_t row = open + 1; row < close; ++row) {
+                const std::string propertyLine = trim(program[row]);
+                if (propertyLine.empty()) continue;
+                const auto property = tokenize(propertyLine);
+                if (property.size() < 2 || !validName(property[0])) {
+                    reportError(row + 1, "object properties use: property value");
+                    validObject = false;
+                    continue;
+                }
+                std::string raw;
+                for (std::size_t part = 1; part < property.size(); ++part) {
+                    if (!raw.empty()) raw += ' ';
+                    raw += property[part];
+                }
+                std::string numeric = raw;
+                bool percentage = false;
+                if (!numeric.empty() && numeric.back() == '%') {
+                    percentage = true;
+                    numeric.pop_back();
+                }
+                const std::string key = tokens[1] + "." + property[0];
+                const std::string lowered = lower(raw);
+                double number = 0.0;
+                if (lowered == "true" || lowered == "false") {
+                    variables[key] = lowered == "true";
+                    types[key] = "toggle";
+                } else if (evaluateExpression(numeric, variables, number) && std::isfinite(number)) {
+                    variables[key] = number;
+                    types[key] = "num";
+                } else {
+                    variables[key] = valueFor(raw, variables);
+                    types[key] = "word";
+                }
+
+                // If this object names an existing physics body, synchronize its
+                // material properties and dimensions with the physics runtime.
+                auto bodyIt = physicsBodies.find(tokens[1]);
+                if (bodyIt != physicsBodies.end()) {
+                    PhysicsBody& body = bodyIt->second;
+                    const std::string field = lower(property[0]);
+                    if (field == "toughness" && types[key] == "num") body.toughness = number;
+                    else if (field == "durability" && types[key] == "num") body.durability = number;
+                    else if (field == "fragmentation" && types[key] == "num") body.fragmentation = number;
+                    else if (field == "fragment-max" && types[key] == "num") body.fragmentMax = number;
+                    else if (field == "fragment-min" && types[key] == "num") body.fragmentMin = number;
+                    else if (field == "smoothness" && types[key] == "num") body.smoothness = number;
+                    else if (field == "max-sides" && types[key] == "num") body.maxSides = static_cast<int>(number);
+                    else if (field == "min-sides" && types[key] == "num") body.minSides = static_cast<int>(number);
+                }
+            }
+            if (!validObject) reportError(i + 1, "object was created with invalid properties");
+            i = close;
+            continue;
+        }
+
         const bool recordDefinition = cmd == "struct" || cmd == "class" ||
             (cmd == "record" && (tokens.size() == 2 || (tokens.size() == 3 && tokens[2] == "(")));
         if (recordDefinition) {
@@ -12623,7 +12715,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "alloc" || cmd == "resize" || cmd == "free" || cmd == "pointer" || cmd == "offset" ||
             cmd == "read" || cmd == "write" || cmd == "copy" ||
-            cmd == "memory_size" || cmd == "memory_address") {
+            cmd == "memory_size" || cmd == "memory_address" || cmd == "variant_write" || cmd == "variant_read" || cmd == "variant_type") {
             if (!memoryEnabled) { reportError(i + 1, "memory commands need add (memory)"); continue; }
             auto resultName = [&](std::size_t plainIndex, std::size_t arrowIndex, std::string& out) {
                 if (tokens.size() == plainIndex && validName(tokens[plainIndex - 1])) { out = tokens[plainIndex - 1]; return true; }
@@ -12731,6 +12823,22 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (!trg::memory::address(valueFor(tokens[1], variables), address, error)) { reportError(i + 1, error); continue; }
                     variables[result] = std::to_string(static_cast<unsigned long long>(address)); types[result] = "word";
                 }
+                continue;
+            }
+            if (cmd == "variant_write") {
+                if (tokens.size() != 4) { reportError(i + 1, "use variant_write HANDLE TYPE VALUE"); continue; }
+                const std::string type = lower(tokens[2]);
+                if (!trg::memory::variantWrite(valueFor(tokens[1], variables), type, valueFor(tokens[3], variables), error)) { reportError(i + 1, error); continue; }
+                continue;
+            }
+            if (cmd == "variant_read" || cmd == "variant_type") {
+                if (!resultName(3, 4, result)) { reportError(i + 1, "use " + cmd + " HANDLE -> RESULT"); continue; }
+                trg::memory::VariantValue value;
+                if (!trg::memory::variantRead(valueFor(tokens[1], variables), value, error)) { reportError(i + 1, error); continue; }
+                if (cmd == "variant_type") { variables[result] = value.type; types[result] = "word"; }
+                else if (trg::memory::isIntegerType(value.type) || value.type == "word") { variables[result] = value.value; types[result] = "word"; }
+                else if (value.type == "toggle") { variables[result] = value.value == "true"; types[result] = "toggle"; }
+                else { double numeric = 0; if (!parseNumber(value.value, numeric)) { reportError(i + 1, "stored numeric variant is invalid"); continue; } variables[result] = numeric; types[result] = "num"; }
                 continue;
             }
         }
@@ -20310,6 +20418,17 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         return 0;
     }
     if (message == WM_PAINT) {
+        const auto paintNow = std::chrono::steady_clock::now();
+        if (trgLastPaintAt.time_since_epoch().count() != 0) {
+            const double seconds = std::chrono::duration<double>(paintNow - trgLastPaintAt).count();
+            if (seconds > 0.0001) {
+                const double measured = std::min(1000.0, 1.0 / seconds);
+                const double previous = trgCurrentFps.load(std::memory_order_relaxed);
+                trgCurrentFps.store(previous > 0.0 ? previous * 0.8 + measured * 0.2 : measured,
+                                    std::memory_order_relaxed);
+            }
+        }
+        trgLastPaintAt = paintNow;
         PAINTSTRUCT paint;
         HDC dc = BeginPaint(window, &paint);
         RECT client;
@@ -22142,10 +22261,3 @@ int main(int argc, char** argv) {
 #endif
 #endif
 #endif
-
-MEMORY VARIANTS
-  variant_write HANDLE TYPE VALUE   Store a tagged value in a memory slot
-  variant_read HANDLE -> RESULT     Read using the stored type tag
-  variant_type HANDLE -> RESULT     Return the active type name
-  Types: word, num, toggle, f32/f64, and signed/unsigned i1 through i256.
-  Wide integers are exact decimal words, not floating-point numbers.
