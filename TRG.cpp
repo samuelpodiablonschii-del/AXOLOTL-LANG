@@ -20738,8 +20738,11 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                          uiDefaults, taskFlow, task.manualMode, task.uiMode, task.blockIndex.get());
             taskExecuted = true;
             if (taskFlow.stopped) { everyTasks.clear(); break; }
-            if (taskFlow.broke) everyTasks.erase(everyTasks.begin() + static_cast<std::ptrdiff_t>(index));
-            else ++index;
+            // A scheduled while ends on break or return; sibling sync tasks remain active.
+            if (taskFlow.broke || taskFlow.returned)
+                everyTasks.erase(everyTasks.begin() + static_cast<std::ptrdiff_t>(index));
+            else
+                ++index;
         }
         const bool animationsFinished = std::all_of(uiAnimations.begin(), uiAnimations.end(),
             [&](const UiAnimation& animation) { return elapsed >= animation.startTime + animation.duration; });
