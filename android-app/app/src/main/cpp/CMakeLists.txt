@@ -16,8 +16,6 @@ target_compile_options(trg PRIVATE
     "$<$<NOT:$<CONFIG:Debug>>:-Os>"
     -ffunction-sections
     -fdata-sections
-    "$<$<CXX_COMPILER_ID:Clang>:-fno-unwind-tables;-fno-asynchronous-unwind-tables>"
-    "$<$<CXX_COMPILER_ID:GNU>:-fno-unwind-tables;-fno-asynchronous-unwind-tables>"
 
 )
 target_link_options(trg PRIVATE "-Wl,--gc-sections")
