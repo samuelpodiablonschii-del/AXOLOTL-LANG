@@ -93,6 +93,7 @@ static std::vector<TestCase> make_tests() {
     return {
         {"beginner_syntax.trg", {"TRG_BEGINNER_TESTS_PASSED"}},
         {"syntax_consistency.trg", {"TRG_SYNTAX_CONSISTENCY_PASSED"}},
+        {"unit_variables.trg", {"TRG_UNIT_VARIABLES_PASSED"}},
         {"strict_say_identifiers.trg", {"Hello Sam", "WARNING line 3: unknown identifier", "WARNING line 4: unknown identifier", "did you mean 'name'?", "literal wsup", "Sam", "25"}},
         {"decimal_arithmetic.trg", {"TRG_DOUBLE_PRECISION_PASSED", "0.12345678901234566"}},
         {"language_design.trg", {"TRG_LANGUAGE_DESIGN_PASSED"}},
