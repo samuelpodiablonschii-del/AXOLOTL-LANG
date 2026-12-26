@@ -6642,7 +6642,7 @@ public final class MainActivity extends Activity {
                 float maxWidth = Math.max(dp(40), width - dp(36));
                 int maxRows = Math.max(1, (int) ((height - y - dp(16)) / lineHeight));
                 ArrayList<String> consoleRows = new ArrayList<>();
-                String[] sourceRows = consoleText.replace("\\r", "").split("\\n", -1);
+                String[] sourceRows = consoleText.replace("\r", "").split("\n", -1);
                 for (String sourceRow : sourceRows) {
                     if (sourceRow.isEmpty()) {
                         consoleRows.add("");
