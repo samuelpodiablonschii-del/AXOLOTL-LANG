@@ -2599,7 +2599,7 @@ bool findBlock(const std::vector<std::string>& program,std::size_t start,
 }
 
 Defaults standardDefaults() {
-    return {{"num", "0"}, {"word", "none"}, {"color", "#FFFFFFFF"}, {"toggle", "false"}};
+    return {{"num", "0"}, {"word", "none"}, {"color", "#FFFFFFFF"}, {"toggle", "false"}, {"unit", "0"}};
 }
 
 std::vector<std::string> tokenize(const std::string& text) {
@@ -8936,6 +8936,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (type == "color") {
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(value, red, green, blue)) { reportError(i + 1, "set color needs a valid color", value); continue; }
+                    variables[tokens[1]] = value;
+                } else if (type == "unit") {
+                    double measurement = 0;
+                    if (!parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "set needs a valid measurement", value); continue; }
                     variables[tokens[1]] = value;
                 } else if (type == "list" || type == "num_array" || type == "stack" ||
                            type == "queue" || type == "dictionary" || type == "set") {
@@ -15362,7 +15366,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         }
 
         
-        if (cmd == "word" || cmd == "num" || cmd == "toggle" || cmd == "color" || cmd == "code") {
+        if (cmd == "word" || cmd == "num" || cmd == "toggle" || cmd == "color" || cmd == "unit" || cmd == "code") {
             if (tokens.size() < 2 || !validName(tokens[1])) {
                 reportError(i + 1, "invalid declaration", tokens.size() > 1 ? tokens[1] : "");
                 continue;
@@ -15463,6 +15467,9 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 } else if (cmd == "color") {
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(value, red, green, blue)) { reportError(i + 1, "color must be #RRGGBB or 0xRRGGBB", value); continue; }
+                } else if (cmd == "unit") {
+                    double measurement = 0;
+                    if (!parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "invalid measurement", rawValue); continue; }
                 }
             }
             if (cmd == "num") { double numeric = 0; parseNumber(value, numeric); variables[name] = numeric; }
@@ -18637,6 +18644,10 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 } else if (type == "color") {
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(value, red, green, blue)) { reportError(i + 1, "invalid color", value); continue; }
+                    variables[name] = value;
+                } else if (type == "unit") {
+                    double measurement = 0;
+                    if (!parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "invalid measurement", rawValue); continue; }
                     variables[name] = value;
                 } else {
                     const std::vector<std::string> valueTokens = tokenize(rawValue);
