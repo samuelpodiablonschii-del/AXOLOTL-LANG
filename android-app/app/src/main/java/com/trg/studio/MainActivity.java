@@ -2107,7 +2107,7 @@ public final class MainActivity extends Activity {
         if (assignmentEquals >= 0 && !currentIsQuoted) {
             String prefix = current.toLowerCase(Locale.ROOT);
             java.util.regex.Pattern declaration = java.util.regex.Pattern.compile(
-                    "^\\s*(?:num|word|toggle|color|list|dictionary|queue|stack|code|art)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+                    "^\\s*(?:num|word|toggle|color|unit|list|dictionary|queue|stack|code|art)\\s+([A-Za-z_][A-Za-z0-9_]*)",
                     java.util.regex.Pattern.CASE_INSENSITIVE);
             HashSet<String> declaredVariables = new HashSet<>();
             for (String sourceLine : source.split("\\n")) {
@@ -4798,6 +4798,8 @@ public final class MainActivity extends Activity {
             }
             String text = source.toString();
             HashSet<String> knownCommands = new HashSet<>(BASE_COMMANDS);
+            knownCommands.add("unit");
+            knownCommands.add("sync");
             for (String sourceLine : text.split("\n")) {
                 String[] declaration = sourceLine.trim().split("\\s+");
                 if (declaration.length >= 2 && declaration[0].equalsIgnoreCase("define")) knownCommands.add(declaration[1].toLowerCase(Locale.ROOT));
