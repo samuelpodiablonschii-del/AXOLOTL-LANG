@@ -2067,8 +2067,8 @@ void showDesktopDictionary(HWND owner) {
         L"  add (data): data load/save/show, filter, sort, unique, and numeric statistics\r\n"
         L"  add (all) enables the built-in libraries.\r\n\r\n"
         L"DEFAULTS AND MANUAL REGISTERS\r\n"
-        L"  default num|word|toggle|color VALUE  Change a type's default value\r\n"
-        L"  add (manual): register NAME [num|word|toggle|color]\r\n"
+        L"  default num|word|toggle|color|unit VALUE  Change a type's default value\r\n"
+        L"  add (manual): register NAME [num|word|toggle|color|unit]\r\n"
         L"  registry NAME [TYPE]        Alias for register\r\n"
         L"  move NAME VALUE             Assign a manual register\r\n"
         L"  add|subtract|multiply|divide NAME VALUE  Numeric register arithmetic\r\n"
@@ -16159,7 +16159,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (cmd == "register" || cmd == "registry") {
                 const std::string name = tokens.size() > 1 ? unbraced(tokens[1]) : "";
                 if (tokens.size() < 2 || tokens.size() > 3 || !validName(name)) {
-                    reportError(i + 1, "use register NAME [num|word|toggle|color]");
+                    reportError(i + 1, "use register NAME [num|word|toggle|color|unit]");
                     continue;
                 }
                 const std::string type = tokens.size() == 3 ? tokens[2] : "num";
