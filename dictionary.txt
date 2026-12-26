@@ -1855,3 +1855,29 @@ FPS GLOBAL
   FPS literals use the fps suffix, such as 30fps; they are numeric measurements, not text.
   The value is refreshed from desktop paint timing and exposed to each executing TRG block.
   A runtime without an active frame-render callback may report 0 until frames are measured.
+
+
+# Core objects
+
+Create a named object with bare property/value lines. No equals sign is used:
+
+```trg
+object rock (
+    toughness 4
+    durability 80
+    fragmentation 5
+    fragment-max 30%
+    fragment-min 2%
+    smoothness 5
+    max-sides 6
+    min-sides 3
+    h 6
+    w 10
+)
+```
+
+Properties are available as qualified values such as `rock.toughness`, `rock.h`, and `rock.w`. Numeric values and percentages are stored as numbers (the percent sign is syntax, not a fractional conversion); `true` and `false` become toggles; other values are words. Objects are a core language feature and are not restricted to the squishy library. Existing `record` / `new` declarations remain supported.
+
+When an object is declared with the same name as an existing physics body, the material fields `toughness`, `durability`, `fragmentation`, `fragment-max`, `fragment-min`, `smoothness`, `max-sides`, and `min-sides` are copied into that body's material settings. This adds material data plumbing; automatic break-apart fragment simulation is not yet implemented.
+
+Legacy UI declarations and commands are unchanged.
