@@ -15418,7 +15418,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     if (declaration.size() >= 2 &&
                         (lower(declaration[0]) == "word" || lower(declaration[0]) == "num" ||
                          lower(declaration[0]) == "toggle" || lower(declaration[0]) == "color" ||
-                         lower(declaration[0]) == "list" || lower(declaration[0]) == "dictionary")) {
+                         lower(declaration[0]) == "unit" || lower(declaration[0]) == "list" || lower(declaration[0]) == "dictionary")) {
                         function.declaredLocals.insert(declaration[1]);
                     } else if (declaration.size() >= 5 && lower(declaration[0]) == "for" &&
                                lower(declaration[1]) == "each" && validName(declaration[2])) {
