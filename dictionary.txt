@@ -132,7 +132,8 @@ FLOW CONTROL AND FUNCTIONS
   case
   default
   if
-  while — preferred condition-controlled loop keyword
+  while — condition-controlled loop with no fixed iteration cap
+  sync — run multiple while sections as independent frame tasks
   every
   for
   break
