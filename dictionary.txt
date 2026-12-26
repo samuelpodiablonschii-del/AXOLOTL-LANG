@@ -1920,3 +1920,20 @@ Deletion forms:
 - `delete object c 10` deletes the 10th instance ever created in this run. The `c` selector means creation-order index.
 
 There is no language-defined fixed spawn-count cap. Available memory and runtime resources naturally limit how many instances can be created. Object templates remain separate from UI declarations; spawning is the operation that creates their visible instances. Existing UI syntax remains supported.
+
+
+Object editing and bulk deletion
+
+Use edit object TEMPLATE ( ... ) to change selected properties on an existing template:
+
+```trg
+edit object water (
+    fragmentation 4
+    durability 60
+    color #2299FFFF
+)
+```
+
+Editing a template updates those properties on every currently spawned, live instance created from that template. It also updates the template, so future spawns inherit the new values. Existing properties not listed in the edit block remain unchanged. Physics material values are synchronized to each matching live physics body.
+
+Use delete object all to delete every currently spawned object instance. It removes their visual blocks, physics bodies, and instance properties. It does not erase the object templates, so you can spawn them again afterwards.
