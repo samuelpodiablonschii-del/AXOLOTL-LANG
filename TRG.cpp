@@ -937,6 +937,8 @@ std::unordered_map<std::string, UiStyle> uiStyles;
 std::vector<UiGroup> uiGroups;
 std::string currentUiGroup = "default";
 std::unordered_map<std::string, StructDefinition> userStructs;
+std::unordered_map<std::string, StructDefinition> objectDefinitions;
+std::vector<std::string> spawnedObjectCreationOrder;
 std::vector<std::string> uiProgram;
 std::vector<std::string> preparedLaunchProgram;
 bool preparedLaunchProgramReady = false;
@@ -9045,6 +9047,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     percentage = true;
                     numeric.pop_back();
                 }
+                objectDefinitions[tokens[1]][propertyName] = { "raw", raw };
                 const std::string key = tokens[1] + "." + propertyName;
                 const std::string lowered = lower(raw);
                 double number = 0.0;
@@ -17849,6 +17852,159 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             unsigned cr=0,cg=0,cb=0;
             if(!parseColor(item.color,cr,cg,cb)) { reportError(i+1,"curve color must be a valid color",item.color); continue; }
             uiBlocks.push_back(std::move(item));
+            continue;
+        }
+
+        // Spawn visual instances from a core object template.
+        if (cmd == "spawn" && tokens.size() >= 3 && lower(tokens[1]) == "object") {
+            if (tokens.size() != 4 || !objectDefinitions.count(tokens[2])) {
+                reportError(i + 1, "use spawn object TEMPLATE COUNT (define TEMPLATE with object first)");
+                continue;
+            }
+            double requested = 0.0;
+            if (!evaluateExpression(tokens[3], variables, requested) || !std::isfinite(requested) ||
+                requested < 1.0 || requested > static_cast<double>(std::numeric_limits<std::size_t>::max()) ||
+                std::floor(requested) != requested) {
+                reportError(i + 1, "object spawn count must be a positive whole number");
+                continue;
+            }
+            const std::size_t count = static_cast<std::size_t>(requested);
+            const StructDefinition& definition = objectDefinitions[tokens[2]];
+            std::size_t nextIndex = 1;
+            const auto instanceExists = [&](const std::string& name) {
+                return std::any_of(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == name; }) ||
+                       physicsBodies.count(name) != 0;
+            };
+            for (std::size_t n = 0; n < count; ++n) {
+                std::string instanceName;
+                do { instanceName = tokens[2] + "_" + std::to_string(nextIndex++); }
+                while (instanceExists(instanceName));
+                UiBlock visual;
+                visual.name = instanceName;
+                visual.group = currentUiGroup;
+                visual.width = 10.0;
+                visual.height = 10.0;
+                for (const auto& property : definition) {
+                    const std::string field = lower(property.first);
+                    const std::string raw = property.second.initial;
+                    const std::string key = instanceName + "." + property.first;
+                    const std::string lowered = lower(raw);
+                    std::string numeric = raw;
+                    if (!numeric.empty() && numeric.back() == '%') numeric.pop_back();
+                    double value = 0.0;
+                    if (lowered == "true" || lowered == "false") {
+                        variables[key] = lowered == "true"; types[key] = "toggle";
+                    } else if (evaluateExpression(numeric, variables, value) && std::isfinite(value)) {
+                        variables[key] = value; types[key] = "num";
+                    } else {
+                        variables[key] = valueFor(raw, variables); types[key] = "word";
+                    }
+                    if (field == "x") visual.x = value;
+                    else if (field == "y") visual.y = value;
+                    else if (field == "w") visual.width = std::max(0.1, value);
+                    else if (field == "h") visual.height = std::max(0.1, value);
+                    else if (field == "color") visual.color = valueFor(raw, variables);
+                    else if (field == "label") visual.label = valueFor(raw, variables);
+                    else if (field == "shape") visual.shape = lower(valueFor(raw, variables));
+                    else if (field == "opacity") visual.opacity = std::clamp(value, 0.0, 1.0);
+                    else if (field == "z") visual.z = static_cast<int>(value);
+                }
+                if (n > 0) visual.x += static_cast<double>(n) * (visual.width + 1.0);
+                unsigned red = 0, green = 0, blue = 0;
+                if (!parseColor(visual.color, red, green, blue)) {
+                    reportError(i + 1, "object color must be a valid color", visual.color);
+                    continue;
+                }
+                uiBlocks.push_back(visual);
+                spawnedObjectCreationOrder.push_back(instanceName);
+                if (physicsEnabled) {
+                    PhysicsBody body;
+                    body.name = instanceName;
+                    body.dynamic = true;
+                    body.solid = true;
+                    body.squishy = true;
+                    for (const auto& property : definition) {
+                        const std::string field = lower(property.first);
+                        std::string raw = property.second.initial;
+                        if (!raw.empty() && raw.back() == '%') raw.pop_back();
+                        double number = 0.0;
+                        if (!evaluateExpression(raw, variables, number) || !std::isfinite(number)) continue;
+                        if (field == "toughness") body.toughness = number;
+                        else if (field == "durability") body.durability = number;
+                        else if (field == "fragmentation") body.fragmentation = number;
+                        else if (field == "fragment-max") body.fragmentMax = number;
+                        else if (field == "fragment-min") body.fragmentMin = number;
+                        else if (field == "smoothness") body.smoothness = number;
+                        else if (field == "max-sides") body.maxSides = static_cast<int>(number);
+                        else if (field == "min-sides") body.minSides = static_cast<int>(number);
+                    }
+                    physicsBodies[instanceName] = body;
+                }
+            }
+            continue;
+        }
+
+        // Delete spawned instances by exact name, first N live instances, or
+        // one-based position in the immutable creation-order ledger.
+        if (cmd == "delete" && tokens.size() >= 2) {
+            std::vector<std::string> targets;
+            if (tokens[1] == "object") {
+                if (tokens.size() == 4 && lower(tokens[2]) == "c") {
+                    double indexValue = 0.0;
+                    if (!evaluateExpression(tokens[3], variables, indexValue) || !std::isfinite(indexValue) ||
+                        indexValue < 1 || std::floor(indexValue) != indexValue ||
+                        indexValue > static_cast<double>(spawnedObjectCreationOrder.size())) {
+                        reportError(i + 1, "use delete object c CREATION_INDEX");
+                        continue;
+                    }
+                    const std::string& selected = spawnedObjectCreationOrder[static_cast<std::size_t>(indexValue) - 1];
+                    if (!selected.empty()) targets.push_back(selected);
+                } else if (tokens.size() == 3) {
+                    double amountValue = 0.0;
+                    if (!evaluateExpression(tokens[2], variables, amountValue) || !std::isfinite(amountValue) ||
+                        amountValue < 1 || std::floor(amountValue) != amountValue) {
+                        reportError(i + 1, "use delete object COUNT or delete object c CREATION_INDEX");
+                        continue;
+                    }
+                    std::size_t remaining = static_cast<std::size_t>(amountValue);
+                    for (const std::string& created : spawnedObjectCreationOrder) {
+                        if (remaining == 0) break;
+                        if (!created.empty() &&
+                            (std::any_of(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == created; }) ||
+                             physicsBodies.count(created))) {
+                            targets.push_back(created);
+                            --remaining;
+                        }
+                    }
+                } else {
+                    reportError(i + 1, "use delete object COUNT or delete object c CREATION_INDEX");
+                    continue;
+                }
+            } else if (tokens.size() == 2) {
+                const std::string requestedName = valueFor(tokens[1], variables);
+                if (std::find(spawnedObjectCreationOrder.begin(), spawnedObjectCreationOrder.end(), requestedName) != spawnedObjectCreationOrder.end())
+                    targets.push_back(requestedName);
+                else {
+                    reportError(i + 1, "unknown spawned object", requestedName);
+                    continue;
+                }
+            } else {
+                reportError(i + 1, "use delete INSTANCE_NAME, delete object COUNT, or delete object c CREATION_INDEX");
+                continue;
+            }
+            for (const std::string& target : targets) {
+                uiBlocks.erase(std::remove_if(uiBlocks.begin(), uiBlocks.end(),
+                    [&](const UiBlock& item) { return item.name == target; }), uiBlocks.end());
+                physicsBodies.erase(target);
+                for (auto it = variables.begin(); it != variables.end();) {
+                    if (it->first.compare(0, target.size() + 1, target + ".") == 0) {
+                        types.erase(it->first);
+                        it = variables.erase(it);
+                    } else ++it;
+                }
+                for (std::string& created : spawnedObjectCreationOrder)
+                    if (created == target) created.clear();
+            }
             continue;
         }
 
