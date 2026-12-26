@@ -10,3 +10,9 @@
 -keepnames class com.trg.studio.MainActivity
 # Preserve annotations and generic signatures used by Android and SDK APIs.
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+
+# JGit has optional desktop-JVM integrations that Android does not ship.
+-dontwarn java.lang.ProcessHandle
+-dontwarn java.lang.management.**
+-dontwarn javax.management.**
+-dontwarn org.ietf.jgss.**
