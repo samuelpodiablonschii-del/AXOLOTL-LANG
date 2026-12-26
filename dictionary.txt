@@ -1840,3 +1840,10 @@ MEMORY VARIANTS
   variant_type HANDLE -> RESULT     Return the active type name
   Types: word, num, toggle, f32/f64, and signed/unsigned i1 through i256.
   Wide integers are exact decimal words, not floating-point numbers.
+
+FRAME MEASUREMENT
+  f is the frame-count duration suffix. Use 6f for six frames.
+  Every and wait accept f alongside ms and s (example: every 6f ( ... )).
+  TRG currently converts frame durations using a 60 FPS timebase:
+  1f = 1/60 second; 6f = 100 milliseconds.
+  The suffix measures frame counts, not pixels or physical units.
