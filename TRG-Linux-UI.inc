@@ -460,11 +460,22 @@ int runLinuxUi() {
                 if(now<everyTasks[i].nextRun) {++i;continue;}
                 EveryTask task=everyTasks[i];
                 everyTasks[i].nextRun=now+task.interval;
+                // A sync child is a while task: stop scheduling it as soon as
+                // its condition becomes false, matching the Windows frame loop.
+                if(!task.condition.empty() && !conditionIsTrue(task.condition,uiVariables,&uiTypes)) {
+                    everyTasks.erase(everyTasks.begin()+static_cast<std::ptrdiff_t>(i));
+                    continue;
+                }
                 Flow flow;
                 executeBlock(task.body,0,task.body.size(),uiVariables,uiTypes,uiDefaults,
                              flow,task.manualMode,task.uiMode,task.blockIndex.get());
                 if(flow.stopped) {everyTasks.clear();break;}
-                ++i;
+                // break/return ends this scheduled while; continue simply yields
+                // until this task's next frame, without blocking sibling tasks.
+                if(flow.broke || flow.returned)
+                    everyTasks.erase(everyTasks.begin()+static_cast<std::ptrdiff_t>(i));
+                else
+                    ++i;
             }
         }
         if(!physicsBodies.empty()) physicsStep(std::clamp(delta,0.0,0.05),uiVariables,uiTypes);
