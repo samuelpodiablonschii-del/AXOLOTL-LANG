@@ -9085,6 +9085,115 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             continue;
         }
 
+        // Edit an existing object template and synchronize every live instance.
+        if (cmd == "edit" && tokens.size() >= 2 && lower(tokens[1]) == "object") {
+            std::size_t open = 0, close = 0;
+            if (tokens.size() != 3 || !objectDefinitions.count(tokens[2]) ||
+                !findBlock(program, i, end, open, close, blockIndex)) {
+                reportError(i + 1, "use edit object TEMPLATE ( property value )");
+                continue;
+            }
+            bool validEdit = true;
+            for (std::size_t row = open + 1; row < close; ++row) {
+                const std::string propertyLine = trim(program[row]);
+                if (propertyLine.empty()) continue;
+                const std::size_t propertyEnd = propertyLine.find_first_of(" \t");
+                if (propertyEnd == std::string::npos) {
+                    reportError(row + 1, "object properties use: property value");
+                    validEdit = false;
+                    continue;
+                }
+                const std::string propertyName = propertyLine.substr(0, propertyEnd);
+                if (propertyName.empty() ||
+                    !std::isalpha(static_cast<unsigned char>(propertyName.front())) ||
+                    !std::all_of(propertyName.begin(), propertyName.end(), [](unsigned char ch) {
+                        return std::isalnum(ch) || ch == '_' || ch == '-';
+                    })) {
+                    reportError(row + 1, "invalid object property name", propertyName);
+                    validEdit = false;
+                    continue;
+                }
+                const std::string raw = trim(propertyLine.substr(propertyEnd + 1));
+                if (raw.empty()) {
+                    reportError(row + 1, "object properties need a value", propertyName);
+                    validEdit = false;
+                    continue;
+                }
+                objectDefinitions[tokens[2]][propertyName] = { "raw", raw };
+                const std::string field = lower(propertyName);
+                std::string numeric = raw;
+                if (!numeric.empty() && numeric.back() == '%') numeric.pop_back();
+                double number = 0.0;
+                const bool isToggle = lower(raw) == "true" || lower(raw) == "false";
+                const bool isNumber = evaluateExpression(numeric, variables, number) && std::isfinite(number);
+                const std::string templateKey = tokens[2] + "." + propertyName;
+                if (isToggle) {
+                    variables[templateKey] = lower(raw) == "true";
+                    types[templateKey] = "toggle";
+                } else if (isNumber) {
+                    variables[templateKey] = number;
+                    types[templateKey] = "num";
+                } else {
+                    variables[templateKey] = valueFor(raw, variables);
+                    types[templateKey] = "word";
+                }
+
+                for (const std::string& instanceName : spawnedObjectCreationOrder) {
+                    if (instanceName.empty() ||
+                        instanceName.compare(0, tokens[2].size() + 1, tokens[2] + "_") != 0) continue;
+                    const bool stillLive = std::any_of(uiBlocks.begin(), uiBlocks.end(),
+                        [&](const UiBlock& item) { return item.name == instanceName; }) ||
+                        physicsBodies.count(instanceName) != 0;
+                    if (!stillLive) continue;
+                    const std::string instanceKey = instanceName + "." + propertyName;
+                    if (isToggle) {
+                        variables[instanceKey] = lower(raw) == "true";
+                        types[instanceKey] = "toggle";
+                    } else if (isNumber) {
+                        variables[instanceKey] = number;
+                        types[instanceKey] = "num";
+                    } else {
+                        variables[instanceKey] = valueFor(raw, variables);
+                        types[instanceKey] = "word";
+                    }
+                    for (UiBlock& visual : uiBlocks) {
+                        if (visual.name != instanceName) continue;
+                        if (field == "x" && isNumber) visual.x = number;
+                        else if (field == "y" && isNumber) visual.y = number;
+                        else if (field == "w" && isNumber) visual.width = std::max(0.1, number);
+                        else if (field == "h" && isNumber) visual.height = std::max(0.1, number);
+                        else if (field == "color") visual.color = valueFor(raw, variables);
+                        else if (field == "label") visual.label = valueFor(raw, variables);
+                        else if (field == "shape") visual.shape = lower(valueFor(raw, variables));
+                        else if (field == "opacity" && isNumber) visual.opacity = std::clamp(number, 0.0, 1.0);
+                        else if (field == "z" && isNumber) visual.z = static_cast<int>(number);
+                        if (field == "color") {
+                            unsigned red = 0, green = 0, blue = 0;
+                            if (!parseColor(visual.color, red, green, blue)) {
+                                reportError(row + 1, "object color must be a valid color", visual.color);
+                                validEdit = false;
+                            }
+                        }
+                    }
+                    auto bodyIt = physicsBodies.find(instanceName);
+                    if (bodyIt != physicsBodies.end() && isNumber) {
+                        PhysicsBody& body = bodyIt->second;
+                        if (field == "toughness") body.toughness = number;
+                        else if (field == "durability") body.durability = number;
+                        else if (field == "fragmentation") body.fragmentation = number;
+                        else if (field == "fragment-max") body.fragmentMax = number;
+                        else if (field == "fragment-min") body.fragmentMin = number;
+                        else if (field == "smoothness") body.smoothness = number;
+                        else if (field == "max-sides") body.maxSides = static_cast<int>(number);
+                        else if (field == "min-sides") body.minSides = static_cast<int>(number);
+                    }
+                }
+            }
+            if (!validEdit) reportError(i + 1, "object edit completed with invalid properties");
+            i = close;
+            continue;
+        }
+
         const bool recordDefinition = cmd == "struct" || cmd == "class" ||
             (cmd == "record" && (tokens.size() == 2 || (tokens.size() == 3 && tokens[2] == "(")));
         if (recordDefinition) {
@@ -17955,11 +18064,17 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     }
                     const std::string& selected = spawnedObjectCreationOrder[static_cast<std::size_t>(indexValue) - 1];
                     if (!selected.empty()) targets.push_back(selected);
+                } else if (tokens.size() == 3 && lower(tokens[2]) == "all") {
+                    for (const std::string& created : spawnedObjectCreationOrder) {
+                        if (!created.empty() &&
+                            (std::any_of(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == created; }) ||
+                             physicsBodies.count(created))) targets.push_back(created);
+                    }
                 } else if (tokens.size() == 3) {
                     double amountValue = 0.0;
                     if (!evaluateExpression(tokens[2], variables, amountValue) || !std::isfinite(amountValue) ||
                         amountValue < 1 || amountValue >= static_cast<double>(std::numeric_limits<std::size_t>::max()) || std::floor(amountValue) != amountValue) {
-                        reportError(i + 1, "use delete object COUNT or delete object c CREATION_INDEX");
+                        reportError(i + 1, "use delete object all, delete object COUNT, or delete object c CREATION_INDEX");
                         continue;
                     }
                     std::size_t remaining = static_cast<std::size_t>(amountValue);
@@ -17985,7 +18100,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     continue;
                 }
             } else {
-                reportError(i + 1, "use delete INSTANCE_NAME, delete object COUNT, or delete object c CREATION_INDEX");
+                reportError(i + 1, "use delete INSTANCE_NAME, delete object all, delete object COUNT, or delete object c CREATION_INDEX");
                 continue;
             }
             for (const std::string& target : targets) {
