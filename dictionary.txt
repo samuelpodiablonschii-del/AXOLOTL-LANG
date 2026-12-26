@@ -1847,3 +1847,11 @@ FRAME MEASUREMENT
   TRG currently converts frame durations using a 60 FPS timebase:
   1f = 1/60 second; 6f = 100 milliseconds.
   The suffix measures frame counts, not pixels or physical units.
+
+
+FPS GLOBAL
+  fps is a read-only global numeric value containing the latest measured UI frame rate.
+  Compare it with FPS literals in conditions, for example: if fps < 30fps ( ... ).
+  FPS literals use the fps suffix, such as 30fps; they are numeric measurements, not text.
+  The value is refreshed from desktop paint timing and exposed to each executing TRG block.
+  A runtime without an active frame-render callback may report 0 until frames are measured.
