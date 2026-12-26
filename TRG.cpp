@@ -939,6 +939,7 @@ std::string currentUiGroup = "default";
 std::unordered_map<std::string, StructDefinition> userStructs;
 std::unordered_map<std::string, StructDefinition> objectDefinitions;
 std::vector<std::string> spawnedObjectCreationOrder;
+std::unordered_map<std::string, std::size_t> objectSpawnCounters;
 std::vector<std::string> uiProgram;
 std::vector<std::string> preparedLaunchProgram;
 bool preparedLaunchProgramReady = false;
@@ -17870,15 +17871,9 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             }
             const std::size_t count = static_cast<std::size_t>(requested);
             const StructDefinition& definition = objectDefinitions[tokens[2]];
-            std::size_t nextIndex = 1;
-            const auto instanceExists = [&](const std::string& name) {
-                return std::any_of(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == name; }) ||
-                       physicsBodies.count(name) != 0;
-            };
+            std::size_t& nextIndex = objectSpawnCounters[tokens[2]];
             for (std::size_t n = 0; n < count; ++n) {
-                std::string instanceName;
-                do { instanceName = tokens[2] + "_" + std::to_string(nextIndex++); }
-                while (instanceExists(instanceName));
+                const std::string instanceName = tokens[2] + "_" + std::to_string(++nextIndex);
                 UiBlock visual;
                 visual.name = instanceName;
                 visual.group = currentUiGroup;
