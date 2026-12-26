@@ -34,11 +34,13 @@ android {
     }
 
     buildTypes {
+        // Keep debug builds debuggable and avoid R8 processing JGit's optional
+        // desktop-JVM APIs. Native code is still built with -Oz and stripped.
         debug {
-            minifyEnabled true
-            shrinkResources true
-            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            minifyEnabled false
+            shrinkResources false
         }
+        // Production APK retains Java and resource shrinking.
         release {
             minifyEnabled true
             shrinkResources true
