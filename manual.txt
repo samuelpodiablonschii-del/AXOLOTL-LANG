@@ -115,6 +115,7 @@ VARIABLES AND OUTPUT
   num
   toggle
   color
+  unit — measurement value (vw, vh, px, s, or a plain number)
   code
   say
   ask
