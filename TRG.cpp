@@ -2747,15 +2747,21 @@ bool parseUiMeasurement(const std::string& source, int axis, double& value) {
 bool parseDurationMilliseconds(const std::string& source, long long& milliseconds) {
     std::string value = lower(trim(source));
     bool useMilliseconds = false;
+    bool useFrames = false;
     if (value.size() >= 2 && value.substr(value.size() - 2) == "ms") {
         useMilliseconds = true;
         value.resize(value.size() - 2);
+    } else if (!value.empty() && value.back() == 'f') {
+        // Frame durations use TRG's default 60 FPS timebase.
+        useFrames = true;
+        value.pop_back();
     } else if (!value.empty() && value.back() == 's') {
         value.pop_back();
     }
     double duration = 0;
-    if (!parseNumber(value, duration) || duration < 0) return false;
-    const double result = useMilliseconds ? duration : duration * 1000.0;
+    if (!parseNumber(value, duration) || duration < 0 || !std::isfinite(duration)) return false;
+    const double result = useFrames ? duration * (1000.0 / 60.0)
+        : useMilliseconds ? duration : duration * 1000.0;
     if (result > static_cast<double>(std::numeric_limits<long long>::max())) return false;
     milliseconds = static_cast<long long>(result);
     return true;
