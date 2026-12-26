@@ -1929,6 +1929,7 @@ void showDesktopDictionary(HWND owner) {
         L"  code NAME = ( ... )       Store a multiline executable block\r\n"
         L"  toggle NAME = true|false  Boolean\r\n"
         L"  color NAME = #RRGGBB      Color value (default #FFFFFFFF)\r\n"
+        L"  unit NAME = 15vh         UI measurement (vw, vh, px, s, or a plain number)\r\n"
         L"  error_count               Number of interpreter errors, including caught errors\r\n"
         L"  list NAME = VALUE, ...    Create a list with initial items\r\n"
         L"  NAME = EXPRESSION         Assign/update an existing variable\r\n"
