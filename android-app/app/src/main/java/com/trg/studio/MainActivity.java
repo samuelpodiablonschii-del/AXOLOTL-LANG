@@ -6613,10 +6613,69 @@ public final class MainActivity extends Activity {
             if ((blocks == null || blocks.length() == 0) && sprites.isEmpty() && pixelBuffers.isEmpty() && models.isEmpty()
                     && (buttons == null || buttons.length() == 0)
                     && (textItems == null || textItems.isEmpty())) {
-                paint.setColor(Color.LTGRAY);
-                paint.setTextAlign(Paint.Align.CENTER);
-                paint.setTextSize(dp(14));
-                canvas.drawText("No UI elements were created by this run", width / 2, height / 2, paint);
+                // An empty visual preview is not itself an error. Show the real
+                // interpreter console here so syntax/runtime diagnostics are visible.
+                paint.setShader(null);
+                paint.clearShadowLayer();
+                canvas.drawColor(Color.rgb(13, 17, 23));
+                paint.setStyle(Paint.Style.FILL);
+                paint.setTextAlign(Paint.Align.LEFT);
+                paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+                        android.graphics.Typeface.BOLD));
+                paint.setTextSize(dp(16));
+                paint.setColor(Color.rgb(229, 231, 235));
+                canvas.drawText("TRG CONSOLE", dp(18), dp(30), paint);
+
+                paint.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL));
+                paint.setTextSize(dp(12));
+                paint.setColor(Color.rgb(148, 163, 184));
+                canvas.drawText("No UI elements were created. Program output:", dp(18), dp(51), paint);
+
+                String consoleText = state.optString("output", "");
+                if (consoleText.trim().isEmpty() && state.optInt("errors") > 0)
+                    consoleText = "The interpreter reported " + state.optInt("errors") + " error(s), but returned no diagnostic text.";
+                if (consoleText.trim().isEmpty()) consoleText = "(Console is empty.)";
+
+                float left = dp(18);
+                float y = dp(76);
+                float lineHeight = dp(19);
+                float maxWidth = Math.max(dp(40), width - dp(36));
+                int maxRows = Math.max(1, (int) ((height - y - dp(16)) / lineHeight));
+                ArrayList<String> consoleRows = new ArrayList<>();
+                String[] sourceRows = consoleText.replace("\\r", "").split("\\n", -1);
+                for (String sourceRow : sourceRows) {
+                    if (sourceRow.isEmpty()) {
+                        consoleRows.add("");
+                        continue;
+                    }
+                    StringBuilder wrapped = new StringBuilder();
+                    for (String word : sourceRow.split("\\s+")) {
+                        String candidate = wrapped.length() == 0 ? word : wrapped + " " + word;
+                        if (wrapped.length() > 0 && paint.measureText(candidate) > maxWidth) {
+                            consoleRows.add(wrapped.toString());
+                            wrapped.setLength(0);
+                            wrapped.append(word);
+                        } else {
+                            if (wrapped.length() > 0) wrapped.append(' ');
+                            wrapped.append(word);
+                        }
+                    }
+                    if (wrapped.length() > 0) consoleRows.add(wrapped.toString());
+                }
+                paint.setTypeface(android.graphics.Typeface.MONOSPACE);
+                paint.setTextSize(dp(12));
+                int visibleRows = Math.min(maxRows, consoleRows.size());
+                for (int row = 0; row < visibleRows; row++) {
+                    String value = consoleRows.get(row);
+                    paint.setColor(value.trim().startsWith("ERROR")
+                            ? Color.rgb(248, 113, 113) : Color.rgb(226, 232, 240));
+                    canvas.drawText(value, left, y + row * lineHeight, paint);
+                }
+                if (consoleRows.size() > visibleRows) {
+                    paint.setColor(Color.rgb(148, 163, 184));
+                    canvas.drawText("… " + (consoleRows.size() - visibleRows) + " more console line(s)",
+                            left, height - dp(10), paint);
+                }
             }
             canvas.restore();
         }
