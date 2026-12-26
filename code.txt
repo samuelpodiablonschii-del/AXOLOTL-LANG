@@ -9088,7 +9088,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         // Edit an existing object template and synchronize every live instance.
         if (cmd == "edit" && tokens.size() >= 2 && lower(tokens[1]) == "object") {
             std::size_t open = 0, close = 0;
-            if (tokens.size() != 3 || !objectDefinitions.count(tokens[2]) ||
+            if ((tokens.size() != 3 && !(tokens.size() == 4 && tokens[3] == "(")) || !objectDefinitions.count(tokens[2]) ||
                 !findBlock(program, i, end, open, close, blockIndex)) {
                 reportError(i + 1, "use edit object TEMPLATE ( property value )");
                 continue;
@@ -9141,6 +9141,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 for (const std::string& instanceName : spawnedObjectCreationOrder) {
                     if (instanceName.empty() ||
                         instanceName.compare(0, tokens[2].size() + 1, tokens[2] + "_") != 0) continue;
+                    const std::string instanceSuffix = instanceName.substr(tokens[2].size() + 1);
+                    if (instanceSuffix.empty() ||
+                        !std::all_of(instanceSuffix.begin(), instanceSuffix.end(), [](unsigned char ch) {
+                            return std::isdigit(ch);
+                        })) continue;
                     const bool stillLive = std::any_of(uiBlocks.begin(), uiBlocks.end(),
                         [&](const UiBlock& item) { return item.name == instanceName; }) ||
                         physicsBodies.count(instanceName) != 0;
