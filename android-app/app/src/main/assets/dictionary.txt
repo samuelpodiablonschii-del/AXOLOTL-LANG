@@ -1866,3 +1866,42 @@ Properties are available as qualified values such as `rock.toughness`, `rock.h`,
 When an object is declared with the same name as an existing physics body, the material fields `toughness`, `durability`, `fragmentation`, `fragment-max`, `fragment-min`, `smoothness`, `max-sides`, and `min-sides` are copied into that body's material settings. This adds material data plumbing; automatic break-apart fragment simulation is not yet implemented.
 
 Legacy UI declarations and commands are unchanged.
+
+
+## Spawning and deleting object instances
+
+An `object` declaration defines a reusable object template. It does not create a UI element by itself. Use `spawn object TEMPLATE COUNT` to create numbered instances. When the UI library is active, each spawned instance is rendered as a visual world object; when physics is active, it also receives a physics body.
+
+```trg
+add (ui)
+add (physics)
+
+object water (
+    color #2299FFFF
+    shape circle
+    x 10
+    y 20
+    w 8
+    h 8
+    toughness 4
+    durability 80
+    fragmentation 5
+    fragment-max 30%
+    fragment-min 2%
+    smoothness 5
+    max-sides 6
+    min-sides 3
+)
+
+spawn object water 10
+```
+
+Instances are named in creation order: `water_1`, `water_2`, and so on. Repeated instances are placed beside one another by default; their normal qualified properties (for example `water_1.x`) can be used to address their values.
+
+Deletion forms:
+
+- `delete water_1` deletes the named instance.
+- `delete object 10` deletes the first 10 still-existing spawned instances in creation order.
+- `delete object c 10` deletes the 10th instance ever created in this run. The `c` selector means creation-order index.
+
+There is no language-defined fixed spawn-count cap. Available memory and runtime resources naturally limit how many instances can be created. Object templates remain separate from UI declarations; spawning is the operation that creates their visible instances. Existing UI syntax remains supported.
