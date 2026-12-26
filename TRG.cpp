@@ -9022,24 +9022,30 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             for (std::size_t row = open + 1; row < close; ++row) {
                 const std::string propertyLine = trim(program[row]);
                 if (propertyLine.empty()) continue;
-                const auto property = tokenize(propertyLine);
-                if (property.size() < 2 || !validName(property[0])) {
+                const std::size_t propertyEnd = propertyLine.find_first_of(" \\t");
+                if (propertyEnd == std::string::npos) {
                     reportError(row + 1, "object properties use: property value");
                     validObject = false;
                     continue;
                 }
-                std::string raw;
-                for (std::size_t part = 1; part < property.size(); ++part) {
-                    if (!raw.empty()) raw += ' ';
-                    raw += property[part];
+                const std::string propertyName = propertyLine.substr(0, propertyEnd);
+                if (propertyName.empty() ||
+                    !std::isalpha(static_cast<unsigned char>(propertyName.front())) ||
+                    !std::all_of(propertyName.begin(), propertyName.end(), [](unsigned char ch) {
+                        return std::isalnum(ch) || ch == '_' || ch == '-';
+                    })) {
+                    reportError(row + 1, "object property names use letters, numbers, underscores, or hyphens");
+                    validObject = false;
+                    continue;
                 }
+                const std::string raw = trim(propertyLine.substr(propertyEnd + 1));
                 std::string numeric = raw;
                 bool percentage = false;
                 if (!numeric.empty() && numeric.back() == '%') {
                     percentage = true;
                     numeric.pop_back();
                 }
-                const std::string key = tokens[1] + "." + property[0];
+                const std::string key = tokens[1] + "." + propertyName;
                 const std::string lowered = lower(raw);
                 double number = 0.0;
                 if (lowered == "true" || lowered == "false") {
@@ -9058,7 +9064,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 auto bodyIt = physicsBodies.find(tokens[1]);
                 if (bodyIt != physicsBodies.end()) {
                     PhysicsBody& body = bodyIt->second;
-                    const std::string field = lower(property[0]);
+                    const std::string field = lower(propertyName);
                     if (field == "toughness" && types[key] == "num") body.toughness = number;
                     else if (field == "durability" && types[key] == "num") body.durability = number;
                     else if (field == "fragmentation" && types[key] == "num") body.fragmentation = number;
