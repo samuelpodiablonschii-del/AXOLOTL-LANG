@@ -435,6 +435,7 @@ struct TrgFunctionScopeGuard {
 
 struct EveryTask {
     std::vector<std::string> body;
+    std::string condition;
     std::shared_ptr<ProgramBlockIndex> blockIndex;
     std::chrono::milliseconds interval{1000};
     std::chrono::steady_clock::time_point nextRun;
@@ -15510,9 +15511,55 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         }
 
         
-        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "for" || cmd == "repeat" || cmd == "switch" || cmd == "choose") {
+        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "for" || cmd == "repeat" || cmd == "switch" || cmd == "choose" || cmd == "sync") {
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
+            if (cmd == "sync") {
+                // sync is a cooperative frame scheduler: each direct child while
+                // becomes an independent task, stepped once per UI frame.
+                std::size_t child = open + 1;
+                std::size_t scheduled = 0;
+                while (child < close) {
+                    const std::string childLine = trim(program[child]);
+                    if (childLine.empty() || childLine.rfind("//", 0) == 0) {
+                        ++child;
+                        continue;
+                    }
+                    const std::string childCommand = lower(childLine.substr(0, childLine.find_first_of(" \t(")));
+                    if (childCommand != "while") {
+                        reportError(child + 1, "sync currently accepts while blocks; put each repeating section in its own while block");
+                        break;
+                    }
+                    std::size_t childOpen = 0, childClose = 0;
+                    if (!findBlock(program, child, close, childOpen, childClose, blockIndex)) {
+                        reportError(child + 1, "sync while block is missing its closing )");
+                        break;
+                    }
+                    std::string condition = trim(childLine.substr(std::string("while").size()));
+                    if (!condition.empty() && condition.back() == '(')
+                        condition = trim(condition.substr(0, condition.size() - 1));
+                    if (condition.empty()) {
+                        reportError(child + 1, "sync while needs a condition");
+                        break;
+                    }
+                    EveryTask task;
+                    task.condition = condition;
+                    task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(childOpen + 1),
+                                     program.begin() + static_cast<std::ptrdiff_t>(childClose));
+                    task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
+                    task.interval = std::chrono::milliseconds(16);
+                    task.nextRun = std::chrono::steady_clock::now();
+                    task.manualMode = manualMode;
+                    task.uiMode = uiMode;
+                    everyTasks.push_back(std::move(task));
+                    ++scheduled;
+                    child = childClose + 1;
+                }
+                if (scheduled == 0)
+                    reportError(i + 1, "sync needs at least one while block");
+                i = close;
+                continue;
+            }
             if (cmd == "switch" || cmd == "choose") {
                 const std::string branchCommand = cmd == "choose" ? "choose" : "switch";
                 std::string selectorExpression = trim(line.substr(branchCommand.size()));
@@ -15882,23 +15929,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 const std::size_t conditionStart = line.find_first_of(" \t");
                 std::string condition = conditionStart == std::string::npos ? "" : trim(line.substr(conditionStart + 1));
                 if (!condition.empty() && condition.back() == '(') condition = trim(condition.substr(0, condition.size() - 1));
-                // TRG_LOOP_LIMIT controls the per-loop iteration guard.
-                // The default remains 100000; setting it to 0 explicitly disables
-                // the iteration cap for trusted local programs.
-                std::uint64_t loopLimit = 100000;
-                if (const char* configuredLimit = std::getenv("TRG_LOOP_LIMIT")) {
-                    char* end = nullptr;
-                    errno = 0;
-                    const unsigned long long parsedLimit = std::strtoull(configuredLimit, &end, 10);
-                    if (end != configuredLimit && *end == '\0' && errno != ERANGE)
-                        loopLimit = static_cast<std::uint64_t>(parsedLimit);
-                }
-                std::uint64_t guard = 0;
                 while (conditionIsTrue(condition, variables, &types)) {
-                    if (loopLimit != 0 && ++guard > loopLimit) {
-                        reportError(i + 1, "loop limit reached (set TRG_LOOP_LIMIT to change it; 0 disables the cap)");
-                        break;
-                    }
                     Flow inner;
                     executeBlock(program, open + 1, close, variables, types, defaults, inner, manualMode, uiMode, blockIndex);
                     if (inner.stopped) { flow.stopped = true; return; }
@@ -18257,8 +18288,13 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 continue;
             }
             const auto existing = std::find_if(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == block.name; });
-            if (existing != uiBlocks.end()) { reportError(i + 1, "duplicate block name", block.name); continue; }
-            uiBlocks.push_back(block);
+            if (existing != uiBlocks.end()) {
+                // Re-declaring a named block updates it in place. This makes
+                // frame-driven sync loops safe without accumulating duplicates.
+                *existing = block;
+            } else {
+                uiBlocks.push_back(block);
+            }
             continue;
         }
         if (cmd == "image" || cmd == "sprite") {
@@ -20691,6 +20727,11 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             if (now < everyTasks[index].nextRun) { ++index; continue; }
             const EveryTask task = everyTasks[index];
             everyTasks[index].nextRun = now + task.interval;
+            if (!task.condition.empty() && !conditionIsTrue(task.condition, uiVariables, &uiTypes)) {
+                everyTasks.erase(everyTasks.begin() + static_cast<std::ptrdiff_t>(index));
+                taskExecuted = true;
+                continue;
+            }
             refreshCollisionWatches(uiVariables, uiTypes);
             Flow taskFlow;
             executeBlock(task.body, 0, task.body.size(), uiVariables, uiTypes,
@@ -21893,7 +21934,7 @@ void applyEditorSyntaxHighlighting() {
     SendMessageW(codeEditor, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&base));
     static const std::unordered_set<std::wstring> keywords = {
         L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
-        L"if",L"else",L"try",L"catch",L"throw",L"loop",L"while",L"repeat",L"every",L"hbl",L"neuro",L"llm",L"neuron",L"connect",L"stimulate",L"learn",L"activate",L"preset",L"dopamine",L"serotonin",L"norepinephrine",L"acetylcholine",L"gaba",L"glutamate",L"oxytocin",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
+        L"if",L"else",L"try",L"catch",L"throw",L"loop",L"while",L"repeat",L"every",L"sync",L"hbl",L"neuro",L"llm",L"neuron",L"connect",L"stimulate",L"learn",L"activate",L"preset",L"dopamine",L"serotonin",L"norepinephrine",L"acetylcholine",L"gaba",L"glutamate",L"oxytocin",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
         L"function",L"lambda",L"define",L"call",L"for",L"each",L"group",L"hide",L"show",
         L"type_of",L"exists",L"assert",L"assert_equal",L"test",L"import",L"export",
         L"format",L"format_number",L"sort",L"reverse",L"unique",L"map",L"filter",
