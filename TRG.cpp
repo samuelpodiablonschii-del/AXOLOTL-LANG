@@ -1134,6 +1134,8 @@ struct TrgTryDepthGuard {
     TrgTryDepthGuard& operator=(const TrgTryDepthGuard&) = delete;
 };
 std::chrono::steady_clock::time_point uiStart;
+std::atomic<double> trgCurrentFps{0.0};
+std::chrono::steady_clock::time_point trgLastPaintAt{};
 std::mt19937 trgRandomEngine(std::random_device{}());
 bool uiEntityBounds(const std::string& name, double& x, double& y, double& width, double& height);
 void refreshCollisionWatches(Vars& variables, Types& types);
@@ -3575,6 +3577,17 @@ static bool evaluateCodeVariableNumber(const std::string& expression, Vars& vari
     return foundSay;
 }
 
+static bool evaluateConditionNumber(const std::string& expression, Vars& variables, double& result) {
+    std::string numeric = trim(expression);
+    const std::string lowered = lower(numeric);
+    // `fps` is a live global variable; only strip the suffix from literals such as 30fps.
+    if (lowered != "fps" && lowered.size() > 3 && lowered.compare(lowered.size() - 3, 3, "fps") == 0) {
+        numeric = trim(numeric.substr(0, numeric.size() - 3));
+        if (numeric.empty()) return false;
+    }
+    return evaluateExpression(numeric, variables, result);
+}
+
 static bool evaluateConditionNode(const std::shared_ptr<const TrgConditionNode>& node,
                                   Vars& variables, const Types* types = nullptr) {
     if (!node) return false;
@@ -3589,8 +3602,8 @@ static bool evaluateConditionNode(const std::shared_ptr<const TrgConditionNode>&
             return !evaluateConditionNode(node->left, variables, types);
         case TrgConditionNode::Kind::Compare: {
             double leftNumber = 0.0, rightNumber = 0.0;
-            if ((evaluateCodeVariableNumber(node->leftText, variables, types, leftNumber) || evaluateExpression(node->leftText, variables, leftNumber)) &&
-                (evaluateCodeVariableNumber(node->rightText, variables, types, rightNumber) || evaluateExpression(node->rightText, variables, rightNumber))) {
+            if ((evaluateCodeVariableNumber(node->leftText, variables, types, leftNumber) || evaluateConditionNumber(node->leftText, variables, leftNumber)) &&
+                (evaluateCodeVariableNumber(node->rightText, variables, types, rightNumber) || evaluateConditionNumber(node->rightText, variables, rightNumber))) {
                 if (node->operation == "==" || node->operation == "=") return leftNumber == rightNumber;
                 if (node->operation == "!=") return leftNumber != rightNumber;
                 if (node->operation == "<=") return leftNumber <= rightNumber;
@@ -5339,7 +5352,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 #endif
 
-        // Expose the interpreter's cumulative diagnostics count to TRG code.
+        // Expose live runtime globals to every executing TRG block.
+        variables["fps"] = trgCurrentFps.load(std::memory_order_relaxed);
+        types["fps"] = "num";
         variables["error_count"] = static_cast<double>(errorCount);
         types["error_count"] = "num";
         const std::string& sourceLine = blockIndex->trimmedLine(i);
@@ -20329,6 +20344,17 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         return 0;
     }
     if (message == WM_PAINT) {
+        const auto paintNow = std::chrono::steady_clock::now();
+        if (trgLastPaintAt.time_since_epoch().count() != 0) {
+            const double seconds = std::chrono::duration<double>(paintNow - trgLastPaintAt).count();
+            if (seconds > 0.0001) {
+                const double measured = std::min(1000.0, 1.0 / seconds);
+                const double previous = trgCurrentFps.load(std::memory_order_relaxed);
+                trgCurrentFps.store(previous > 0.0 ? previous * 0.8 + measured * 0.2 : measured,
+                                    std::memory_order_relaxed);
+            }
+        }
+        trgLastPaintAt = paintNow;
         PAINTSTRUCT paint;
         HDC dc = BeginPaint(window, &paint);
         RECT client;
