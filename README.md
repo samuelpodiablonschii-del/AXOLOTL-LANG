@@ -254,7 +254,7 @@ say "New score:" score
 ```
 
 That's the basics:
-- `num`, `word`, `toggle`, `color`, and `list` declare typed values.
+- `num`, `word`, `toggle`, `color`, `unit`, and `list` declare typed values.
 - `say` writes text and values to the output panel.
 - `ask` asks the user a question and stores their answer.
 - `if` checks something; `else` runs when it is not true.
@@ -275,11 +275,11 @@ else (
 )
 ```
 
-You can still use the typed declarations (`num`, `word`, `toggle`, and `color`) and `say`. They work exactly as before. The shorter beginner syntax is just another way to write TRG.
+You can still use the typed declarations (`num`, `word`, `toggle`, `color`, and `unit`) and `say`. They work exactly as before. The shorter beginner syntax is just another way to write TRG.
 
 ## Language
 
-Comments start with `//`. Variables receive defaults when declared without a value: `num` is `0`, `word` is `none`, `toggle` is `false`, and `color` is `#FFFFFFFF` (opaque white).
+Comments start with `//`. Variables receive defaults when declared without a value: `num` is `0`, `word` is `none`, `toggle` is `false`, `color` is `#FFFFFFFF` (opaque white), and `unit` is `0`. A `unit` stores a UI measurement such as `15vh`, `20vw`, `24px`, `10s`, or a plain number, and can be reused in UI coordinates and sizes.
 
 ```text
 num score
