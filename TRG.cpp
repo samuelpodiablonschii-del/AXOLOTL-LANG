@@ -9021,6 +9021,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "use object NAME ( property value )", tokens.size() > 1 ? tokens[1] : "");
                 continue;
             }
+            objectDefinitions[tokens[1]].clear();
             bool validObject = true;
             for (std::size_t row = open + 1; row < close; ++row) {
                 const std::string propertyLine = trim(program[row]);
@@ -17864,7 +17865,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             }
             double requested = 0.0;
             if (!evaluateExpression(tokens[3], variables, requested) || !std::isfinite(requested) ||
-                requested < 1.0 || requested > static_cast<double>(std::numeric_limits<std::size_t>::max()) ||
+                requested < 1.0 || requested >= static_cast<double>(std::numeric_limits<std::size_t>::max()) ||
                 std::floor(requested) != requested) {
                 reportError(i + 1, "object spawn count must be a positive whole number");
                 continue;
@@ -17917,14 +17918,14 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     body.name = instanceName;
                     body.dynamic = true;
                     body.solid = true;
-                    body.squishy = true;
                     for (const auto& property : definition) {
                         const std::string field = lower(property.first);
                         std::string raw = property.second.initial;
                         if (!raw.empty() && raw.back() == '%') raw.pop_back();
                         double number = 0.0;
                         if (!evaluateExpression(raw, variables, number) || !std::isfinite(number)) continue;
-                        if (field == "toughness") body.toughness = number;
+                        if (field == "squishy") body.squishy = lower(property.second.initial) == "true";
+                        else if (field == "toughness") body.toughness = number;
                         else if (field == "durability") body.durability = number;
                         else if (field == "fragmentation") body.fragmentation = number;
                         else if (field == "fragment-max") body.fragmentMax = number;
@@ -17957,7 +17958,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 } else if (tokens.size() == 3) {
                     double amountValue = 0.0;
                     if (!evaluateExpression(tokens[2], variables, amountValue) || !std::isfinite(amountValue) ||
-                        amountValue < 1 || std::floor(amountValue) != amountValue) {
+                        amountValue < 1 || amountValue >= static_cast<double>(std::numeric_limits<std::size_t>::max()) || std::floor(amountValue) != amountValue) {
                         reportError(i + 1, "use delete object COUNT or delete object c CREATION_INDEX");
                         continue;
                     }
