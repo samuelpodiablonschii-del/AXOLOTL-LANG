@@ -554,6 +554,13 @@ Java_com_trg_studio_MainActivity_nativeRunEvery(JNIEnv* env, jclass, jint index)
         if (now < scheduled.nextRun) return toJavaString(env, serializeState());
         scheduled.nextRun = now + scheduled.interval;
         const EveryTask task = scheduled;
+        // A sync child is a while task, not a fire-and-forget every task:
+        // stop it as soon as its while condition becomes false. Removing only
+        // this task leaves its sibling sync loops scheduled and running.
+        if (!task.condition.empty() && !conditionIsTrue(task.condition, uiVariables, &uiTypes)) {
+            everyTasks.erase(everyTasks.begin() + index);
+            return toJavaString(env, serializeState());
+        }
         // Manual pixel-buffer games use pointer input without add (controls).
         // Publish the native touch state before each repeating script update.
         {
@@ -575,7 +582,7 @@ Java_com_trg_studio_MainActivity_nativeRunEvery(JNIEnv* env, jclass, jint index)
             appendOutput(std::string("ERROR: ") + error.what() + "\n");
         }
         if (flow.stopped) everyTasks.clear();
-        else if (flow.broke && static_cast<std::size_t>(index) < everyTasks.size())
+        else if ((flow.broke || flow.returned) && static_cast<std::size_t>(index) < everyTasks.size())
             everyTasks.erase(everyTasks.begin() + index);
     }
     return toJavaString(env, serializeState());
