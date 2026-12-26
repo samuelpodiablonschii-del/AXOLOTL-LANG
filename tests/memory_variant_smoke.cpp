@@ -56,6 +56,20 @@ int main() {
     std::string type;
     assert(trg::memory::variantType(block, type, error));
     assert(type == "u8");
+
+    // Unknown reserved header data must be rejected without changing output.
+    std::uint64_t blockId = 0;
+    std::size_t blockOffset = 0;
+    assert(trg::memory::parse(block, blockId, blockOffset));
+    auto stored = trg::memory::blocks.find(blockId);
+    assert(stored != trg::memory::blocks.end());
+    stored->second.bytes[blockOffset + 5] = 1;
+    trg::memory::VariantValue unchanged = value;
+    assert(!trg::memory::variantRead(block, value, error));
+    assert(value.type == unchanged.type && value.value == unchanged.value);
+    stored->second.bytes[blockOffset + 5] = 0;
+    assert(trg::memory::variantRead(block, value, error));
+
     assert(trg::memory::release(block, error));
     assert(!trg::memory::variantRead(block, value, error));
     return 0;
