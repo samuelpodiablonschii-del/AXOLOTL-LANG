@@ -108,6 +108,14 @@ inline bool variantRead(const std::string& handle, VariantValue& result,
         return false;
     }
     const auto* in = block->bytes.data() + position;
+    // Reserved header bytes are part of the format contract. Reject unknown
+    // flags/version data rather than silently interpreting an incompatible slot.
+    for (std::size_t i = 5; i < variantHeaderSize; ++i) {
+        if (in[i] != 0) {
+            error = "variant header contains unsupported flags or version data";
+            return false;
+        }
+    }
     const std::uint32_t length = static_cast<std::uint32_t>(in[1]) |
         (static_cast<std::uint32_t>(in[2]) << 8) |
         (static_cast<std::uint32_t>(in[3]) << 16) |
