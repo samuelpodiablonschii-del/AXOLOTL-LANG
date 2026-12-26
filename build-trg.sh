@@ -23,12 +23,15 @@ need java
 mkdir -p "$OUTPUT" "$INFO"
 
 # Android Studio no longer supports ndk.dir. Remove stale local overrides
-# before Gradle configures any native module; ndkVersion is pinned in each module.
-LOCAL_PROPERTIES="$STUDIO_PROJECT/local.properties"
-if [[ -f "$LOCAL_PROPERTIES" ]]; then
-    sed -i '/^[[:space:]]*ndk\.dir[[:space:]]*=/d' "$LOCAL_PROPERTIES"
-fi
+# from the entire checkout, including root and included-project properties.
+while IFS= read -r -d '' properties; do
+    if grep -qE '^[[:space:]]*ndk\.dir[[:space:]]*=' "$properties"; then
+        sed -i '/^[[:space:]]*ndk\.dir[[:space:]]*=/d' "$properties"
+        printf 'Removed deprecated ndk.dir from %s\n' "$properties"
+    fi
+done < <(find "$SOURCE" -type f -name local.properties -print0)
 
+# Every included Android module that builds native code must pin the same NDK.
 for module in \
     "$STUDIO_PROJECT/app/build.gradle" \
     "$SOURCE/prank-app/build.gradle" \
