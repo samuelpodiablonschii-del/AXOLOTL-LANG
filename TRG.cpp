@@ -15504,6 +15504,10 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 unsigned red = 0, green = 0, blue = 0;
                 if (!parseColor(value, red, green, blue)) { reportError(i + 1, "invalid color", value); continue; }
                 defaults[tokens[1]] = value;
+            } else if (tokens[1] == "unit") {
+                double measurement = 0;
+                if (!parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "invalid measurement", value); continue; }
+                defaults[tokens[1]] = value;
             } else {
                 defaults[tokens[1]] = value;
             }
@@ -16189,7 +16193,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (cmd == "register" || cmd == "registry") {
                 const std::string name = tokens.size() > 1 ? unbraced(tokens[1]) : "";
                 if (tokens.size() < 2 || tokens.size() > 3 || !validName(name)) {
-                    reportError(i + 1, "use register NAME [num|word|toggle|color]");
+                    reportError(i + 1, "use register NAME [num|word|toggle|color|unit]");
                     continue;
                 }
                 const std::string type = tokens.size() == 3 ? tokens[2] : "num";
@@ -16219,6 +16223,10 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 } else if (type == "color") {
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(value, red, green, blue)) { reportError(i + 1, "invalid color", value); continue; }
+                    variables[name] = value;
+                } else if (type == "unit") {
+                    double measurement = 0;
+                    if (!parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "invalid measurement", value); continue; }
                     variables[name] = value;
                 } else variables[name] = value;
                 continue;
