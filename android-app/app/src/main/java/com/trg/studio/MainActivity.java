@@ -4838,14 +4838,19 @@ public final class MainActivity extends Activity {
                 }
                 if (quote >= 0) source.setSpan(new ForegroundColorSpan(Color.rgb(214, 173, 121)),
                         lineStart + quote, lineEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                int wordEnd = leading;
-                while (wordEnd < line.length() && (Character.isLetterOrDigit(line.charAt(wordEnd)) || line.charAt(wordEnd) == '_')) wordEnd++;
-                // This is a highlighter, not the TRG parser. An incomplete keyword list
-                // must never label a valid command as invalid. Only color recognized
-                // commands; real syntax errors are reported by the compiler when Run is pressed.
-                if (wordEnd > leading && knownCommands.contains(line.substring(leading, wordEnd).toLowerCase(Locale.ROOT))) {
-                    source.setSpan(new ForegroundColorSpan(Color.rgb(190, 155, 255)), lineStart + leading, lineStart + wordEnd,
-                            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                // Highlight every recognized TRG token, not just the first word.
+                // This covers commands used after arguments and keeps declarations such
+                // as "unit w = 15vh" and commands such as "sync" consistently colored.
+                // String and comment spans are applied afterward and take precedence.
+                java.util.regex.Matcher keywordMatcher = java.util.regex.Pattern
+                        .compile("[A-Za-z_][A-Za-z0-9_]*").matcher(line);
+                while (keywordMatcher.find()) {
+                    String token = keywordMatcher.group().toLowerCase(Locale.ROOT);
+                    if (knownCommands.contains(token)) {
+                        source.setSpan(new ForegroundColorSpan(Color.rgb(190, 155, 255)),
+                                lineStart + keywordMatcher.start(), lineStart + keywordMatcher.end(),
+                                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    }
                 }
                 lineStart = lineEnd + 1;
             }
