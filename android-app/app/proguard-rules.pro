@@ -11,8 +11,11 @@
 # Preserve annotations and generic signatures used by Android and SDK APIs.
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# JGit has optional desktop-JVM integrations that Android does not ship.
--dontwarn java.lang.ProcessHandle
--dontwarn java.lang.management.**
--dontwarn javax.management.**
--dontwarn org.ietf.jgss.**
+# JGit includes optional desktop-JVM integrations. Android does not provide
+# ProcessHandle, JMX, Java GSS/Kerberos, or the Java management APIs.
+# These paths are not used by TRG Studio's Android Git UI.
+-dontwarn java.**
+-dontwarn javax.**
+-dontwarn org.ietf.**
+-dontwarn org.eclipse.jgit.util.Monitoring
+-dontwarn org.eclipse.jgit.internal.storage.file.GC$PidLock
