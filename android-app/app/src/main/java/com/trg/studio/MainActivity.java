@@ -5480,7 +5480,7 @@ public final class MainActivity extends Activity {
 
     private boolean hasRenderedProgramUi(JSONObject state) {
         if (state == null) return false;
-        String[] keys = {"blocks", "buttons", "texts", "sprites", "models", "pixel_buffers", "joysticks", "particles"};
+        String[] keys = {"widgets", "blocks", "buttons", "texts", "sprites", "models", "pixel_buffers", "joysticks", "particles"};
         for (String key : keys) {
             JSONArray items = state.optJSONArray(key);
             if (items != null && items.length() > 0) return true;
@@ -7188,6 +7188,128 @@ public final class MainActivity extends Activity {
                     : "DRAG OBJECT  •  TWO FINGERS: ORBIT + ZOOM", dp(12), hintY, paint);
         }
 
+        // Render widgets from TRG's canonical shared WidgetTree snapshot.
+        // Legacy blocks/buttons/texts keep their richer platform-specific
+        // drawing paths; this handles native TRG UI controls that have no
+        // legacy object counterpart, so the preview is not limited to the
+        // older arrays.
+        private void drawSharedWidgetTree(Canvas canvas, float width, float height) {
+            JSONArray widgets = state.optJSONArray("widgets");
+            if (widgets == null || widgets.length() == 0 || width <= 0 || height <= 0) return;
+            JSONArray legacyKeys = new JSONArray();
+            for (String key : new String[] {"blocks", "buttons", "texts", "sprites", "pixel_buffers", "joysticks"}) {
+                JSONArray legacy = state.optJSONArray(key);
+                if (legacy == null) continue;
+                for (int i = 0; i < legacy.length(); i++) {
+                    JSONObject item = legacy.optJSONObject(i);
+                    if (item != null) legacyKeys.put(item.optString("name"));
+                }
+            }
+            paint.setShader(null);
+            paint.clearShadowLayer();
+            for (int i = 0; i < widgets.length(); i++) {
+                JSONObject widget = widgets.optJSONObject(i);
+                if (widget == null || !widget.optBoolean("visible", true)) continue;
+                String name = widget.optString("name", "");
+                boolean legacy = false;
+                for (int n = 0; n < legacyKeys.length(); n++) {
+                    if (name.equals(legacyKeys.optString(n))) { legacy = true; break; }
+                }
+                if (legacy) continue;
+
+                double x = widget.optDouble("x");
+                double y = widget.optDouble("y");
+                double w = widget.optDouble("width", 20);
+                double h = widget.optDouble("height", 10);
+                if (w <= 0 || h <= 0) continue;
+                float top = screenTopPercent(y, h) * height / 100f;
+                buttonRect.set((float) (x * width / 100f), top,
+                        (float) ((x + w) * width / 100f), top + (float) (h * width / 100f));
+                if (buttonRect.width() <= 0 || buttonRect.height() <= 0) continue;
+
+                int background = parseColor(widget.optString("background", "#302640"));
+                float opacity = (float) Math.max(0, Math.min(1, widget.optDouble("opacity", 1)));
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Color.argb(Math.round(Color.alpha(background) * opacity),
+                        Color.red(background), Color.green(background), Color.blue(background)));
+                float radius = Math.max(0, (float) widget.optDouble("radius", 5));
+                radius = Math.min(dp(radius), Math.min(buttonRect.width(), buttonRect.height()) / 2f);
+                if (radius > 0) canvas.drawRoundRect(buttonRect, radius, radius, paint);
+                else canvas.drawRect(buttonRect, paint);
+
+                int type = widget.optInt("type", 1);
+                int foreground = parseColor(widget.optString("foreground", "#FFFFFF"));
+                paint.setColor(foreground);
+                paint.setTypeface(widget.optBoolean("bold", false) ? fixedUiFontBold : fixedUiFont);
+                paint.setTextSize(Math.max(dp(9), Math.min(dp(24),
+                        (float) (widget.optDouble("font_size", 1) * width / 100.0))));
+                paint.setTextAlign(Paint.Align.CENTER);
+                String label = widget.optString("label", "");
+                String value = widget.optString("value", "");
+                String shown = value.isEmpty() ? label : value;
+                if (type == 8 || type == 10) {
+                    // Checkbox and switch controls have a visible state marker.
+                    float side = Math.min(buttonRect.height() * 0.58f, dp(22));
+                    RectF mark = new RectF(buttonRect.left + dp(6),
+                            buttonRect.centerY() - side / 2f,
+                            buttonRect.left + dp(6) + side,
+                            buttonRect.centerY() + side / 2f);
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(dp(1.5f));
+                    canvas.drawRoundRect(mark, dp(3), dp(3), paint);
+                    if ("true".equalsIgnoreCase(value) || "on".equalsIgnoreCase(value)) {
+                        paint.setStyle(Paint.Style.FILL);
+                        canvas.drawRoundRect(mark, dp(3), dp(3), paint);
+                        paint.setColor(background);
+                        paint.setTextSize(side * 0.72f);
+                        canvas.drawText("✓", mark.centerX(), mark.centerY()
+                                - (paint.ascent() + paint.descent()) * 0.5f, paint);
+                    }
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setTextAlign(Paint.Align.LEFT);
+                    canvas.drawText(label, mark.right + dp(7), buttonRect.centerY()
+                            - (paint.ascent() + paint.descent()) * 0.5f, paint);
+                } else if (type == 11 || type == 12 || type == 44 || type == 45) {
+                    // Slider-like controls: draw a track and current-value fill.
+                    float trackY = buttonRect.centerY();
+                    float trackLeft = buttonRect.left + dp(8);
+                    float trackRight = buttonRect.right - dp(8);
+                    paint.setColor(Color.argb(110, Color.red(foreground), Color.green(foreground), Color.blue(foreground)));
+                    paint.setStrokeWidth(dp(4));
+                    canvas.drawLine(trackLeft, trackY, trackRight, trackY, paint);
+                    double minimum = widget.optDouble("minimum", 0);
+                    double maximum = widget.optDouble("maximum", 100);
+                    double current;
+                    try { current = Double.parseDouble(value); } catch (Exception ignored) { current = minimum; }
+                    float ratio = (float) Math.max(0, Math.min(1,
+                            maximum <= minimum ? 0 : (current - minimum) / (maximum - minimum)));
+                    paint.setColor(foreground);
+                    canvas.drawLine(trackLeft, trackY, trackLeft + (trackRight - trackLeft) * ratio, trackY, paint);
+                    canvas.setStrokeWidth(dp(1));
+                    canvas.drawCircle(trackLeft + (trackRight - trackLeft) * ratio, trackY, dp(7), paint);
+                } else {
+                    if (type == 13 || type == 14 || type == 15 || type == 16) shown += "  ▾";
+                    paint.setTextAlign(Paint.Align.CENTER);
+                    float baseline = buttonRect.centerY() - (paint.ascent() + paint.descent()) * 0.5f;
+                    if (!shown.isEmpty()) canvas.drawText(shown, buttonRect.centerX(), baseline, paint);
+                }
+                if (!widget.optBoolean("enabled", true)) {
+                    paint.setColor(Color.argb(90, 0, 0, 0));
+                    canvas.drawRoundRect(buttonRect, dp(4), dp(4), paint);
+                }
+                if (widget.optBoolean("focused", false)) {
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(dp(2));
+                    paint.setColor(Color.rgb(196, 181, 253));
+                    canvas.drawRoundRect(buttonRect, dp(4), dp(4), paint);
+                    paint.setStyle(Paint.Style.FILL);
+                }
+            }
+            paint.setTextAlign(Paint.Align.LEFT);
+            paint.setShader(null);
+            paint.clearShadowLayer();
+        }
+
         // TRG UI uses a width-based coordinate unit on both axes. On a
         // portrait display, Y=100 is around the vertical midpoint; the usable
         // Y range grows with the screen's height/width ratio.
@@ -7702,6 +7824,7 @@ public final class MainActivity extends Activity {
                     }
                 }
             }
+            drawSharedWidgetTree(canvas, width, height);
             if (editor3D) draw3DEngineLogo(canvas, width, height);
             if (animating) postInvalidateDelayed(16);
             if ((blocks == null || blocks.length() == 0) && sprites.isEmpty() && pixelBuffers.isEmpty() && models.isEmpty()
