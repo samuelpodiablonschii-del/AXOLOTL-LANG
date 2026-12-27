@@ -1953,6 +1953,7 @@ public final class MainActivity extends Activity {
         if (keyboard != null && editor != null) {
             keyboard.hideSoftInputFromWindow(editor.getWindowToken(), 0);
         }
+        if (editor != null) editor.setCursorVisible(false);
         showingOutput = true;
         editorScreen.setVisibility(View.GONE);
         outputScreen.setVisibility(View.VISIBLE);
@@ -4941,6 +4942,7 @@ public final class MainActivity extends Activity {
         showingOutput = false;
         outputScreen.setVisibility(View.GONE);
         editorScreen.setVisibility(View.VISIBLE);
+        if (editor != null) editor.setCursorVisible(true);
         status.setText("Editor ready  |  " + currentDocumentName);
     }
 
