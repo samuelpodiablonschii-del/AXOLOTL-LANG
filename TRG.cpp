@@ -2409,8 +2409,6 @@ public:
     static std::vector<std::string> tokenize(const std::string& source);
 };
 
-}
-
 bool validName(const std::string& name) {
     if (name.empty()) return false;
     if (!(std::isalpha(static_cast<unsigned char>(name[0])) || name[0] == '_')) return false;
@@ -2581,7 +2579,7 @@ bool findBlock(const std::vector<std::string>& program,std::size_t start,
         for(std::size_t i=firstCharacter;i<codeLine.size();++i) {
             const char ch=codeLine[i];
             if(quote!='\0') {
-                if(ch=='\\' && i+1<line.size()) ++i;
+                if(ch=='\\' && i+1<codeLine.size()) ++i;
                 else if(ch==quote) quote='\0';
                 continue;
             }
@@ -2642,8 +2640,6 @@ std::vector<std::string> TrgLexer::tokenize(const std::string& source) {
 
 std::vector<std::string> tokenize(const std::string& source) {
     return TrgLexer::tokenize(source);
-}
-
 }
 
 std::string interpolateTemplate(const std::string& source, const Vars& variables) {
