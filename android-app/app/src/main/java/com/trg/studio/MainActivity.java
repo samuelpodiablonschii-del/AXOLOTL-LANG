@@ -1946,6 +1946,7 @@ public final class MainActivity extends Activity {
             lastRunError = immediateSyntaxError;
             showingOutput = true;
             editorScreen.setVisibility(View.GONE);
+            editorSurface.setVisibility(View.GONE);
             outputScreen.setVisibility(View.VISIBLE);
             output.setText(immediateSyntaxError + "\n");
             status.setText("Error detected before execution");
@@ -1958,6 +1959,7 @@ public final class MainActivity extends Activity {
         if (editor != null) editor.setCursorVisible(false);
         showingOutput = true;
         editorScreen.setVisibility(View.GONE);
+        editorSurface.setVisibility(View.GONE);
         outputScreen.setVisibility(View.VISIBLE);
         output.setText("Running...\n");
         status.setText("Running  |  " + currentDocumentName);
@@ -3697,6 +3699,7 @@ public final class MainActivity extends Activity {
                 cancelEverySchedules();
                 showingOutput = true;
                 editorScreen.setVisibility(View.GONE);
+                editorSurface.setVisibility(View.GONE);
                 outputScreen.setVisibility(View.VISIBLE);
                 output.setText(displayed);
                 status.setText(execute ? "TRGVM bytecode run  |  " + currentDocumentName
@@ -4938,6 +4941,7 @@ public final class MainActivity extends Activity {
         }
         if (outputScreen != null) outputScreen.setVisibility(View.VISIBLE);
         if (editorScreen != null) editorScreen.setVisibility(View.GONE);
+        if (editorSurface != null) editorSurface.setVisibility(View.GONE);
         showingOutput = true;
         if (status != null) status.setText(problem.isEmpty() ? "Debug: no compiler error recorded" : "Debug report ready");
     }
@@ -4952,6 +4956,7 @@ public final class MainActivity extends Activity {
         nativeStop();
         showingOutput = false;
         outputScreen.setVisibility(View.GONE);
+        editorSurface.setVisibility(View.VISIBLE);
         editorScreen.setVisibility(View.VISIBLE);
         if (editor != null) editor.setCursorVisible(true);
         status.setText("Editor ready  |  " + currentDocumentName);
@@ -6019,6 +6024,7 @@ public final class MainActivity extends Activity {
             // Never route successful UI scripts to a hidden preview canvas.
             if (showingOutput) {
                 if (editorScreen != null) editorScreen.setVisibility(View.GONE);
+                if (editorSurface != null) editorSurface.setVisibility(View.GONE);
                 if (outputScreen != null) outputScreen.setVisibility(View.VISIBLE);
             }
             // Keep the legacy text output terminal full-size. Hiding the UI preview
