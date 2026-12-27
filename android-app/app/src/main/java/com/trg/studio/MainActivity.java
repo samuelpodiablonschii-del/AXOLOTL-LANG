@@ -4954,7 +4954,9 @@ public final class MainActivity extends Activity {
                     String token = fullText.substring(start, i);
                     String lowerToken = token.toLowerCase(Locale.ROOT);
                     int color = COLOR_IDENTIFIER;
-                    if (types.contains(lowerToken)) color = COLOR_TYPE;
+                    if (lowerToken.equals("true") || lowerToken.equals("false")
+                            || lowerToken.equals("null")) color = COLOR_VALUE;
+                    else if (types.contains(lowerToken)) color = COLOR_TYPE;
                     else if (keywords.contains(lowerToken)) color = COLOR_KEYWORD;
                     else if (properties.contains(lowerToken)) color = COLOR_PROPERTY;
                     else if (knownCommands.contains(lowerToken)) color = COLOR_COMMAND;
