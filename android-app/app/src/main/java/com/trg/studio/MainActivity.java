@@ -2104,6 +2104,20 @@ public final class MainActivity extends Activity {
         return true;
     }
 
+    private boolean isAutocompleteBlockProperty(String value) {
+        switch (value.toLowerCase(Locale.ROOT)) {
+            case "name": case "label": case "noclip": case "no_clip": case "color":
+            case "opacity": case "edges": case "shape": case "glow": case "grid":
+            case "grid_color": case "gradient": case "gradient_angle": case "shadow":
+            case "shadow_blur": case "shadow_x": case "shadow_y": case "radius":
+            case "z": case "x": case "y": case "w": case "h": case "angle":
+            case "rotation": case "scale_x": case "scale_y": case "visible": case "size":
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private ArrayList<String> getAutocompleteCandidates(String source, int cursor) {
         ArrayList<String> candidates = new ArrayList<>();
         int safeCursor = Math.max(0, Math.min(cursor, source.length()));
@@ -2371,6 +2385,33 @@ public final class MainActivity extends Activity {
             firstProperty = tokens.size() >= 2 && !isAutocompleteJoystickProperty(tokens.get(1)) ? 2 : 1;
         } else if (command.equals("controls")) {
             allowed = new String[]{"deadzone"};
+        }
+        if (allowed == null && tokens.size() >= 1) {
+            // Indented property continuation lines belong to the block declared
+            // immediately above them (possibly after earlier property lines).
+            if (isAutocompleteBlockProperty(command)) {
+                String priorSource = source.substring(0, lineStart);
+                String[] priorLines = priorSource.split("\\n");
+                boolean insideBlockProperties = false;
+                for (int lineIndex = priorLines.length - 1; lineIndex >= 0; lineIndex--) {
+                    ArrayList<String> previous = tokenizeAutocompleteLine(priorLines[lineIndex]);
+                    if (previous.isEmpty()) continue;
+                    String previousCommand = previous.get(0).toLowerCase(Locale.ROOT);
+                    if (previousCommand.equals("block") || previousCommand.equals("background")) {
+                        insideBlockProperties = true;
+                        break;
+                    }
+                    if (!isAutocompleteBlockProperty(previousCommand)) break;
+                }
+                if (insideBlockProperties) {
+                    allowed = new String[]{"name", "label", "noclip", "color", "opacity", "edges",
+                            "shape", "glow", "grid", "grid_color", "gradient", "gradient_angle",
+                            "shadow", "shadow_blur", "shadow_x", "shadow_y", "radius", "z",
+                            "x", "y", "w", "h", "angle", "rotation", "scale_x", "scale_y",
+                            "visible", "size"};
+                    firstProperty = 0;
+                }
+            }
         }
         if (allowed == null && tokens.size() >= 1) {
             // When the first token is a previously declared block name,
