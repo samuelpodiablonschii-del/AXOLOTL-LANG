@@ -576,6 +576,10 @@ Java_com_trg_studio_MainActivity_nativeRunEvery(JNIEnv* env, jclass, jint index)
         refreshCollisionWatches(uiVariables, uiTypes);
         Flow flow;
         try {
+            // Match the desktop scheduler: a scheduled task is one cooperative
+            // frame. Nested sync/every/while blocks must execute their child
+            // work in this tick instead of recursively registering new tasks.
+            TrgSyncTickGuard syncTickGuard;
             executeBlock(task.body, 0, task.body.size(), uiVariables, uiTypes,
                          uiDefaults, flow, task.manualMode, task.uiMode);
         } catch (const std::exception& error) {
