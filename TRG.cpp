@@ -17520,12 +17520,13 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             }
             const bool hasBody = headerHasBlock && findBlock(program, i, end, open, close, blockIndex);
             UiButton button;
-            std::string buttonSourceKey = std::to_string(i) + "\\n" + buttonHeader;
+            std::string buttonSourceIdentity = currentUiGroup + "\\n" +
+                std::to_string(i) + "\\n" + buttonHeader;
             for (const std::string& sourceLine : program) {
-                buttonSourceKey += "\\n";
-                buttonSourceKey += sourceLine;
+                buttonSourceIdentity += "\\n";
+                buttonSourceIdentity += sourceLine;
             }
-            button.sourceKey = std::move(buttonSourceKey);
+            button.sourceKey = std::to_string(std::hash<std::string>{}(buttonSourceIdentity));
             const auto existingSourceButton = std::find_if(uiButtons.begin(), uiButtons.end(),
                 [&](const UiButton& item) { return item.sourceKey == button.sourceKey; });
             button.group = currentUiGroup;
