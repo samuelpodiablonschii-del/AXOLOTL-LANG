@@ -1718,7 +1718,7 @@ public final class MainActivity extends Activity {
         // Give the terminal the available screen space for both UI and non-UI scripts.
         runtimeOutputPreview = null;
         TextView outputHeader = new TextView(this);
-        outputHeader.setText("  >   PROGRAM OUTPUT");
+        outputHeader.setText("  >   TERMINAL");
         outputHeader.setTypeface(fixedUiFontBold);
         outputHeader.setTextColor(Color.rgb(190, 160, 255));
         outputHeader.setTextSize(11);
@@ -6015,6 +6015,12 @@ public final class MainActivity extends Activity {
             JSONObject state = new JSONObject(rawState);
             lastRunState = state;
             updateEverySchedules(state);
+            // Every Run action ends on the terminal, including UI-only programs.
+            // Never route successful UI scripts to a hidden preview canvas.
+            if (showingOutput) {
+                if (editorScreen != null) editorScreen.setVisibility(View.GONE);
+                if (outputScreen != null) outputScreen.setVisibility(View.VISIBLE);
+            }
             // Keep the legacy text output terminal full-size. Hiding the UI preview
             // must never leave its old weighted space above a tiny output strip.
             String programOutput = state.optString("output");
@@ -6028,6 +6034,7 @@ public final class MainActivity extends Activity {
                     ((LinearLayout.LayoutParams) outputParams).weight = 1f;
                 }
                 runtimeOutputScroll.setLayoutParams(outputParams);
+                runtimeOutputScroll.post(() -> runtimeOutputScroll.fullScroll(View.FOCUS_DOWN));
             }
             lastRunError = "";
             if (state.optInt("errors") > 0) {
