@@ -66,9 +66,13 @@ while score < 100 (
 every 16ms (
     move player x 1
 )
+
+at 60fps (
+    move player x 1
+)
 ```
 - The opening parenthesis may follow the header or appear on the next line, consistently.
-- `else if` and `else` attach to the preceding conditional.
+- `else if` and `else` attach to the preceding conditional.\n- `at RATEfps ( ... )` schedules a repeating block at a target rate using the same cooperative scheduler as `every`.
 - Indentation is for readability; parentheses define the block.
 - Conditions use the same comparison and logical operators everywhere: `=`, `==`, `!=`/`≠`, `<`, `<=`, `>`, `>=`, `and`, `or`, `not`.
 
