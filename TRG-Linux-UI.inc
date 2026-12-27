@@ -46,7 +46,7 @@ static void setColor(SDL_Renderer* renderer, const Color& c) {
 
 static SDL_Rect area(double x,double y,double w,double h,int width,int height) {
     const double px=(x-viewportX)*width/100.0;
-    const double py=(100.0-(y-viewportY)-h)*height/100.0;
+    const double py=(y-viewportY)*height/100.0;
     return {static_cast<int>(std::lround(px)),static_cast<int>(std::lround(py)),
             std::max(1,static_cast<int>(std::lround(w*width/100.0))),
             std::max(1,static_cast<int>(std::lround(h*height/100.0)))};
@@ -297,7 +297,7 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
         if(!font) font=fallbackFont;
         Color c=colorFromString(text.color,static_cast<Uint8>(std::clamp(text.opacity,0.0,1.0)*255));
         const int x=static_cast<int>((text.x-viewportX)*width/100.0);
-        const int y=static_cast<int>((100.0-(text.y-viewportY))*height/100.0-fontSize);
+        const int y=static_cast<int>((text.y-viewportY)*height/100.0);
         if(text.isInput) {
             SDL_Rect inputRect=area(text.x,text.y,text.width,text.height,width,height);
             setColor(renderer,colorFromString(text.background,static_cast<Uint8>(std::clamp(text.opacity,0.0,1.0)*255)));
@@ -336,7 +336,7 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
 
 static bool click(double px,double py,int width,int height) {
     const double x=px*100.0/width+viewportX;
-    const double y=100.0-py*100.0/height+viewportY;
+    const double y=py*100.0/height+viewportY;
     uiVariables["pointer_x"]=x;
     uiVariables["pointer_y"]=y;
     uiVariables["pointer_down"]="press";
