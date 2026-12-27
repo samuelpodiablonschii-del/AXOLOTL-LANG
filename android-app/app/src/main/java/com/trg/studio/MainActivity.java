@@ -555,6 +555,8 @@ public final class MainActivity extends Activity {
     private String trgConnectParticipantToken = "";
     private final Handler trgConnectHandler = new Handler(Looper.getMainLooper());
     private final HashMap<String, JSONObject> trgConnectRemoteCursors = new HashMap<>();
+    private final HashSet<String> trgConnectNotifiedInvites = new HashSet<>();
+    private final Runnable trgConnectInvitePoll = new Runnable() { @Override public void run() { trgConnectPollInvitations(); if (!isFinishing() && !isDestroyed() && !trgConnectToken().isEmpty()) trgConnectHandler.postDelayed(this, 25000); } };
     private FrameLayout trgConnectCursorOverlay;
     private Runnable trgConnectSyncRunnable;
     private Runnable trgConnectCursorRunnable;
@@ -2777,6 +2779,8 @@ public final class MainActivity extends Activity {
                     status.setText("TRG Connect · Signed in as " + result.optString("username", user.trim()));
                     showTrgConnectRooms();
                     trgConnectCheckInvitations();
+                    trgConnectHandler.removeCallbacks(trgConnectInvitePoll);
+                    trgConnectHandler.postDelayed(trgConnectInvitePoll, 25000);
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
@@ -3076,6 +3080,27 @@ public final class MainActivity extends Activity {
     private void trgConnectAccessUser(String target, boolean block) {
         new Thread(() -> { try { TrgConnectClient.request("POST",block?"/api/friends/block":"/api/friends/allow",TrgConnectClient.object("username",target),trgConnectToken()); runOnUiThread(()->Toast.makeText(this,block?"User blacklisted.":"User whitelisted.",Toast.LENGTH_SHORT).show()); }
             catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());} }).start();
+    }
+
+    private void trgConnectPollInvitations() {
+        if (trgConnectToken().isEmpty() || isFinishing() || isDestroyed()) return;
+        new Thread(() -> {
+            try {
+                JSONObject result=TrgConnectClient.request("GET","/api/invitations",null,trgConnectToken());
+                JSONArray list=result.optJSONArray("invitations"); if(list==null)return;
+                for(int i=0;i<list.length();i++){
+                    JSONObject invite=list.optJSONObject(i); if(invite==null)continue;
+                    String id=invite.optString("roomId"); if(id.isEmpty()||trgConnectNotifiedInvites.contains(id))continue;
+                    trgConnectNotifiedInvites.add(id);
+                    runOnUiThread(()->new AlertDialog.Builder(this).setTitle("TRG Connect room invitation")
+                        .setMessage(invite.optString("owner")+" invited you to "+invite.optString("name","a room")+" ("+id+"). No project data will sync unless you accept.")
+                        .setPositiveButton("ACCEPT",(d,w)->trgConnectInvitationDecision(invite,true))
+                        .setNegativeButton("DECLINE",(d,w)->trgConnectInvitationDecision(invite,false))
+                        .setNeutralButton("LATER",(d,w)->trgConnectNotifiedInvites.remove(id)).show());
+                    break;
+                }
+            } catch(Exception e) { android.util.Log.w("TRGConnect","Invitation polling failed",e); }
+        }).start();
     }
 
     private void trgConnectCheckInvitations() {
