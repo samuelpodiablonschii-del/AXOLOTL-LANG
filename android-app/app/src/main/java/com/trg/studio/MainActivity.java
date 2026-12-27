@@ -5468,6 +5468,12 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 applyState(result);
                 status.setText("Live preview updated  |  " + currentDocumentName);
+                // Run must open the dedicated fullscreen program surface.
+                // Leaving the rendered UI inside the compact output panel
+                // constrains its viewport to that panel's partial height.
+                if (hasRenderedProgramUi(lastRunState)) {
+                    showProgramPreviewDialog();
+                }
             });
         });
     }
