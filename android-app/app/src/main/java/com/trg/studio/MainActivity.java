@@ -6613,7 +6613,7 @@ public final class MainActivity extends Activity {
             JSONObject item = findJsonObject(state.optJSONArray("texts"), activeUiInputName);
             if (item == null) return;
             int left = Math.round((float) (item.optDouble("x") * getWidth() / 100.0));
-            int top = Math.round((float) ((100.0 - item.optDouble("y") - item.optDouble("h", 8)) * getHeight() / 100.0));
+            int top = Math.round((float) ((100.0 - item.optDouble("y")) * getHeight() / 100.0));
             int width = Math.max(dp(48), Math.round((float) (item.optDouble("w", 30)
                     * getWidth() / 100.0)));
             int height = Math.max(dp(30), Math.round((float) (item.optDouble("h", 8)
@@ -7182,7 +7182,7 @@ public final class MainActivity extends Activity {
         // TRG UI coordinates use a bottom-left origin: larger Y values are higher.
         // Android Canvas uses a top-left origin, so convert the object's top edge.
         private float screenTopPercent(double y, double objectHeight) {
-            return (float) (100.0 - y - objectHeight);
+            return (float) (100.0 - y);
         }
 
         private void drawSelected2DOutline(Canvas canvas, float width, float height) {
@@ -7199,7 +7199,7 @@ public final class MainActivity extends Activity {
             double x = match.optDouble("x"), y = match.optDouble("y");
             double w = match.optDouble("w", match.optDouble("size") * 3);
             double h = match.optDouble("h", match.optDouble("size") * 1.4);
-            float top = (textObject ? (float) (100.0 - y - h) : screenTopPercent(y, h)) * height / 100f;
+            float top = (textObject ? (float) (100.0 - y) : screenTopPercent(y, h)) * height / 100f;
             buttonRect.set((float) (x * width / 100 - dp(3)), top - dp(3),
                     (float) ((x + w) * width / 100 + dp(3)), top + (float) (h * height / 100) + dp(3));
             paint.setStyle(Paint.Style.STROKE);
