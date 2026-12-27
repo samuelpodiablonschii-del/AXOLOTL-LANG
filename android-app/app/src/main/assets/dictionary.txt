@@ -1938,3 +1938,11 @@ edit object water (
 Editing a template updates those properties on every currently spawned, live instance created from that template. It also updates the template, so future spawns inherit the new values. Existing properties not listed in the edit block remain unchanged. Physics material values are synchronized to each matching live physics body.
 
 Use delete object all to delete every currently spawned object instance. It removes their visual blocks, physics bodies, and instance properties. It does not erase the object templates, so you can spawn them again afterwards.
+
+
+FPS SCHEDULING
+  at RATEfps ( ... ) schedules a repeating block at the requested target rate.
+  Example: at 60fps ( ... ) targets one execution every 1/60 second.
+  Rates must be greater than 0 and no higher than 1000fps.
+  The block runs cooperatively on the runtime scheduler; it does not create a worker thread.
+  If a scheduler tick is delayed, the next run is scheduled from the current tick to avoid catch-up bursts.
