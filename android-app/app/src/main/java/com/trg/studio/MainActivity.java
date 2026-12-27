@@ -3776,8 +3776,7 @@ public final class MainActivity extends Activity {
                 String action = button.optString("name", "").trim();
                 if (action.isEmpty()) continue;
                 int left = Math.round((float) (button.optDouble("x") * surfaceWidth / 100.0));
-                int top = Math.round((float) ((100.0 - button.optDouble("y")
-                        - button.optDouble("h")) * surfaceHeight / 100.0));
+                int top = Math.round((float) (button.optDouble("y") * surfaceHeight / 100.0));
                 int width = Math.round((float) (button.optDouble("w") * surfaceWidth / 100.0));
                 int height = Math.round((float) (button.optDouble("h") * surfaceHeight / 100.0));
                 if (width <= 0 || height <= 0) continue;
@@ -4995,8 +4994,7 @@ public final class MainActivity extends Activity {
             final String document = names.get(index);
             int left = Math.round((float)(button.optDouble("x")
                     * studioTabsView.getWidth() / 100.0));
-            int top = Math.round((float)((100.0 - button.optDouble("y")
-                    - button.optDouble("h")) * studioTabsView.getHeight() / 100.0));
+            int top = Math.round((float)(button.optDouble("y") * studioTabsView.getHeight() / 100.0));
             int width = Math.round((float)(button.optDouble("w")
                     * studioTabsView.getWidth() / 100.0));
             int height = Math.round((float)(button.optDouble("h")
@@ -6426,8 +6424,7 @@ public final class MainActivity extends Activity {
             JSONObject item = findJsonObject(state.optJSONArray("texts"), activeUiInputName);
             if (item == null) return;
             int left = Math.round((float) (item.optDouble("x") * getWidth() / 100.0));
-            int top = Math.round((float) ((100.0 - item.optDouble("y")
-                    - item.optDouble("h", 8)) * getHeight() / 100.0));
+            int top = Math.round((float) (item.optDouble("y") * getHeight() / 100.0));
             int width = Math.max(dp(48), Math.round((float) (item.optDouble("w", 30)
                     * getWidth() / 100.0)));
             int height = Math.max(dp(30), Math.round((float) (item.optDouble("h", 8)
@@ -6993,9 +6990,9 @@ public final class MainActivity extends Activity {
                     : "DRAG OBJECT  •  TWO FINGERS: ORBIT + ZOOM", dp(12), hintY, paint);
         }
 
-        // TRG UI coordinates use a bottom-left origin. Android Canvas uses top-left.
+        // TRG UI coordinates use a top-left origin, matching the interpreter's UI tree.
         private float screenTopPercent(double y, double objectHeight) {
-            return (float) (100.0 - y - objectHeight);
+            return (float) y;
         }
 
         private void drawSelected2DOutline(Canvas canvas, float width, float height) {
@@ -7012,7 +7009,7 @@ public final class MainActivity extends Activity {
             double x = match.optDouble("x"), y = match.optDouble("y");
             double w = match.optDouble("w", match.optDouble("size") * 3);
             double h = match.optDouble("h", match.optDouble("size") * 1.4);
-            float top = (textObject ? (float) (100.0 - y) : screenTopPercent(y, h)) * height / 100f;
+            float top = (textObject ? (float) y : screenTopPercent(y, h)) * height / 100f;
             buttonRect.set((float) (x * width / 100 - dp(3)), top - dp(3),
                     (float) ((x + w) * width / 100 + dp(3)), top + (float) (h * height / 100) + dp(3));
             paint.setStyle(Paint.Style.STROKE);
@@ -7087,7 +7084,7 @@ public final class MainActivity extends Activity {
                     String name = item.optString("name");
                     if (joystickPointerOwners.containsValue(name)) continue;
                     float cx = (float) item.optDouble("x") * getWidth() / 100f;
-                    float cy = (100f - (float) item.optDouble("y")) * getHeight() / 100f;
+                    float cy = (float) item.optDouble("y") * getHeight() / 100f;
                     float radius = (float) item.optDouble("radius") * Math.min(getWidth(), getHeight()) / 100f;
                     float dx = touchX - cx, dy = cy - touchY;
                     if (dx * dx + dy * dy <= radius * radius) {
@@ -7100,7 +7097,7 @@ public final class MainActivity extends Activity {
             }
             if (target == null || owned == null) return;
             float cx = (float) target.optDouble("x") * getWidth() / 100f;
-            float cy = (100f - (float) target.optDouble("y")) * getHeight() / 100f;
+            float cy = (float) target.optDouble("y") * getHeight() / 100f;
             float radius = Math.max(1f, (float) target.optDouble("radius") *
                     Math.min(getWidth(), getHeight()) / 100f);
             float dx = touchX - cx, dy = cy - touchY;
@@ -7270,7 +7267,7 @@ public final class MainActivity extends Activity {
                     applyGroupAnimation(joystick.optString("group"), center, elapsed);
                     float radius = Math.max(dp(18), (float) joystick.optDouble("radius") * Math.min(width, height) / 100f);
                     float centerX = center[0] * width / 100f;
-                    float centerY = (100f - center[1]) * height / 100f;
+                    float centerY = center[1] * height / 100f;
                     int baseColor = parseColor(joystick.optString("color", "#29334AFF"));
                     int thumbColor = parseColor(joystick.optString("thumb_color", "#FFFFFFFF"));
                     paint.setShader(null);
@@ -7399,7 +7396,7 @@ public final class MainActivity extends Activity {
                         (float) text.optDouble("x"), (float) text.optDouble("y"), elapsed, animations);
                 applyGroupAnimation(text.optString("group"), textPosition, elapsed);
                 float textX = textPosition[0] * width / 100;
-                float textY = (float) ((100.0 - textPosition[1]) * height / 100.0);
+                float textY = (float) (textPosition[1] * height / 100.0);
                 if (text.optBoolean("is_input", false)) {
                     float inputWidth = (float) (text.optDouble("w", 30) * width / 100.0);
                     float inputHeight = (float) (text.optDouble("h", 8) * height / 100.0);
@@ -7571,7 +7568,7 @@ public final class MainActivity extends Activity {
                 nativeSetMobileInput("mobile_hold", "press");
                 nativeSetPointer(event.getPointerId(0),
                         getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), true);
+                        getHeight() == 0 ? 0 : event.getY() * 100f / getHeight(), true);
                 updateJoystickTouch(event.getPointerId(0), event.getX(), event.getY(), true);
                 return true;
             }
@@ -7579,7 +7576,7 @@ public final class MainActivity extends Activity {
                 int index = event.getActionIndex();
                 nativeSetPointer(event.getPointerId(index),
                         getWidth() == 0 ? 0 : event.getX(index) * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : 100f - event.getY(index) * 100f / getHeight(), true);
+                        getHeight() == 0 ? 0 : event.getY(index) * 100f / getHeight(), true);
                 updateJoystickTouch(event.getPointerId(index), event.getX(index), event.getY(index), true);
                 return true;
             }
@@ -7587,7 +7584,7 @@ public final class MainActivity extends Activity {
                 int index = event.getActionIndex();
                 nativeSetPointer(event.getPointerId(index),
                         getWidth() == 0 ? 0 : event.getX(index) * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : 100f - event.getY(index) * 100f / getHeight(), false);
+                        getHeight() == 0 ? 0 : event.getY(index) * 100f / getHeight(), false);
                 updateJoystickTouch(event.getPointerId(index), event.getX(index), event.getY(index), false);
                 return true;
             }
@@ -7595,7 +7592,7 @@ public final class MainActivity extends Activity {
                 for (int pointer = 0; pointer < event.getPointerCount(); pointer++) {
                     nativeSetPointer(event.getPointerId(pointer),
                             getWidth() == 0 ? 0 : event.getX(pointer) * 100f / getWidth(),
-                            getHeight() == 0 ? 0 : 100f - event.getY(pointer) * 100f / getHeight(), true);
+                            getHeight() == 0 ? 0 : event.getY(pointer) * 100f / getHeight(), true);
                     updateJoystickTouch(event.getPointerId(pointer), event.getX(pointer), event.getY(pointer), true);
                 }
                 if (swipeDetected) return true;
@@ -7614,7 +7611,7 @@ public final class MainActivity extends Activity {
             if (event.getAction() == MotionEvent.ACTION_UP) {
                 nativeSetPointer(event.getPointerId(0),
                         getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), false);
+                        getHeight() == 0 ? 0 : event.getY() * 100f / getHeight(), false);
                 updateJoystickTouch(event.getPointerId(0), event.getX(), event.getY(), false);
                 if (menuToolbar) {
                     int tappedButton = hitButton(event.getX(), event.getY());
@@ -7678,7 +7675,7 @@ public final class MainActivity extends Activity {
                 for (int pointer = 0; pointer < event.getPointerCount(); pointer++) {
                     nativeSetPointer(event.getPointerId(pointer),
                             getWidth() == 0 ? 0 : event.getX(pointer) * 100f / getWidth(),
-                            getHeight() == 0 ? 0 : 100f - event.getY(pointer) * 100f / getHeight(), false);
+                            getHeight() == 0 ? 0 : event.getY(pointer) * 100f / getHeight(), false);
                     updateJoystickTouch(event.getPointerId(pointer), event.getX(pointer), event.getY(pointer), false);
                 }
                 touchSequence++;
@@ -7693,7 +7690,7 @@ public final class MainActivity extends Activity {
         private EditorHit hitEditorObject(float px, float py) {
             if (getWidth() <= 0 || getHeight() <= 0) return null;
             float x = px * 100f / getWidth();
-            float y = 100f - py * 100f / getHeight();
+            float y = py * 100f / getHeight();
             if (y < 52 || y > 87) return null;
             if (editor3D) {
                 for (int i = models.size() - 1; i >= 0; i--) {
@@ -8020,7 +8017,7 @@ public final class MainActivity extends Activity {
                 if (input == null || !input.optBoolean("is_input", false)
                         || !input.optBoolean("visible", true) || input.optBoolean("noclip", false)) continue;
                 float left = (float) (input.optDouble("x") * getWidth() / 100.0);
-                float top = (float) ((100.0 - input.optDouble("y") - input.optDouble("h", 8)) * getHeight() / 100.0);
+                float top = (float) (input.optDouble("y") * getHeight() / 100.0);
                 float right = left + (float) (input.optDouble("w", 30) * getWidth() / 100.0);
                 float bottom = top + (float) (input.optDouble("h", 8) * getHeight() / 100.0);
                 if (x >= left && x < right && y >= top && y < bottom) {
@@ -8031,7 +8028,7 @@ public final class MainActivity extends Activity {
                         if (overlay == null || !overlay.optBoolean("visible", true)
                                 || overlay.optBoolean("noclip", false) || overlay.optInt("z", 0) <= inputZ) continue;
                         float ol = (float) (overlay.optDouble("x") * getWidth() / 100.0);
-                        float ot = (float) ((100.0 - overlay.optDouble("y") - overlay.optDouble("h")) * getHeight() / 100.0);
+                        float ot = (float) (overlay.optDouble("y") * getHeight() / 100.0);
                         float or = (float) ((overlay.optDouble("x") + overlay.optDouble("w")) * getWidth() / 100.0);
                         float ob = ot + (float) (overlay.optDouble("h") * getHeight() / 100.0);
                         if (x >= ol && x < or && y >= ot && y < ob) return "";
@@ -8042,7 +8039,7 @@ public final class MainActivity extends Activity {
                         if (overlay == null || !overlay.optBoolean("visible", true)
                                 || overlay.optBoolean("noclip", false) || overlay.optInt("z", 0) <= inputZ) continue;
                         float ol = (float) (overlay.optDouble("x") * getWidth() / 100.0);
-                        float ot = (float) ((100.0 - overlay.optDouble("y") - overlay.optDouble("h")) * getHeight() / 100.0);
+                        float ot = (float) (overlay.optDouble("y") * getHeight() / 100.0);
                         float or = (float) ((overlay.optDouble("x") + overlay.optDouble("w")) * getWidth() / 100.0);
                         float ob = ot + (float) (overlay.optDouble("h") * getHeight() / 100.0);
                         if (x >= ol && x < or && y >= ot && y < ob) return "";
@@ -8069,7 +8066,7 @@ public final class MainActivity extends Activity {
                         if (button == null || !name.equals(button.optString("name")) ||
                                 !button.optBoolean("visible", true) || button.optBoolean("noclip", false)) continue;
                         float left = (float) (button.optDouble("x") * getWidth() / 100);
-                        float top = (float) ((100.0 - button.optDouble("y") - button.optDouble("h")) * getHeight() / 100);
+                        float top = (float) (button.optDouble("y") * getHeight() / 100);
                         float right = (float) ((button.optDouble("x") + button.optDouble("w")) * getWidth() / 100);
                         float bottom = top + (float) (button.optDouble("h") * getHeight() / 100);
                         if (x >= left && x < right && y >= top && y < bottom)
@@ -8084,7 +8081,7 @@ public final class MainActivity extends Activity {
                 JSONObject button = buttons.optJSONObject(i);
                 if (button == null || !button.optBoolean("visible", true) || button.optBoolean("noclip", false)) continue;
                 float left = (float) (button.optDouble("x") * getWidth() / 100);
-                float top = (float) ((100.0 - button.optDouble("y") - button.optDouble("h")) * getHeight() / 100);
+                float top = (float) (button.optDouble("y") * getHeight() / 100);
                 float right = (float) ((button.optDouble("x") + button.optDouble("w")) * getWidth() / 100);
                 float bottom = top + (float) (button.optDouble("h") * getHeight() / 100);
                 if (x >= left && x < right && y >= top && y < bottom) return button.optInt("index", i);
