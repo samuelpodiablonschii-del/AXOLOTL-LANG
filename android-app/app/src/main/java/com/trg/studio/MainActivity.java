@@ -901,7 +901,16 @@ public final class MainActivity extends Activity {
             int spaces = 0;
             while (spaces < currentLine.length() && currentLine.charAt(spaces) == ' ') spaces++;
             int indent = spaces;
-            if (currentLine.trim().endsWith("(")) indent += 4;
+            String trimmedCurrentLine = currentLine.trim();
+            if (trimmedCurrentLine.endsWith("(")) {
+                indent += 4;
+            } else if (trimmedCurrentLine.matches("(?i)^block(?:\\s+|$).*")
+                    && !trimmedCurrentLine.matches("(?i)^block.*\\\\b(?:x|y|w|h)\\\\s+\\\\S+.*")) {
+                // TRG block declarations commonly continue their geometry/style
+                // arguments on the next line. Keep those arguments one level
+                // inside the block command, like a structured code editor.
+                indent += 4;
+            }
             if (dend < dest.length() && dest.charAt(dend) == ')' && indent >= 4) indent -= 4;
 
             StringBuilder adjusted = new StringBuilder(end - start + indent + 4);
