@@ -700,8 +700,15 @@ Java_com_trg_studio_MainActivity_nativeSetMobileAxis(JNIEnv* env, jclass, jstrin
 extern "C" JNIEXPORT void JNICALL
 Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerId,
     jfloat x, jfloat y, jboolean down) {
+    // TRG uses width-based units on both axes. A portrait screen is
+    // therefore taller than 100 Y units (e.g. 200 units at a 2:1 ratio).
+    // Do not clamp pointer_y to 100 or the entire upper half becomes
+    // unreachable to hit-testing and joystick input.
+    const double maxY = std::max(100.0,
+        static_cast<double>(std::max(1, trgScreenHeight)) * 100.0 /
+        static_cast<double>(std::max(1, trgScreenWidth)));
     const double px = std::clamp(static_cast<double>(x), 0.0, 100.0);
-    const double py = std::clamp(static_cast<double>(y), 0.0, 100.0);
+    const double py = std::clamp(static_cast<double>(y), 0.0, maxY);
     const bool pressed = down == JNI_TRUE;
     std::lock_guard<std::mutex> lock(androidInputMutex);
     const bool wasDown = !androidActivePointerIds.empty();
@@ -731,7 +738,7 @@ Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerI
         } else {
             if (joystick.pointerId < 0) {
                 const double dx = (px - joystick.x) * std::max(1, trgScreenWidth) / 100.0;
-                const double dy = (py - joystick.y) * std::max(1, trgScreenHeight) / 100.0;
+                const double dy = (py - joystick.y) * std::max(1, trgScreenWidth) / 100.0;
                 const double radiusPixels = joystick.radius *
                     std::min(std::max(1, trgScreenWidth), std::max(1, trgScreenHeight)) / 100.0;
                 if (dx * dx + dy * dy <= radiusPixels * radiusPixels)
@@ -739,7 +746,7 @@ Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerI
             }
             if (joystick.pointerId == pointerId) {
                 double dx = (px - joystick.x) * std::max(1, trgScreenWidth) / 100.0;
-                double dy = (py - joystick.y) * std::max(1, trgScreenHeight) / 100.0;
+                double dy = (py - joystick.y) * std::max(1, trgScreenWidth) / 100.0;
                 const double radiusPixels = joystick.radius *
                     std::min(std::max(1, trgScreenWidth), std::max(1, trgScreenHeight)) / 100.0;
                 const double length = std::sqrt(dx * dx + dy * dy);
