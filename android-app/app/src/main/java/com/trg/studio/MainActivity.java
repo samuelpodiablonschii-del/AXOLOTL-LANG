@@ -1798,6 +1798,12 @@ public final class MainActivity extends Activity {
         editor.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence value, int start, int count, int after) {
+                // Preserve the complete pre-edit buffer before bulk deletion/replacement.
+                // This gives the user a recovery point if a selection, IME, or remote edit
+                // unexpectedly wipes a large section of the document.
+                if (!applyingHistory && !trgConnectRemoteApplying && count >= Math.max(24, value.length() / 4)) {
+                    preserveEditorRecovery(value.toString());
+                }
                 textBeforeChange = value.toString();
             }
 
@@ -1882,6 +1888,46 @@ public final class MainActivity extends Activity {
         editor.post(() -> updateLineNumbers(editor.getText()));
         applyEditorHighlighting(editor.getText());
         refreshFileTabs();
+    }
+
+    private void preserveEditorRecovery(String snapshot) {
+        if (snapshot == null || snapshot.isEmpty()) return;
+        getPreferences(MODE_PRIVATE).edit()
+                .putString("editor_recovery_document", currentDocumentName)
+                .putString("editor_recovery_source", snapshot)
+                .putLong("editor_recovery_time", System.currentTimeMillis())
+                .apply();
+    }
+
+    private void restoreEditorRecovery() {
+        android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        String recovered = prefs.getString("editor_recovery_source", null);
+        if (recovered == null) {
+            Toast.makeText(this, "No recovery snapshot is available yet.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String recoveredName = prefs.getString("editor_recovery_document", currentDocumentName);
+        new AlertDialog.Builder(this)
+                .setTitle("Recover previous code?")
+                .setMessage("Replace the current editor contents with the last saved pre-deletion snapshot for " + recoveredName + "?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Restore", (dialog, which) -> {
+                    commitPendingTextHistory();
+                    preserveEditorRecovery(editor == null ? sourceText : editor.getText().toString());
+                    currentDocumentName = recoveredName;
+                    sourceText = recovered;
+                    openDocuments.put(currentDocumentName, recovered);
+                    applyingHistory = true;
+                    if (editor != null) {
+                        editor.setText(recovered);
+                        editor.setSelection(0);
+                    }
+                    applyingHistory = false;
+                    scheduleWorkspaceSave();
+                    refreshFileTabs();
+                    status.setText("Recovered previous code  |  " + currentDocumentName);
+                    showCodeScreen();
+                }).show();
     }
 
     private void runSource() {
@@ -3521,6 +3567,9 @@ public final class MainActivity extends Activity {
             case "check_interpreter_updates":
                 checkForInterpreterUpdates();
                 break;
+            case "recover_previous_code":
+                restoreEditorRecovery();
+                break;
             case "code":
                 showCodeScreen();
                 break;
@@ -3801,12 +3850,12 @@ public final class MainActivity extends Activity {
                 "EXPORT SOURCE", "CREATE TRGPACK", "FULL-SCREEN PREVIEW",
                 "COMMAND DICTIONARY", "EDITOR SETTINGS", "WORKSPACE MODE SETTINGS",
                 "PROJECT MANAGER", "GIT WORKSPACE", "DEBUG CODE",
-                "COMPILE BYTECODE", "RUN BYTECODE", "CHECK FOR INTERPRETER UPDATES"
+                "COMPILE BYTECODE", "RUN BYTECODE", "CHECK FOR INTERPRETER UPDATES", "RECOVER PREVIOUS CODE"
         };
         final String[] actions = {
                 "run", "code", "example", "import", "export", "package",
                 "preview", "dictionary", "settings", "workspace_settings",
-                "project", "git", "debug", "vm_compile", "vm_run", "check_interpreter_updates"
+                "project", "git", "debug", "vm_compile", "vm_run", "check_interpreter_updates", "recover_previous_code"
         };
         Dialog dialog = new Dialog(this);
         studioMenuDialog = dialog;
