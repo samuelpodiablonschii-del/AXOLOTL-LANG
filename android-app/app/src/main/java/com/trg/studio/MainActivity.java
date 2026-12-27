@@ -2819,33 +2819,15 @@ public final class MainActivity extends Activity {
         account.setTextColor(Color.rgb(180,165,205)); account.setPadding(0,dp(5),0,dp(14)); page.addView(account);
         ScrollView scroll = new ScrollView(this); LinearLayout actions = new LinearLayout(this); actions.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(actions); page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        actions.addView(trgConnectUiButton("CREATE ROOM", () -> {
-            EditText name=new EditText(this); name.setSingleLine(true); name.setHint("Project room name");
-            new AlertDialog.Builder(this).setTitle("Create collaboration room").setView(name)
-                .setPositiveButton("CREATE",(d,w)->trgConnectCreate(name.getText().toString().trim(),"private"))
-                .setNegativeButton("CANCEL",null).show();
-        }));
+        actions.addView(trgConnectUiButton("CREATE ROOM", () -> trgConnectCreateRoomScreen()));
         actions.addView(trgConnectUiButton("ROOMS · BROWSE AVAILABLE ROOMS", this::trgConnectShowMyRooms));
-        actions.addView(trgConnectUiButton("JOIN ROOM BY ID", () -> {
-            EditText id=new EditText(this); id.setSingleLine(true); id.setHint("8-character room ID");
-            new AlertDialog.Builder(this).setTitle("Join room").setView(id)
-                .setPositiveButton("JOIN",(d,w)->trgConnectJoin(id.getText().toString().trim()))
-                .setNegativeButton("CANCEL",null).show();
-        }));
-        actions.addView(trgConnectUiButton("FRIENDS", this::trgConnectShowFriends));
-        actions.addView(trgConnectUiButton("ROOM INVITATIONS", this::trgConnectCheckInvitations));
-        actions.addView(trgConnectUiButton("PROJECT FILES", this::showTrgConnectProjectFiles));
-        actions.addView(trgConnectUiButton("INVITE TO CURRENT ROOM", this::trgConnectInviteDialog));
+        actions.addView(trgConnectUiButton("JOIN ROOM BY ID", () -> trgConnectJoinRoomScreen()));
+        actions.addView(trgConnectUiButton("MANAGE ACCOUNT", this::trgConnectManageAccount));
         actions.addView(trgConnectUiButton("LEAVE CURRENT ROOM", this::trgConnectLeaveRoom));
-        actions.addView(trgConnectUiButton("MANAGE ACCOUNT", () -> trgConnectManageAccount()));
         actions.addView(trgConnectUiButton("LOG OUT", () -> {
-            new AlertDialog.Builder(this).setTitle("Log out of TRG Connect?")
-                .setMessage("You will be disconnected from the current collaboration room.")
-                .setPositiveButton("LOG OUT",(d,w)->{
-                    trgConnectLeaveRoom();
-                    getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").apply();
-                    screen.dismiss(); showTrgConnectDialog();
-                }).setNegativeButton("CANCEL",null).show();
+            trgConnectLeaveRoom();
+            getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").apply();
+            screen.dismiss(); showTrgConnectDialog();
         }));
         actions.addView(trgConnectUiButton("CLOSE",screen::dismiss));
         screen.setContentView(page); screen.show();
@@ -2854,30 +2836,49 @@ public final class MainActivity extends Activity {
 
     private void trgConnectManageAccount() {
         final Dialog screen=new Dialog(this);
-        LinearLayout page=new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20),dp(22),dp(20),dp(18)); page.setBackgroundColor(Color.rgb(15,11,26));
-        TextView title=new TextView(this); title.setText("MANAGE ACCOUNT"); title.setTextColor(Color.WHITE);
-        title.setTextSize(22); title.setTypeface(fixedUiFontBold); page.addView(title);
-        EditText username=new EditText(this); username.setSingleLine(true);
-        username.setText(getPreferences(MODE_PRIVATE).getString("trg_connect_username","")); username.setHint("Username");
-        page.addView(username);
-        page.addView(trgConnectUiButton("SAVE ACCOUNT CHANGES",()->{
-            String value=username.getText().toString().trim();
-            if(value.length()<3||value.length()>20||!value.matches("[A-Za-z0-9_]+")){Toast.makeText(this,"Username must be 3–20 letters, numbers or underscores.",Toast.LENGTH_LONG).show();return;}
-            new Thread(()->{
-                try{
-                    JSONObject result=TrgConnectClient.request("POST","/api/auth/update",TrgConnectClient.object("username",value),trgConnectToken());
-                    getPreferences(MODE_PRIVATE).edit().putString("trg_connect_username",result.optString("username",value)).apply();
-                    runOnUiThread(()->{Toast.makeText(this,"Account updated.",Toast.LENGTH_SHORT).show();screen.dismiss();});
-                }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
-            }).start();
-        }));
+        LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(20),dp(22),dp(20),dp(18));page.setBackgroundColor(Color.rgb(15,11,26));
+        TextView title=new TextView(this);title.setText("MANAGE ACCOUNT");title.setTextColor(Color.WHITE);
+        title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
+        TextView username=new TextView(this);username.setText("Username\n"+getPreferences(MODE_PRIVATE).getString("trg_connect_username","User"));
+        username.setTextColor(Color.WHITE);username.setTextSize(17);username.setPadding(0,dp(18),0,dp(12));page.addView(username);
+        TextView state=new TextView(this);state.setText("Account status: signed in\nAuthentication is handled by the TRG Connect server.");
+        state.setTextColor(Color.LTGRAY);state.setPadding(0,0,0,dp(18));page.addView(state);
         page.addView(trgConnectUiButton("LOG OUT",()->{
-            trgConnectLeaveRoom(); getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").apply();
-            screen.dismiss(); showTrgConnectDialog();
+            trgConnectLeaveRoom();getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").apply();
+            screen.dismiss();showTrgConnectDialog();
         }));
-        page.addView(trgConnectUiButton("BACK",screen::dismiss));
-        screen.setContentView(page); screen.show(); if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+        page.addView(trgConnectUiButton("BACK TO CONNECT",screen::dismiss));
+        screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+    }
+
+    private void trgConnectCreateRoomScreen() {
+        final Dialog screen=new Dialog(this);
+        LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(20),dp(22),dp(20),dp(18));page.setBackgroundColor(Color.rgb(15,11,26));
+        TextView title=new TextView(this);title.setText("CREATE ROOM");title.setTextColor(Color.WHITE);
+        title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
+        EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Project room name");page.addView(name);
+        TextView visibilityLabel=new TextView(this);visibilityLabel.setText("Room visibility");visibilityLabel.setTextColor(Color.LTGRAY);visibilityLabel.setPadding(0,dp(12),0,dp(4));page.addView(visibilityLabel);
+        Spinner visibility=new Spinner(this);visibility.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"public","friends","private"}));page.addView(visibility);
+        page.addView(trgConnectUiButton("CREATE",()->{
+            String roomName=name.getText().toString().trim();String mode=String.valueOf(visibility.getSelectedItem());
+            screen.dismiss();trgConnectCreate(roomName,mode);
+        }));
+        page.addView(trgConnectUiButton("CANCEL",screen::dismiss));
+        screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+    }
+
+    private void trgConnectJoinRoomScreen() {
+        final Dialog screen=new Dialog(this);
+        LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(20),dp(22),dp(20),dp(18));page.setBackgroundColor(Color.rgb(15,11,26));
+        TextView title=new TextView(this);title.setText("JOIN ROOM");title.setTextColor(Color.WHITE);
+        title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
+        EditText id=new EditText(this);id.setSingleLine(true);id.setHint("8-character room ID");page.addView(id);
+        page.addView(trgConnectUiButton("JOIN",()->{String roomId=id.getText().toString().trim();screen.dismiss();trgConnectJoin(roomId);}));
+        page.addView(trgConnectUiButton("CANCEL",screen::dismiss));
+        screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
     }
 
     private void trgConnectCreate(String name, String visibility) {
