@@ -1585,7 +1585,7 @@ public final class MainActivity extends Activity {
         editor.setTextSize(editorFontSize);
         editor.setTypeface(fixedUiFont);
         editor.setMaxLines(Integer.MAX_VALUE);
-        editor.setHorizontallyScrolling(false);
+        // Code editors default to no-wrap; the setting can opt into soft wrapping.\n        editor.setHorizontallyScrolling(!isWordWrapEnabled());
         editor.setIncludeFontPadding(false);
         // Treat TRG source as code, never prose: disable keyboard corrections and suggestions.
         // Use a normal text keyboard. Password/no-personal-learning flags force
@@ -1990,6 +1990,10 @@ public final class MainActivity extends Activity {
 
     private boolean isAutocompleteEnabled() {
         return getPreferences(MODE_PRIVATE).getBoolean("editor_autocomplete_enabled", true);
+    }
+
+    private boolean isWordWrapEnabled() {
+        return getPreferences(MODE_PRIVATE).getBoolean("editor_word_wrap_enabled", false);
     }
 
     private ArrayList<String> tokenizeAutocompleteLine(String line) {
@@ -2464,8 +2468,8 @@ public final class MainActivity extends Activity {
                 item.setTextColor(editorThemeIndex == 1 ? Color.rgb(35, 28, 48) : Color.WHITE);
                 item.setTextSize(12);
                 item.setTypeface(fixedUiFontBold);
-                item.setPadding(dp(9), dp(4), dp(8), dp(4));
-                item.setMinHeight(dp(30));
+                item.setPadding(dp(9), dp(3), dp(8), dp(3));
+                item.setMinHeight(dp(36));
                 item.setGravity(Gravity.CENTER_VERTICAL);
                 return item;
             }
@@ -2482,8 +2486,23 @@ public final class MainActivity extends Activity {
             String selected = matches.get(position);
             editable.replace(tokenStart, current, selected);
             int nextCursor = tokenStart + selected.length();
+            // Remove an already-present closer when the selected completion
+            // supplies the same delimiter, preventing "(all))" duplicates.
+            while (nextCursor < editable.length() && selected.length() > 0) {
+                char last = selected.charAt(selected.length() - 1);
+                char existing = editable.charAt(nextCursor);
+                if ((last == ')' || last == ']' || last == '}') && existing == last) {
+                    editable.delete(nextCursor, nextCursor + 1);
+                } else {
+                    break;
+                }
+            }
             if (nextCursor >= editable.length()
-                    || !Character.isWhitespace(editable.charAt(nextCursor))) {
+                    || (!Character.isWhitespace(editable.charAt(nextCursor))
+                    && editable.charAt(nextCursor) != ')'
+                    && editable.charAt(nextCursor) != ']'
+                    && editable.charAt(nextCursor) != '}'
+                    && editable.charAt(nextCursor) != ',')) {
                 editable.insert(nextCursor, " ");
                 nextCursor++;
             }
@@ -2558,9 +2577,11 @@ public final class MainActivity extends Activity {
         // can measure only its content height, so clipping to editor.getHeight()
         // can leave no room and hide every suggestion.
         int margin = dp(5);
-        int rowHeight = dp(30);
+        int rowHeight = dp(36);
         int visibleRows = Math.min(3, matches.size());
-        int desiredHeight = Math.min(dp(96), dp(visibleRows * 30));
+        int desiredHeight = dp(visibleRows * 36 + 2);
+        list.setClipToPadding(false);
+        list.setPadding(0, dp(1), 0, dp(1));
         int belowY = caretScreenY + dp(3);
         int spaceBelow = Math.max(0, visibleFrame.bottom - margin - belowY);
         int spaceAbove = Math.max(0, caretScreenY - dp(4) - visibleFrame.top - margin);
@@ -3210,6 +3231,23 @@ public final class MainActivity extends Activity {
                 status.setText("Autocomplete " + (checked ? "enabled" : "disabled"));
             });
             content.addView(autocomplete);
+            settingsSection(content, "CODE DISPLAY");
+            Switch wordWrap = new Switch(this);
+            wordWrap.setText("Wrap long lines");
+            wordWrap.setTextColor(Color.rgb(240, 234, 251));
+            wordWrap.setChecked(isWordWrapEnabled());
+            wordWrap.setPadding(dp(4), dp(8), dp(4), dp(8));
+            wordWrap.setOnCheckedChangeListener((button, checked) -> {
+                getPreferences(MODE_PRIVATE).edit().putBoolean("editor_word_wrap_enabled", checked).apply();
+                if (editor != null) {
+                    editor.setHorizontallyScrolling(!checked);
+                    editor.requestLayout();
+                    editor.invalidate();
+                    if (lineNumbers != null) lineNumbers.invalidate();
+                }
+                status.setText("Line wrapping " + (checked ? "enabled" : "disabled"));
+            });
+            content.addView(wordWrap);
             settingsSection(content, "COLOR TOOLS");
             TextView color = settingsButton("OPEN COLOR WHEEL  →", false);
             color.setOnClickListener(v -> showColorWheel());

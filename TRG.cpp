@@ -15525,47 +15525,103 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
             if (cmd == "sync") {
-                // sync is a cooperative frame scheduler: each direct child while
-                // becomes an independent task, stepped once per UI frame.
+                // sync schedules each while as an independent cooperative task.
+                // A direct while defaults to 16ms; every DURATION ( ... ) sets
+                // the cadence for the while blocks inside that repeating section.
                 std::size_t child = open + 1;
                 std::size_t scheduled = 0;
-                while (child < close) {
+                bool syncError = false;
+                while (child < close && !syncError) {
                     const std::string childLine = trim(program[child]);
                     if (childLine.empty() || tokenize(childLine).empty()) {
                         ++child;
                         continue;
                     }
                     const std::string childCommand = lower(childLine.substr(0, childLine.find_first_of(" \t(")));
-                    if (childCommand != "while") {
-                        reportError(child + 1, "sync currently accepts while blocks; put each repeating section in its own while block");
+                    std::size_t sectionOpen = 0, sectionClose = 0;
+                    std::chrono::milliseconds cadence(16);
+                    std::size_t whileLine = child;
+                    std::size_t whileLimit = close;
+                    if (childCommand == "every") {
+                        if (!findBlock(program, child, close, sectionOpen, sectionClose, blockIndex)) {
+                            reportError(child + 1, "sync every section is missing its closing )");
+                            syncError = true;
+                            break;
+                        }
+                        std::string duration = trim(childLine.substr(std::string("every").size()));
+                        if (!duration.empty() && duration.back() == '(')
+                            duration = trim(duration.substr(0, duration.size() - 1));
+                        try {
+                            std::size_t parsed = 0;
+                            double amount = std::stod(duration, &parsed);
+                            std::string unit = lower(trim(duration.substr(parsed)));
+                            if (unit == "ms" || unit.empty()) {
+                                cadence = std::chrono::milliseconds(
+                                    static_cast<long long>(std::max(1.0, std::min(60000.0, amount))));
+                            } else if (unit == "s" || unit == "sec" || unit == "seconds") {
+                                cadence = std::chrono::milliseconds(
+                                    static_cast<long long>(std::max(1.0, std::min(60000.0, amount * 1000.0))));
+                            } else {
+                                reportError(child + 1, "sync every supports ms or seconds, e.g. every 16ms (");
+                                syncError = true;
+                                break;
+                            }
+                        } catch (...) {
+                            reportError(child + 1, "invalid sync interval; use every 16ms (");
+                            syncError = true;
+                            break;
+                        }
+                        whileLine = sectionOpen + 1;
+                        whileLimit = sectionClose;
+                    } else if (childCommand != "while") {
+                        reportError(child + 1, "sync accepts while blocks or every DURATION ( sections containing while blocks");
+                        syncError = true;
                         break;
                     }
-                    std::size_t childOpen = 0, childClose = 0;
-                    if (!findBlock(program, child, close, childOpen, childClose, blockIndex)) {
-                        reportError(child + 1, "sync while block is missing its closing )");
-                        break;
+
+                    while (whileLine < whileLimit && !syncError) {
+                        const std::string whileHeader = trim(program[whileLine]);
+                        if (whileHeader.empty() || tokenize(whileHeader).empty()) {
+                            ++whileLine;
+                            continue;
+                        }
+                        const std::string nestedCommand = lower(
+                            whileHeader.substr(0, whileHeader.find_first_of(" \t(")));
+                        if (nestedCommand != "while") {
+                            reportError(whileLine + 1, "sync repeating sections may contain while blocks only");
+                            syncError = true;
+                            break;
+                        }
+                        std::size_t whileOpen = 0, whileClose = 0;
+                        if (!findBlock(program, whileLine, whileLimit, whileOpen, whileClose, blockIndex)) {
+                            reportError(whileLine + 1, "sync while block is missing its closing )");
+                            syncError = true;
+                            break;
+                        }
+                        std::string condition = trim(whileHeader.substr(std::string("while").size()));
+                        if (!condition.empty() && condition.back() == '(')
+                            condition = trim(condition.substr(0, condition.size() - 1));
+                        if (condition.empty()) {
+                            reportError(whileLine + 1, "sync while needs a condition");
+                            syncError = true;
+                            break;
+                        }
+                        EveryTask task;
+                        task.condition = condition;
+                        task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(whileOpen + 1),
+                                         program.begin() + static_cast<std::ptrdiff_t>(whileClose));
+                        task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
+                        task.interval = cadence;
+                        task.nextRun = std::chrono::steady_clock::now();
+                        task.manualMode = manualMode;
+                        task.uiMode = uiMode;
+                        everyTasks.push_back(std::move(task));
+                        ++scheduled;
+                        whileLine = whileClose + 1;
                     }
-                    std::string condition = trim(childLine.substr(std::string("while").size()));
-                    if (!condition.empty() && condition.back() == '(')
-                        condition = trim(condition.substr(0, condition.size() - 1));
-                    if (condition.empty()) {
-                        reportError(child + 1, "sync while needs a condition");
-                        break;
-                    }
-                    EveryTask task;
-                    task.condition = condition;
-                    task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(childOpen + 1),
-                                     program.begin() + static_cast<std::ptrdiff_t>(childClose));
-                    task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
-                    task.interval = std::chrono::milliseconds(16);
-                    task.nextRun = std::chrono::steady_clock::now();
-                    task.manualMode = manualMode;
-                    task.uiMode = uiMode;
-                    everyTasks.push_back(std::move(task));
-                    ++scheduled;
-                    child = childClose + 1;
+                    child = childCommand == "every" ? sectionClose + 1 : whileLine;
                 }
-                if (scheduled == 0)
+                if (!syncError && scheduled == 0)
                     reportError(i + 1, "sync needs at least one while block");
                 i = close;
                 continue;
