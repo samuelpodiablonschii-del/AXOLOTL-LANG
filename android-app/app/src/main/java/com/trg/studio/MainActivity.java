@@ -7285,7 +7285,7 @@ public final class MainActivity extends Activity {
                             maximum <= minimum ? 0 : (current - minimum) / (maximum - minimum)));
                     paint.setColor(foreground);
                     canvas.drawLine(trackLeft, trackY, trackLeft + (trackRight - trackLeft) * ratio, trackY, paint);
-                    canvas.setStrokeWidth(dp(1));
+                    paint.setStrokeWidth(dp(1));
                     canvas.drawCircle(trackLeft + (trackRight - trackLeft) * ratio, trackY, dp(7), paint);
                 } else {
                     if (type == 13 || type == 14 || type == 15 || type == 16) shown += "  ▾";
