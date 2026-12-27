@@ -12,14 +12,14 @@ bash build-trg.sh
 The script builds the TRG Studio debug APK with the Android Gradle wrapper and copies the result to `TRG-Studio.apk` in the repository root. It also creates or refreshes the `Info/` folder with these four documentation files:
 
 - `Info/manual.txt` — the complete TRG manual and interpreter reference.
-- `Info/code.txt` — the synchronized C++ interpreter source copy.
+- `Info/code.txt` — the interpreter source bundle, including all repository C/C++ headers and interpreter/VM implementation files.
 - `dictionary.txt` — the canonical full language reference, library index, and editor vocabulary.
 - `android-app/app/src/main/assets/dictionary.txt` — the identical copy bundled into TRG Studio for the mobile dictionary and autocomplete.
 - `Info/README.txt` — a plain-text copy of this README.
 
 The original documentation files remain in the repository root; the script copies them, rather than moving or deleting them. A successful build verifies that the APK and all four Info files exist and are non-empty. The first Gradle build may need internet access to download Gradle and Android dependencies. Use JDK 17 or newer and configure the Android SDK/NDK for your device.
 
-`code.txt` is an exact, automatically synchronized copy of the latest C++ interpreter source in `TRG.cpp`.
+`code.txt` is a source bundle containing the latest `TRG.cpp` interpreter, its local include dependencies, the TRG VM/interpreter entry sources, and all C/C++ header files in the repository. System and SDK headers are excluded.
 
 Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning guide, syntax examples, and a complete copy of the C++ interpreter source. Read [`dictionary.txt`](dictionary.txt) for the full language reference, syntax glossary, library index, and editor vocabulary. See [`TRG-PLATFORM-ROADMAP.md`](TRG-PLATFORM-ROADMAP.md) for the cross-platform widget catalogue and the next data, AI, and language upgrades. Read [`TRG-SAFETY.md`](TRG-SAFETY.md) for the Rust-inspired memory-safety, ownership, borrow-checking, type-system, and concurrency plan, including a clear list of guarantees that are not implemented yet.
 
