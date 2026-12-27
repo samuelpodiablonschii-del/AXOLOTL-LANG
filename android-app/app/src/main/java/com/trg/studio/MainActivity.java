@@ -3964,7 +3964,7 @@ public final class MainActivity extends Activity {
                 String action = button.optString("name", "").trim();
                 if (action.isEmpty()) continue;
                 int left = Math.round((float) (button.optDouble("x") * surfaceWidth / 100.0));
-                int top = Math.round((float) (button.optDouble("y") * surfaceHeight / 100.0));
+                int top = Math.round((float) ((100.0 - button.optDouble("y") - button.optDouble("h")) * surfaceHeight / 100.0));
                 int width = Math.round((float) (button.optDouble("w") * surfaceWidth / 100.0));
                 int height = Math.round((float) (button.optDouble("h") * surfaceHeight / 100.0));
                 if (width <= 0 || height <= 0) continue;
@@ -5183,7 +5183,7 @@ public final class MainActivity extends Activity {
             final String document = names.get(index);
             int left = Math.round((float)(button.optDouble("x")
                     * studioTabsView.getWidth() / 100.0));
-            int top = Math.round((float)(button.optDouble("y") * studioTabsView.getHeight() / 100.0));
+            int top = Math.round((float)((100.0 - button.optDouble("y") - button.optDouble("h")) * studioTabsView.getHeight() / 100.0));
             int width = Math.round((float)(button.optDouble("w")
                     * studioTabsView.getWidth() / 100.0));
             int height = Math.round((float)(button.optDouble("h")
@@ -6613,7 +6613,7 @@ public final class MainActivity extends Activity {
             JSONObject item = findJsonObject(state.optJSONArray("texts"), activeUiInputName);
             if (item == null) return;
             int left = Math.round((float) (item.optDouble("x") * getWidth() / 100.0));
-            int top = Math.round((float) (item.optDouble("y") * getHeight() / 100.0));
+            int top = Math.round((float) ((100.0 - item.optDouble("y") - item.optDouble("h", 8)) * getHeight() / 100.0));
             int width = Math.max(dp(48), Math.round((float) (item.optDouble("w", 30)
                     * getWidth() / 100.0)));
             int height = Math.max(dp(30), Math.round((float) (item.optDouble("h", 8)
@@ -7880,7 +7880,7 @@ public final class MainActivity extends Activity {
         private EditorHit hitEditorObject(float px, float py) {
             if (getWidth() <= 0 || getHeight() <= 0) return null;
             float x = px * 100f / getWidth();
-            float y = py * 100f / getHeight();
+            float y = 100f - py * 100f / getHeight();
             if (y < 52 || y > 87) return null;
             if (editor3D) {
                 for (int i = models.size() - 1; i >= 0; i--) {
@@ -7925,14 +7925,14 @@ public final class MainActivity extends Activity {
                 if (item == null || !item.optBoolean("visible", true)) continue;
                 double size = item.optDouble("size", 4);
                 double textWidth = Math.max(size, item.optString("value").length() * size * 0.58);
-                if (inside(x, y, item.optDouble("x"), item.optDouble("y") - size,
-                        textWidth, size * 1.4)) return new EditorHit("text", item.optString("name"));
+                if (inside(x, y, item.optDouble("x"), item.optDouble("y") + size * 0.8,
+                        textWidth, size)) return new EditorHit("text", item.optString("name"));
             }
             return null;
         }
 
         private boolean inside(double x, double y, double left, double top, double width, double height) {
-            return x >= left && x <= left + width && y >= top && y <= top + height;
+            return x >= left && x <= left + width && y <= top && y >= top - height;
         }
 
         private float span(MotionEvent event) {
