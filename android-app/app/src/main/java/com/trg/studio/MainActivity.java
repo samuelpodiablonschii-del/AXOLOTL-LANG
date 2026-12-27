@@ -1714,8 +1714,9 @@ public final class MainActivity extends Activity {
         outputScreen = new LinearLayout(this);
         outputScreen.setOrientation(LinearLayout.VERTICAL);
         outputScreen.setBackgroundColor(Color.rgb(13, 9, 23));
-        runtimeOutputPreview = new PreviewView(false);
-        outputScreen.addView(runtimeOutputPreview, new LinearLayout.LayoutParams(-1, 0, 1));
+        // The output screen is a text terminal, not a UI preview canvas.
+        // Give the terminal the available screen space for both UI and non-UI scripts.
+        runtimeOutputPreview = null;
         TextView outputHeader = new TextView(this);
         outputHeader.setText("  >   PROGRAM OUTPUT");
         outputHeader.setTypeface(fixedUiFontBold);
@@ -1735,7 +1736,7 @@ public final class MainActivity extends Activity {
         output.setPadding(dp(14), dp(12), dp(12), dp(12));
         output.setText("Run a TRG program to see its output here.\n");
         runtimeOutputScroll.addView(output);
-        outputScreen.addView(runtimeOutputScroll, new LinearLayout.LayoutParams(-1, dp(84)));
+        outputScreen.addView(runtimeOutputScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         // TRG ask input stays inside the program terminal; it never opens a dialog.
         trgInputRow = new LinearLayout(this);
@@ -6014,18 +6015,18 @@ public final class MainActivity extends Activity {
             JSONObject state = new JSONObject(rawState);
             lastRunState = state;
             updateEverySchedules(state);
-            // Program UI rendering is temporarily disabled in TRG Studio.
-            // Interpreter UI state is still retained by TRG itself.
-            if (runtimeOutputPreview != null) runtimeOutputPreview.setVisibility(View.GONE);
-            if (runtimeOutputScroll != null)
-                runtimeOutputScroll.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 0));
+            // Keep the legacy text output terminal full-size. Hiding the UI preview
+            // must never leave its old weighted space above a tiny output strip.
             String programOutput = state.optString("output");
-            output.setText(programOutput);
-            boolean hasProgramOutput = !programOutput.trim().isEmpty() || state.optInt("errors") > 0;
+            output.setText(programOutput.isEmpty()
+                    ? "Program finished. No output.\\n" : programOutput);
             if (runtimeOutputScroll != null) {
-                runtimeOutputScroll.setVisibility(hasProgramOutput ? View.VISIBLE : View.GONE);
+                runtimeOutputScroll.setVisibility(View.VISIBLE);
                 android.view.ViewGroup.LayoutParams outputParams = runtimeOutputScroll.getLayoutParams();
-                outputParams.height = hasProgramOutput ? dp(84) : 0;
+                outputParams.height = 0;
+                if (outputParams instanceof LinearLayout.LayoutParams) {
+                    ((LinearLayout.LayoutParams) outputParams).weight = 1f;
+                }
                 runtimeOutputScroll.setLayoutParams(outputParams);
             }
             lastRunError = "";
