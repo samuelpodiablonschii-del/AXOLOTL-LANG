@@ -97,6 +97,8 @@ int main() {
     assert(std::abs(geometry.at("anchored").width-88.0)<1e-9);
     assert(std::abs(geometry.at("anchored").y-66.0)<1e-9);
 
+    EventDispatcher events;
+
     // Hover and press states are tracked independently from value changes.
     Widget hoverButton=make("hover_button","",20,10);
     hoverButton.type=WidgetType::Button;
@@ -130,7 +132,6 @@ int main() {
     joystick.width=20;
     joystick.height=20;
     assert(tree.upsert(joystick));
-    EventDispatcher events;
     Event drag;
     drag.widgetName="move";
     drag.type=EventType::Drag;
