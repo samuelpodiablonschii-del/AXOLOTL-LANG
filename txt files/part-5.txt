@@ -502,8 +502,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             
             SetBkMode(dc, TRANSPARENT);
             SetTextColor(dc, RGB(255, 255, 255));
-            const std::wstring name = wideFromUtf8(block->name);
-            DrawTextW(dc, name.c_str(), -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            const std::string& visibleLabel = block->label.empty() ? block->name : block->label;
+            const std::wstring label = wideFromUtf8(visibleLabel);
+            DrawTextW(dc, label.c_str(), -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         }
         
         if (gdiplusToken != 0) {
