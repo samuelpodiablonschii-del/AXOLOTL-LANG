@@ -443,6 +443,19 @@ struct EveryTask {
     bool uiMode = false;
 };
 
+// While a scheduled sync group is being stepped, every nested loop is
+// cooperative: it gets one pass per scheduler tick rather than blocking the UI.
+thread_local bool trgSyncTickMode = false;
+struct TrgSyncTickGuard {
+    bool previous;
+    explicit TrgSyncTickGuard(bool enabled = true) : previous(trgSyncTickMode) {
+        trgSyncTickMode = enabled;
+    }
+    ~TrgSyncTickGuard() { trgSyncTickMode = previous; }
+    TrgSyncTickGuard(const TrgSyncTickGuard&) = delete;
+    TrgSyncTickGuard& operator=(const TrgSyncTickGuard&) = delete;
+};
+
 struct CollisionWatch { std::string first; std::string second; std::string result; };
 
 struct PhysicsBody {
@@ -15525,104 +15538,33 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
             if (cmd == "sync") {
-                // sync schedules each while as an independent cooperative task.
-                // A direct while defaults to 16ms; every DURATION ( ... ) sets
-                // the cadence for the while blocks inside that repeating section.
-                std::size_t child = open + 1;
-                std::size_t scheduled = 0;
-                bool syncError = false;
-                while (child < close && !syncError) {
-                    const std::string childLine = trim(program[child]);
-                    if (childLine.empty() || tokenize(childLine).empty()) {
-                        ++child;
-                        continue;
+                if (trgSyncTickMode) {
+                    // Inside a scheduled tick, sync is a parallel/cooperative
+                    // group: execute every child once, including nested branches.
+                    Flow syncFlow;
+                    executeBlock(program, open + 1, close, variables, types, defaults,
+                                 syncFlow, manualMode, uiMode, blockIndex);
+                    if (syncFlow.stopped) { flow.stopped = true; return; }
+                    if (syncFlow.returned) {
+                        flow.returned = true;
+                        flow.returnValue = syncFlow.returnValue;
+                        return;
                     }
-                    const std::string childCommand = lower(childLine.substr(0, childLine.find_first_of(" \t(")));
-                    std::size_t sectionOpen = 0, sectionClose = 0;
-                    std::chrono::milliseconds cadence(16);
-                    std::size_t whileLine = child;
-                    std::size_t whileLimit = close;
-                    if (childCommand == "every") {
-                        if (!findBlock(program, child, close, sectionOpen, sectionClose, blockIndex)) {
-                            reportError(child + 1, "sync every section is missing its closing )");
-                            syncError = true;
-                            break;
-                        }
-                        std::string duration = trim(childLine.substr(std::string("every").size()));
-                        if (!duration.empty() && duration.back() == '(')
-                            duration = trim(duration.substr(0, duration.size() - 1));
-                        try {
-                            std::size_t parsed = 0;
-                            double amount = std::stod(duration, &parsed);
-                            std::string unit = lower(trim(duration.substr(parsed)));
-                            if (unit == "ms" || unit.empty()) {
-                                cadence = std::chrono::milliseconds(
-                                    static_cast<long long>(std::max(1.0, std::min(60000.0, amount))));
-                            } else if (unit == "s" || unit == "sec" || unit == "seconds") {
-                                cadence = std::chrono::milliseconds(
-                                    static_cast<long long>(std::max(1.0, std::min(60000.0, amount * 1000.0))));
-                            } else {
-                                reportError(child + 1, "sync every supports ms or seconds, e.g. every 16ms (");
-                                syncError = true;
-                                break;
-                            }
-                        } catch (...) {
-                            reportError(child + 1, "invalid sync interval; use every 16ms (");
-                            syncError = true;
-                            break;
-                        }
-                        whileLine = sectionOpen + 1;
-                        whileLimit = sectionClose;
-                    } else if (childCommand != "while") {
-                        reportError(child + 1, "sync accepts while blocks or every DURATION ( sections containing while blocks");
-                        syncError = true;
-                        break;
-                    }
-
-                    while (whileLine < whileLimit && !syncError) {
-                        const std::string whileHeader = trim(program[whileLine]);
-                        if (whileHeader.empty() || tokenize(whileHeader).empty()) {
-                            ++whileLine;
-                            continue;
-                        }
-                        const std::string nestedCommand = lower(
-                            whileHeader.substr(0, whileHeader.find_first_of(" \t(")));
-                        if (nestedCommand != "while") {
-                            reportError(whileLine + 1, "sync repeating sections may contain while blocks only");
-                            syncError = true;
-                            break;
-                        }
-                        std::size_t whileOpen = 0, whileClose = 0;
-                        if (!findBlock(program, whileLine, whileLimit, whileOpen, whileClose, blockIndex)) {
-                            reportError(whileLine + 1, "sync while block is missing its closing )");
-                            syncError = true;
-                            break;
-                        }
-                        std::string condition = trim(whileHeader.substr(std::string("while").size()));
-                        if (!condition.empty() && condition.back() == '(')
-                            condition = trim(condition.substr(0, condition.size() - 1));
-                        if (condition.empty()) {
-                            reportError(whileLine + 1, "sync while needs a condition");
-                            syncError = true;
-                            break;
-                        }
-                        EveryTask task;
-                        task.condition = condition;
-                        task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(whileOpen + 1),
-                                         program.begin() + static_cast<std::ptrdiff_t>(whileClose));
-                        task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
-                        task.interval = cadence;
-                        task.nextRun = std::chrono::steady_clock::now();
-                        task.manualMode = manualMode;
-                        task.uiMode = uiMode;
-                        everyTasks.push_back(std::move(task));
-                        ++scheduled;
-                        whileLine = whileClose + 1;
-                    }
-                    child = childCommand == "every" ? sectionClose + 1 : whileLine;
+                    if (syncFlow.broke) { flow.broke = true; return; }
+                    if (syncFlow.continued) { flow.continued = true; return; }
+                } else {
+                    // A standalone sync is one scheduler task containing the
+                    // entire group, not a fresh set of child tasks per frame.
+                    EveryTask task;
+                    task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(open + 1),
+                                     program.begin() + static_cast<std::ptrdiff_t>(close));
+                    task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
+                    task.interval = std::chrono::milliseconds(16);
+                    task.nextRun = std::chrono::steady_clock::now();
+                    task.manualMode = manualMode;
+                    task.uiMode = uiMode;
+                    everyTasks.push_back(std::move(task));
                 }
-                if (!syncError && scheduled == 0)
-                    reportError(i + 1, "sync needs at least one while block");
                 i = close;
                 continue;
             }
@@ -15756,7 +15698,9 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     continue;
                 }
                 const std::uint64_t repeatCount = static_cast<std::uint64_t>(requestedCount);
-                for (std::uint64_t iteration = 0; iteration < repeatCount; ++iteration) {
+                const std::uint64_t effectiveRepeatCount = trgSyncTickMode
+                    ? std::min<std::uint64_t>(repeatCount, 1) : repeatCount;
+                for (std::uint64_t iteration = 0; iteration < effectiveRepeatCount; ++iteration) {
 #ifdef __ANDROID__
                     if (androidStopRequested.load()) { flow.stopped = true; return; }
 #endif
@@ -15910,8 +15854,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 const auto previousType = types.find(itemName);
                 const bool hadPreviousType = previousType != types.end();
                 const std::string savedType = hadPreviousType ? previousType->second : "";
+                bool syncItemExecuted = false;
                 for (const auto& item : items) {
+                    if (trgSyncTickMode && syncItemExecuted) break;
                     if (!item) continue;
+                    syncItemExecuted = true;
                     variables[itemName] = *item;
                     types[itemName] = runtimeTypeName(*item);
                     Flow iteration;
@@ -15932,6 +15879,21 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 else types.erase(itemName);
                 if (flow.stopped || flow.returned) return;
             } else if (cmd == "every") {
+                if (trgSyncTickMode) {
+                    Flow everyFlow;
+                    executeBlock(program, open + 1, close, variables, types, defaults,
+                                 everyFlow, manualMode, uiMode, blockIndex);
+                    if (everyFlow.stopped) { flow.stopped = true; return; }
+                    if (everyFlow.returned) {
+                        flow.returned = true;
+                        flow.returnValue = everyFlow.returnValue;
+                        return;
+                    }
+                    if (everyFlow.broke) { flow.broke = true; return; }
+                    if (everyFlow.continued) { flow.continued = true; return; }
+                    i = close;
+                    continue;
+                }
                 long long interval = 0;
                 if (tokens.size() < 2 || !parseDurationMilliseconds(valueFor(tokens[1], variables), interval) || interval <= 0) {
                     reportError(i + 1, "use every 1s ( ... ) or every 100ms ( ... )");
@@ -15999,8 +15961,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     Flow inner;
                     executeBlock(program, open + 1, close, variables, types, defaults, inner, manualMode, uiMode, blockIndex);
                     if (inner.stopped) { flow.stopped = true; return; }
-                if (inner.returned) { flow.returned = true; flow.returnValue = inner.returnValue; return; }
+                    if (inner.returned) { flow.returned = true; flow.returnValue = inner.returnValue; return; }
                     if (inner.broke) break;
+                    // In sync mode a while is a cooperative child loop: exactly
+                    // one iteration per parent tick, even when deeply nested.
+                    if (trgSyncTickMode) break;
 #ifdef _WIN32
                     if (controlsEnabled) Sleep(10);
 #elif defined(__ANDROID__)
@@ -18359,8 +18324,10 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             }
             const auto existing = std::find_if(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == block.name; });
             if (existing != uiBlocks.end()) {
-                // Re-declaring a named block updates it in place. This makes
-                // frame-driven sync loops safe without accumulating duplicates.
+                // Keep transient render/animation scale while refreshing the
+                // declared geometry and style from a frame-driven block line.
+                block.visualScaleX = existing->visualScaleX;
+                block.visualScaleY = existing->visualScaleY;
                 *existing = block;
             } else {
                 uiBlocks.push_back(block);
@@ -20804,8 +20771,11 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             }
             refreshCollisionWatches(uiVariables, uiTypes);
             Flow taskFlow;
-            executeBlock(task.body, 0, task.body.size(), uiVariables, uiTypes,
-                         uiDefaults, taskFlow, task.manualMode, task.uiMode, task.blockIndex.get());
+            {
+                TrgSyncTickGuard syncTickGuard;
+                executeBlock(task.body, 0, task.body.size(), uiVariables, uiTypes,
+                             uiDefaults, taskFlow, task.manualMode, task.uiMode, task.blockIndex.get());
+            }
             taskExecuted = true;
             if (taskFlow.stopped) { everyTasks.clear(); break; }
             // A scheduled while ends on break or return; sibling sync tasks remain active.
