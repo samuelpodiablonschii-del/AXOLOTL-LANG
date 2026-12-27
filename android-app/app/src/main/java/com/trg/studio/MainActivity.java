@@ -2851,6 +2851,13 @@ public final class MainActivity extends Activity {
     }
 
     private void downloadAndInstallInterpreterUpdate(String downloadUrl) {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            Intent permission = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(permission);
+            Toast.makeText(this, "Allow installs from TRG Studio, then press Check for interpreter updates again.", Toast.LENGTH_LONG).show();
+            return;
+        }
         status.setText("Downloading interpreter update...");
         new Thread(() -> {
             HttpURLConnection connection = null;
