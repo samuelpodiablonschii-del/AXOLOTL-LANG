@@ -6608,7 +6608,8 @@ public final class MainActivity extends Activity {
             JSONObject item = findJsonObject(state.optJSONArray("texts"), activeUiInputName);
             if (item == null) return;
             int left = Math.round((float) (item.optDouble("x") * getWidth() / 100.0));
-            int top = Math.round((float) ((100.0 - item.optDouble("y")) * getHeight() / 100.0));
+            int top = Math.round((float) ((100.0 - item.optDouble("y")
+                    - item.optDouble("h", 8)) * getHeight() / 100.0));
             int width = Math.max(dp(48), Math.round((float) (item.optDouble("w", 30)
                     * getWidth() / 100.0)));
             int height = Math.max(dp(30), Math.round((float) (item.optDouble("h", 8)
@@ -7174,10 +7175,10 @@ public final class MainActivity extends Activity {
                     : "DRAG OBJECT  •  TWO FINGERS: ORBIT + ZOOM", dp(12), hintY, paint);
         }
 
-        // TRG UI coordinates use a bottom-left origin: larger Y values are higher.
-        // Android Canvas uses a top-left origin, so convert the object's top edge.
+        // TRG UI coordinates use a bottom-left origin: Y is the object's
+        // bottom edge and H extends upward. Android Canvas uses top-left origin.
         private float screenTopPercent(double y, double objectHeight) {
-            return (float) (100.0 - y);
+            return (float) (100.0 - y - objectHeight);
         }
 
         private void drawSelected2DOutline(Canvas canvas, float width, float height) {
