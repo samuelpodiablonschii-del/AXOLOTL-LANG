@@ -49,7 +49,7 @@ export class TrgConnectRoom {
    this.broadcast({type:"join_request",requestId,nickname,ip,expiresInSeconds:120});return Response.json({requestId,status:"pending",expiresInSeconds:120},{status:202});
   }
   if(u.pathname.startsWith("/request/status/")&&request.method==="GET"){
-   const id=decodeURIComponent(u.pathname.substring(15)),v=await this.ctx.storage.get("pending:"+id);if(!v||v.expiresAt<Date.now())return Response.json({status:"expired"},{status:404});
+   const id=decodeURIComponent(u.pathname.substring(16)),v=await this.ctx.storage.get("pending:"+id);if(!v||v.expiresAt<Date.now())return Response.json({status:"expired"},{status:404});
    if(v.status==="accepted")return Response.json({status:"accepted",participantToken:v.participantToken,nickname:v.nickname});return Response.json({status:v.status});
   }
   if(u.pathname.startsWith("/request/decision/")&&request.method==="POST"){
