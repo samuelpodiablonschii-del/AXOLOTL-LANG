@@ -4828,75 +4828,152 @@ public final class MainActivity extends Activity {
         if (source == null || formattingEditor) return;
         formattingEditor = true;
         try {
-            for (ForegroundColorSpan span : source.getSpans(0, source.length(), ForegroundColorSpan.class)) {
+            for (ForegroundColorSpan span : source.getSpans(0, source.length(), ForegroundColorSpan.class))
                 source.removeSpan(span);
-            }
-            for (UnderlineSpan span : source.getSpans(0, source.length(), UnderlineSpan.class)) {
+            for (UnderlineSpan span : source.getSpans(0, source.length(), UnderlineSpan.class))
                 source.removeSpan(span);
-            }
-            String text = source.toString();
+
+            final int COLOR_KEYWORD = Color.rgb(198, 155, 255);
+            final int COLOR_COMMAND = Color.rgb(130, 170, 255);
+            final int COLOR_TYPE = Color.rgb(86, 190, 190);
+            final int COLOR_VALUE = Color.rgb(229, 198, 112);
+            final int COLOR_STRING = Color.rgb(214, 173, 121);
+            final int COLOR_COMMENT = Color.rgb(133, 124, 151);
+            final int COLOR_PROPERTY = Color.rgb(120, 190, 220);
+            final int COLOR_IDENTIFIER = Color.rgb(220, 215, 235);
+            final int COLOR_OPERATOR = Color.rgb(190, 180, 210);
+
+            HashSet<String> keywords = new HashSet<>(Arrays.asList(
+                    "if", "else", "while", "for", "every", "sync", "break", "continue",
+                    "return", "stop", "exit", "and", "or", "not", "in", "true", "false",
+                    "null", "add", "define", "code", "input", "ask", "say", "wait"
+            ));
+            HashSet<String> types = new HashSet<>(Arrays.asList(
+                    "num", "word", "toggle", "unit", "color", "code", "object", "list",
+                    "array", "map", "vector", "matrix"
+            ));
+            HashSet<String> properties = new HashSet<>(Arrays.asList(
+                    "name", "shape", "x", "y", "w", "h", "width", "height", "color",
+                    "size", "rotation", "opacity", "visible", "text", "font", "background",
+                    "border", "radius", "padding", "margin", "anchor", "gravity", "speed",
+                    "mass", "friction", "bounce", "fragmentation", "position", "scale",
+                    "align", "on", "off", "true", "false"
+            ));
             HashSet<String> knownCommands = new HashSet<>(BASE_COMMANDS);
-            knownCommands.add("unit");
-            knownCommands.add("sync");
-            for (String sourceLine : text.split("\n")) {
-                String[] declaration = sourceLine.trim().split("\\s+");
-                if (declaration.length >= 2 && declaration[0].equalsIgnoreCase("define")) knownCommands.add(declaration[1].toLowerCase(Locale.ROOT));
-                if (declaration.length >= 2 && (declaration[0].equalsIgnoreCase("block")
-                        || declaration[0].equalsIgnoreCase("sprite") || declaration[0].equalsIgnoreCase("image")
-                        || declaration[0].equalsIgnoreCase("button") || declaration[0].equalsIgnoreCase("new"))) {
-                    if (declaration[0].equalsIgnoreCase("block")) {
-                        for (int i = 1; i + 1 < declaration.length; i++) {
-                            if (declaration[i].equalsIgnoreCase("name")) knownCommands.add(declaration[i + 1].toLowerCase(Locale.ROOT));
-                        }
-                    } else if (declaration[0].equalsIgnoreCase("new")) knownCommands.add(declaration[2 < declaration.length ? 2 : 1].toLowerCase(Locale.ROOT));
-                    else knownCommands.add(declaration[1].toLowerCase(Locale.ROOT));
+            knownCommands.addAll(Arrays.asList("unit", "sync", "block", "spawn", "delete",
+                    "edit", "move", "color", "size", "say", "ask", "wait", "play", "stop",
+                    "jump", "set", "input", "button", "text", "image", "sprite", "window",
+                    "object", "every", "while", "if", "else", "add", "define", "code"));
+            String fullText = source.toString();
+
+            // Learn declared identifiers before coloring so references are consistent.
+            HashSet<String> declaredNames = new HashSet<>();
+            java.util.regex.Matcher declarationMatcher = java.util.regex.Pattern.compile(
+                    "(?im)^\\s*(?:num|word|toggle|unit|color|code|object|list|array|map|vector|matrix)\\s+([A-Za-z_][A-Za-z0-9_]*)"
+            ).matcher(fullText);
+            while (declarationMatcher.find())
+                declaredNames.add(declarationMatcher.group(1).toLowerCase(Locale.ROOT));
+            java.util.regex.Matcher blockNameMatcher = java.util.regex.Pattern.compile(
+                    "(?i)\\bblock\\b[^\\n]*?\\bname\\s+([A-Za-z_][A-Za-z0-9_]*)"
+            ).matcher(fullText);
+            while (blockNameMatcher.find())
+                declaredNames.add(blockNameMatcher.group(1).toLowerCase(Locale.ROOT));
+            java.util.regex.Matcher codeNameMatcher = java.util.regex.Pattern.compile(
+                    "(?i)\\bcode\\s+([A-Za-z_][A-Za-z0-9_]*)"
+            ).matcher(fullText);
+            while (codeNameMatcher.find())
+                declaredNames.add(codeNameMatcher.group(1).toLowerCase(Locale.ROOT));
+
+            int i = 0;
+            while (i < fullText.length()) {
+                char ch = fullText.charAt(i);
+                if (ch == '\\n' || Character.isWhitespace(ch)) { i++; continue; }
+
+                // Comments have the lowest-priority token class and consume the line.
+                if (ch == '/' && i + 1 < fullText.length() && fullText.charAt(i + 1) == '/') {
+                    int end = fullText.indexOf('\\n', i);
+                    if (end < 0) end = fullText.length();
+                    source.setSpan(new ForegroundColorSpan(COLOR_COMMENT), i, end,
+                            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    i = end;
+                    continue;
                 }
-            }
-            int lineStart = 0;
-            while (lineStart < text.length()) {
-                int lineEnd = text.indexOf('\n', lineStart);
-                if (lineEnd < 0) lineEnd = text.length();
-                String line = text.substring(lineStart, lineEnd);
-                String trimmed = line.trim();
-            int leading = 0;
-            while (leading < line.length() && Character.isWhitespace(line.charAt(leading))) leading++;
-                int comment = line.indexOf("//");
-                if (comment >= 0) source.setSpan(new ForegroundColorSpan(Color.rgb(150, 128, 180)),
-                        lineStart + comment, lineEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                int quote = -1;
-                boolean escaped = false;
-                for (int i = 0; i < line.length(); i++) {
-                    char c = line.charAt(i);
-                    if (quote >= 0) {
-                        if (!escaped && c == '"') {
-                            source.setSpan(new ForegroundColorSpan(Color.rgb(214, 173, 121)),
-                                    lineStart + quote, lineStart + i + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                            quote = -1;
-                        }
-                        escaped = !escaped && c == '\\';
-                    } else if (c == '"') { quote = i; escaped = false; }
+
+                // Quoted text supports escaped quotes and is never keyword-highlighted.
+                if (ch == '"' || ch == '\\'') {
+                    char quote = ch;
+                    int start = i++;
+                    boolean escaped = false;
+                    while (i < fullText.length()) {
+                        char current = fullText.charAt(i++);
+                        if (escaped) escaped = false;
+                        else if (current == '\\\\') escaped = true;
+                        else if (current == quote) break;
+                    }
+                    source.setSpan(new ForegroundColorSpan(COLOR_STRING), start, i,
+                            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    continue;
                 }
-                if (quote >= 0) source.setSpan(new ForegroundColorSpan(Color.rgb(214, 173, 121)),
-                        lineStart + quote, lineEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                // Highlight every recognized TRG token, not just the first word.
-                // This covers commands used after arguments and keeps declarations such
-                // as "unit w = 15vh" and commands such as "sync" consistently colored.
-                // String and comment spans are applied afterward and take precedence.
-                java.util.regex.Matcher keywordMatcher = java.util.regex.Pattern
-                        .compile("[A-Za-z_][A-Za-z0-9_]*").matcher(line);
-                while (keywordMatcher.find()) {
-                    String token = keywordMatcher.group().toLowerCase(Locale.ROOT);
-                    if (knownCommands.contains(token)) {
-                        source.setSpan(new ForegroundColorSpan(Color.rgb(190, 155, 255)),
-                                lineStart + keywordMatcher.start(), lineStart + keywordMatcher.end(),
+
+                // Hex colors are value literals (including #RGB, #RRGGBB and #AARRGGBB).
+                if (ch == '#') {
+                    int end = i + 1;
+                    while (end < fullText.length() && Character.digit(fullText.charAt(end), 16) >= 0) end++;
+                    int digits = end - i - 1;
+                    if (digits == 3 || digits == 4 || digits == 6 || digits == 8) {
+                        source.setSpan(new ForegroundColorSpan(COLOR_VALUE), i, end,
                                 Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        i = end;
+                        continue;
                     }
                 }
-                lineStart = lineEnd + 1;
+
+                // Numeric literals and their measurement suffix are one value token.
+                if (Character.isDigit(ch) || (ch == '.' && i + 1 < fullText.length()
+                        && Character.isDigit(fullText.charAt(i + 1)))) {
+                    int start = i;
+                    if (ch == '.') i++;
+                    while (i < fullText.length() && Character.isDigit(fullText.charAt(i))) i++;
+                    if (i < fullText.length() && fullText.charAt(i) == '.') {
+                        i++;
+                        while (i < fullText.length() && Character.isDigit(fullText.charAt(i))) i++;
+                    }
+                    while (i < fullText.length() && Character.isLetter(fullText.charAt(i))) i++;
+                    source.setSpan(new ForegroundColorSpan(COLOR_VALUE), start, i,
+                            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    continue;
+                }
+
+                if (Character.isLetter(ch) || ch == '_') {
+                    int start = i++;
+                    while (i < fullText.length()) {
+                        char current = fullText.charAt(i);
+                        if (!Character.isLetterOrDigit(current) && current != '_') break;
+                        i++;
+                    }
+                    String token = fullText.substring(start, i);
+                    String lowerToken = token.toLowerCase(Locale.ROOT);
+                    int color = COLOR_IDENTIFIER;
+                    if (types.contains(lowerToken)) color = COLOR_TYPE;
+                    else if (keywords.contains(lowerToken)) color = COLOR_KEYWORD;
+                    else if (properties.contains(lowerToken)) color = COLOR_PROPERTY;
+                    else if (knownCommands.contains(lowerToken)) color = COLOR_COMMAND;
+                    else if (declaredNames.contains(lowerToken)) color = COLOR_IDENTIFIER;
+                    source.setSpan(new ForegroundColorSpan(color), start, i,
+                            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    continue;
+                }
+
+                if ("=<>!+-*/%".indexOf(ch) >= 0) {
+                    int start = i++;
+                    if (i < fullText.length() && (fullText.charAt(i) == '='
+                            || (ch == '!' && fullText.charAt(i) == '='))) i++;
+                    source.setSpan(new ForegroundColorSpan(COLOR_OPERATOR), start, i,
+                            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    continue;
+                }
+                i++;
             }
-            java.util.regex.Matcher numberMatcher = NUMBER_PATTERN.matcher(text);
-            while (numberMatcher.find()) source.setSpan(new ForegroundColorSpan(Color.rgb(141, 190, 235)),
-                    numberMatcher.start(), numberMatcher.end(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
         } finally {
             formattingEditor = false;
         }
