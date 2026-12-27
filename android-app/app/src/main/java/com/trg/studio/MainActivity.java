@@ -2861,11 +2861,16 @@ public final class MainActivity extends Activity {
         EditText username=new EditText(this); username.setSingleLine(true);
         username.setText(getPreferences(MODE_PRIVATE).getString("trg_connect_username","")); username.setHint("Username");
         page.addView(username);
-        page.addView(trgConnectUiButton("SAVE ACCOUNT DISPLAY NAME",()->{
+        page.addView(trgConnectUiButton("SAVE ACCOUNT CHANGES",()->{
             String value=username.getText().toString().trim();
-            if(value.length()<3||value.length()>20){Toast.makeText(this,"Username must be 3–20 characters.",Toast.LENGTH_LONG).show();return;}
-            getPreferences(MODE_PRIVATE).edit().putString("trg_connect_username",value).apply();
-            Toast.makeText(this,"Account display name updated on this device.",Toast.LENGTH_SHORT).show(); screen.dismiss();
+            if(value.length()<3||value.length()>20||!value.matches("[A-Za-z0-9_]+")){Toast.makeText(this,"Username must be 3–20 letters, numbers or underscores.",Toast.LENGTH_LONG).show();return;}
+            new Thread(()->{
+                try{
+                    JSONObject result=TrgConnectClient.request("POST","/api/auth/update",TrgConnectClient.object("username",value),trgConnectToken());
+                    getPreferences(MODE_PRIVATE).edit().putString("trg_connect_username",result.optString("username",value)).apply();
+                    runOnUiThread(()->{Toast.makeText(this,"Account updated.",Toast.LENGTH_SHORT).show();screen.dismiss();});
+                }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
+            }).start();
         }));
         page.addView(trgConnectUiButton("LOG OUT",()->{
             trgConnectLeaveRoom(); getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").apply();
@@ -3262,13 +3267,34 @@ public final class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 JSONObject result=TrgConnectClient.request("GET","/api/rooms/list",null,trgConnectToken());
-                JSONArray rooms=result.optJSONArray("rooms"); ArrayList<JSONObject> entries=new ArrayList<>(); ArrayList<String> labels=new ArrayList<>();
-                if(rooms!=null)for(int i=0;i<rooms.length();i++){JSONObject item=rooms.optJSONObject(i);if(item!=null){entries.add(item);labels.add(item.optString("name")+" · "+item.optString("id")+" · "+item.optString("visibility"));}}
-                String[] items=labels.toArray(new String[0]);
-                runOnUiThread(()->new AlertDialog.Builder(this).setTitle("My rooms")
-                    .setItems(items,(d,w)->{if(w>=0&&w<entries.size())trgConnectOwnedRoomActions(entries.get(w));})
-                    .setNegativeButton("CLOSE",null).show());
-            } catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
+                JSONArray rooms=result.optJSONArray("rooms");
+                runOnUiThread(() -> {
+                    Dialog screen=new Dialog(this);
+                    LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
+                    page.setPadding(dp(18),dp(20),dp(18),dp(16));page.setBackgroundColor(Color.rgb(15,11,26));
+                    TextView title=new TextView(this);title.setText("AVAILABLE ROOMS");title.setTextColor(Color.WHITE);
+                    title.setTextSize(23);title.setTypeface(fixedUiFontBold);page.addView(title);
+                    TextView subtitle=new TextView(this);subtitle.setText("Rooms currently registered with TRG Connect.");subtitle.setTextColor(Color.LTGRAY);
+                    subtitle.setPadding(0,dp(6),0,dp(14));page.addView(subtitle);
+                    ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
+                    scroll.addView(list);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+                    if(rooms==null||rooms.length()==0){
+                        TextView empty=new TextView(this);empty.setText("No rooms are available yet. Create a room and share its ID.");empty.setTextColor(Color.LTGRAY);empty.setPadding(dp(8),dp(18),dp(8),dp(18));list.addView(empty);
+                    }else{
+                        for(int i=0;i<rooms.length();i++){
+                            JSONObject room=rooms.optJSONObject(i);if(room==null)continue;
+                            String id=room.optString("id"),name=room.optString("name","TRG Project");
+                            String visibility=room.optString("visibility","private");
+                            list.addView(trgConnectUiButton(name+"\n"+id+"  ·  "+visibility.toUpperCase(Locale.ROOT),()->{
+                                screen.dismiss();trgConnectJoin(id);
+                            }));
+                        }
+                    }
+                    page.addView(trgConnectUiButton("REFRESH",()->{screen.dismiss();trgConnectShowMyRooms();}));
+                    page.addView(trgConnectUiButton("BACK TO CONNECT",()->{screen.dismiss();showTrgConnectRooms();}));
+                    screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+                });
+            }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
         }).start();
     }
 
