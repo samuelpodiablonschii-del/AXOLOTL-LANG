@@ -1,5 +1,7 @@
 package com.trg.studio;
 
+import android.app.PendingIntent;
+import android.content.pm.PackageInstaller;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -2748,6 +2750,128 @@ public final class MainActivity extends Activity {
         });
     }
 
+    // Interpreter updates are distributed as signed TRG Studio APK release assets.
+    // Android still displays its normal package-install confirmation; the app never
+    // attempts a silent install or replaces its native library while it is running.
+    private void checkForInterpreterUpdates() {
+        status.setText("Checking GitHub for interpreter updates...");
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                URL url = new URL("https://api.github.com/repos/samuelpodiablonschii-del/TRG-code/releases/latest");
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setConnectTimeout(12000);
+                connection.setReadTimeout(15000);
+                connection.setRequestProperty("Accept", "application/vnd.github+json");
+                connection.setRequestProperty("User-Agent", "TRG-Studio-Updater");
+                int response = connection.getResponseCode();
+                if (response == 404) throw new IOException("No GitHub release has been published yet.");
+                if (response != 200) throw new IOException("GitHub update check failed (HTTP " + response + ").");
+                JSONObject release = new JSONObject(readText(connection.getInputStream()));
+                JSONArray assets = release.optJSONArray("assets");
+                JSONObject apk = null;
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject candidate = assets.optJSONObject(i);
+                        if (candidate == null) continue;
+                        String name = candidate.optString("name", "").toLowerCase(Locale.ROOT);
+                        if (name.endsWith(".apk") && candidate.optString("browser_download_url", "").startsWith("https://")) {
+                            apk = candidate;
+                            if (name.equals("trg-studio.apk")) break;
+                        }
+                    }
+                }
+                if (apk == null) throw new IOException("The latest GitHub release has no TRG Studio APK asset.");
+                String downloadUrl = apk.optString("browser_download_url");
+                String releaseName = release.optString("name", release.optString("tag_name", "Latest release"));
+                runOnUiThread(() -> new AlertDialog.Builder(this)
+                        .setTitle("Interpreter update")
+                        .setMessage(releaseName + "\n\nDownload and install the signed TRG Studio update?")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Download & install", (dialog, which) -> downloadAndInstallInterpreterUpdate(downloadUrl))
+                        .show());
+            } catch (Exception exception) {
+                String message = exception.getMessage() == null ? "Update check failed." : exception.getMessage();
+                runOnUiThread(() -> {
+                    status.setText("Update check finished.");
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+                });
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }, "trg-update-check").start();
+    }
+
+    private void downloadAndInstallInterpreterUpdate(String downloadUrl) {
+        status.setText("Downloading interpreter update...");
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            File apkFile = new File(getCacheDir(), "trg-studio-update.apk");
+            try {
+                connection = (HttpURLConnection) new URL(downloadUrl).openConnection();
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(30000);
+                connection.setRequestProperty("User-Agent", "TRG-Studio-Updater");
+                if (connection.getResponseCode() != 200) throw new IOException("APK download failed (HTTP " + connection.getResponseCode() + ").");
+                int length = connection.getContentLength();
+                if (length > 180 * 1024 * 1024) throw new IOException("Update APK is unexpectedly large; download cancelled.");
+                try (InputStream input = connection.getInputStream();
+                     FileOutputStream output = new FileOutputStream(apkFile)) {
+                    byte[] buffer = new byte[32768];
+                    int count;
+                    long total = 0;
+                    while ((count = input.read(buffer)) != -1) {
+                        total += count;
+                        if (total > 180L * 1024L * 1024L) throw new IOException("Update APK exceeded the 180 MB safety limit.");
+                        output.write(buffer, 0, count);
+                    }
+                    output.getFD().sync();
+                }
+                android.content.pm.PackageInfo archive = getPackageManager().getPackageArchiveInfo(
+                        apkFile.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
+                if (archive == null || !getPackageName().equals(archive.packageName))
+                    throw new IOException("Downloaded file is not a valid TRG Studio APK.");
+                long installedVersion = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+                long offeredVersion = archive.getLongVersionCode();
+                if (offeredVersion <= installedVersion)
+                    throw new IOException("The release APK is not newer than the installed version.");
+                PackageInstaller installer = getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                params.setAppPackageName(getPackageName());
+                int sessionId = installer.createSession(params);
+                try (PackageInstaller.Session session = installer.openSession(sessionId);
+                     InputStream input = new java.io.FileInputStream(apkFile);
+                     OutputStream output = session.openWrite("trg-studio-update", 0, apkFile.length())) {
+                    byte[] buffer = new byte[32768];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                    session.fsync(output);
+                    Intent callback = new Intent(this, MainActivity.class);
+                    callback.setAction("com.trg.studio.UPDATE_INSTALL_STATUS");
+                    PendingIntent pending = PendingIntent.getActivity(this, sessionId, callback,
+                            PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
+                    session.commit(pending.getIntentSender());
+                }
+                runOnUiThread(() -> {
+                    status.setText("Update downloaded. Confirm installation in Android.");
+                    Toast.makeText(this, "Android will ask you to confirm the TRG Studio update.", Toast.LENGTH_LONG).show();
+                });
+            } catch (Exception exception) {
+                String message = exception.getMessage() == null ? "Update installation failed." : exception.getMessage();
+                runOnUiThread(() -> {
+                    status.setText("Interpreter update failed.");
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+                });
+            } finally {
+                if (connection != null) connection.disconnect();
+                // Keep the APK only until PackageInstaller has copied it into its session.
+                // The session has already been committed when this finally block runs.
+                //noinspection ResultOfMethodCallIgnored
+                apkFile.delete();
+            }
+        }, "trg-update-download").start();
+    }
+
     private void showTrgConnectDialog() {
         if (!trgConnectToken().isEmpty()) { showTrgConnectRooms(); return; }
         final Dialog screen = new Dialog(this);
@@ -3394,6 +3518,11 @@ public final class MainActivity extends Activity {
             case "vm_run":
                 runBytecode(true);
                 break;
+            case "check_interpreter_updates":
+                checkForInterpreterUpdates();
+                break;            case "vm_run":
+                runBytecode(true);
+                break;
             case "code":
                 showCodeScreen();
                 break;
@@ -3674,11 +3803,12 @@ public final class MainActivity extends Activity {
                 "EXPORT SOURCE", "CREATE TRGPACK", "FULL-SCREEN PREVIEW",
                 "COMMAND DICTIONARY", "EDITOR SETTINGS", "WORKSPACE MODE SETTINGS",
                 "PROJECT MANAGER", "GIT WORKSPACE", "DEBUG CODE",
-                "COMPILE BYTECODE", "RUN BYTECODE"
+                "COMPILE BYTECODE", "RUN BYTECODE", "CHECK FOR INTERPRETER UPDATES"                "COMPILE BYTECODE", "RUN BYTECODE"
         };
         final String[] actions = {
                 "run", "code", "example", "import", "export", "package",
                 "preview", "dictionary", "settings", "workspace_settings",
+                "project", "git", "debug", "vm_compile", "vm_run", "check_interpreter_updates"                "preview", "dictionary", "settings", "workspace_settings",
                 "project", "git", "debug", "vm_compile", "vm_run"
         };
         Dialog dialog = new Dialog(this);
