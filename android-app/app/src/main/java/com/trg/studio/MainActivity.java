@@ -2857,7 +2857,10 @@ public final class MainActivity extends Activity {
         trgConnectProject = joined.optJSONObject("project");
         if (trgConnectProject == null) trgConnectProject = new JSONObject();
         trgConnectLoadProjectDocument(trgConnectProject);
-        final boolean projectWasEmpty = trgConnectProject.length() == 0;
+        boolean hasProjectFile = false;
+        java.util.Iterator<String> projectKeys = trgConnectProject.keys();
+        while (projectKeys.hasNext()) { JSONObject file = trgConnectProject.optJSONObject(projectKeys.next()); if (file != null && "file".equals(file.optString("type"))) { hasProjectFile = true; break; } }
+        final boolean projectWasEmpty = !hasProjectFile;
         status.setText("TRG Connect · Connecting to " + roomId + "...");
         trgConnectSocket = TrgConnectClient.connectRoom(roomId, trgConnectParticipantToken, new TrgConnectClient.SocketEvents() {
             @Override public void onOpen(WebSocket socket) {
@@ -2959,21 +2962,24 @@ public final class MainActivity extends Activity {
             } else if ("edit".equals(type) || "snapshot".equals(type)) {
                 JSONObject payload = packet.optJSONObject("payload");
                 String path = "snapshot".equals(type) ? "main.trg" : payload == null ? "" : payload.optString("path");
-                if (payload != null && (path.equals(currentDocumentName) || ("snapshot".equals(type) && "main.trg".equals(currentDocumentName)))) {
-                    String text = "snapshot".equals(type) ? payload.optString("text", "") : payload.optString("text", "");
+                if (payload != null) {
+                    String text = payload.optString("text", "");
                     trgConnectProject = trgConnectProject == null ? new JSONObject() : trgConnectProject;
                     JSONObject file = new JSONObject(); file.put("type", "file"); file.put("content", text);
                     trgConnectProject.put(path, file);
-                    int cursor = editor == null ? 0 : editor.getSelectionStart();
-                    trgConnectRemoteApplying = true;
-                    if (editor != null) { editor.setText(text); editor.setSelection(Math.min(cursor, editor.length())); }
-                    sourceText = text; openDocuments.put(currentDocumentName, text);
-                    trgConnectRemoteApplying = false;
+                    if (path.equals(currentDocumentName) || ("snapshot".equals(type) && "main.trg".equals(currentDocumentName))) {
+                        int cursor = editor == null ? 0 : editor.getSelectionStart();
+                        trgConnectRemoteApplying = true;
+                        if (editor != null) { editor.setText(text); editor.setSelection(Math.min(cursor, editor.length())); }
+                        sourceText = text; openDocuments.put(currentDocumentName, text);
+                        trgConnectRemoteApplying = false;
+                        drawTrgConnectCursors();
+                    }
                 }
             } else if ("cursor".equals(type)) {
                 String sender = packet.optString("sender");
                 JSONObject payload = packet.optJSONObject("payload");
-                if (!sender.isEmpty() && payload != null) {
+                if (!sender.isEmpty() && payload != null && payload.optString("path", currentDocumentName).equals(currentDocumentName)) {
                     payload.put("color", packet.optString("color", "#b197fc"));
                     trgConnectRemoteCursors.put(sender, payload);
                     drawTrgConnectCursors();
@@ -3149,7 +3155,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(room.optString("name"))
             .setItems(new String[]{"Open room","Invite user","Delete room"},(d,w)->{
                 if(w==0)trgConnectJoin(id);
-                else if(w==1)trgConnectInviteDialog();
+                else if(w==1)trgConnectInviteDialog(id);
                 else new AlertDialog.Builder(this).setTitle("Delete room permanently?")
                     .setMessage("Only the original owner can delete a room. This permanently deletes its stored project.")
                     .setPositiveButton("DELETE",(x,y)->trgConnectDeleteRoom(id,room.optString("ownerToken")))
@@ -3162,12 +3168,14 @@ public final class MainActivity extends Activity {
             catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
 
-    private void trgConnectInviteDialog() {
-        if(trgConnectRoomId.isEmpty()){Toast.makeText(this,"Join a room first.",Toast.LENGTH_SHORT).show();return;}
+    private void trgConnectInviteDialog() { trgConnectInviteDialog(trgConnectRoomId); }
+
+    private void trgConnectInviteDialog(String roomId) {
+        if(roomId == null || roomId.isEmpty()){Toast.makeText(this,"Select or join a room first.",Toast.LENGTH_SHORT).show();return;}
         EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Username to invite");
-        new AlertDialog.Builder(this).setTitle("Invite to "+trgConnectRoomId).setView(input)
+        new AlertDialog.Builder(this).setTitle("Invite to "+roomId).setView(input)
             .setPositiveButton("SEND INVITATION",(d,w)->new Thread(()->{
-                try{TrgConnectClient.request("POST","/api/rooms/"+trgConnectRoomId+"/invite",TrgConnectClient.object("username",input.getText().toString().trim()),trgConnectToken());
+                try{TrgConnectClient.request("POST","/api/rooms/"+roomId+"/invite",TrgConnectClient.object("username",input.getText().toString().trim()),trgConnectToken());
                     runOnUiThread(()->Toast.makeText(this,"Invitation sent. They must accept before joining.",Toast.LENGTH_LONG).show());}
                 catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
             }).start()).setNegativeButton("CANCEL",null).show();
@@ -3190,7 +3198,8 @@ public final class MainActivity extends Activity {
     private void trgConnectProjectCommand(String type,String path,String text) {
         if(path.isEmpty()||path.startsWith("/")||path.contains("..")){Toast.makeText(this,"Use a safe relative project path.",Toast.LENGTH_LONG).show();return;}
         WebSocket socket=trgConnectSocket;if(socket==null){Toast.makeText(this,"Room is not connected.",Toast.LENGTH_SHORT).show();return;}
-        try{JSONObject payload=new JSONObject();payload.put("path",path);payload.put("text",text);JSONObject packet=new JSONObject();packet.put("type",type);packet.put("payload",payload);socket.send(packet.toString());}
+        try{JSONObject payload=new JSONObject();payload.put("path",path);payload.put("text",text);JSONObject packet=new JSONObject();packet.put("type",type);packet.put("payload",payload);socket.send(packet.toString());
+            JSONObject item=new JSONObject();item.put("type","file_delete".equals(type)?"deleted":"folder_create".equals(type)?"folder":"file");item.put("content",text);if("file_delete".equals(type))trgConnectProject.remove(path);else trgConnectProject.put(path,item);}
         catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}
     }
 
