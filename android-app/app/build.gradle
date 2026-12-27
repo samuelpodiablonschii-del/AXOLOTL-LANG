@@ -11,8 +11,10 @@ android {
         applicationId "com.trg.studio"
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName "1.0.2"
+        // CI supplies a monotonically increasing code so each published APK can update
+        // an installed copy. Local builds keep the current stable version by default.
+        versionCode (project.findProperty("TRG_VERSION_CODE") ?: "3").toString().toInteger()
+        versionName (project.findProperty("TRG_VERSION_NAME") ?: "1.0.2").toString()
 
         ndk {
             // TRG Studio targets current Android phones/tablets; avoid bundling unused 32-bit and emulator binaries.
@@ -33,12 +35,33 @@ android {
         }
     }
 
+    // Optional stable signing for CI update APKs. The key must match the key
+    // used by the currently installed TRG Studio; Android rejects mismatched updates.
+    def trgUpdateSigningConfigured = System.getenv("TRG_UPDATE_KEYSTORE") &&
+            System.getenv("TRG_UPDATE_STORE_PASSWORD") &&
+            System.getenv("TRG_UPDATE_KEY_ALIAS") &&
+            System.getenv("TRG_UPDATE_KEY_PASSWORD")
+
+    if (trgUpdateSigningConfigured) {
+        signingConfigs {
+            trgUpdate {
+                storeFile file(System.getenv("TRG_UPDATE_KEYSTORE"))
+                storePassword System.getenv("TRG_UPDATE_STORE_PASSWORD")
+                keyAlias System.getenv("TRG_UPDATE_KEY_ALIAS")
+                keyPassword System.getenv("TRG_UPDATE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         // Keep debug builds debuggable and avoid R8 processing JGit's optional
         // desktop-JVM APIs. Native code is still built with -Oz and stripped.
         debug {
             minifyEnabled false
             shrinkResources false
+            if (trgUpdateSigningConfigured) {
+                signingConfig signingConfigs.trgUpdate
+            }
         }
         // Production APK retains Java and resource shrinking.
         release {
