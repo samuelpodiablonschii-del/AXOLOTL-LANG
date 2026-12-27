@@ -481,7 +481,7 @@ Use `wait 10s` or `wait 100ms` to pause. Durations are seconds by default; add `
 
 `random MIN MAX RESULT` creates a random number. Whole-number bounds produce an integer; decimal bounds produce a decimal.
 
-`every 1s ( ... )` and `every 100ms ( ... )` schedule a block to repeat at that interval while the program UI stays responsive. Use `stop` to end all scheduled work or `break` in a repeating block to remove that repeating task.
+`every 1s ( ... )` and `every 100ms ( ... )` schedule a block to repeat at that interval while the program UI stays responsive. Use `stop` to end all scheduled work or `break` in a repeating block to remove that repeating task. `at 60fps ( ... )` schedules a block at a 60 FPS target using a microsecond interval on the same cooperative scheduler; it does not create a worker thread.
 
 ### Database
 
