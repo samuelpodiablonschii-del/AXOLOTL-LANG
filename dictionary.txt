@@ -3,6 +3,15 @@ Complete language and library reference
 Generated from the current TRG interpreter documentation and its editor vocabulary.
 Canonical easy-library spelling: add (easy). The drag clause uses "where", not "were".
 
+CONTROL FLOW — COUNTED REPEAT
+  repeat 3 ( ... )       Run the block exactly three times.
+  repeat x ( ... )       Use numeric variable x as the live countdown.
+  The block sees x's current value; after each completed iteration TRG subtracts 1.
+  Example: num x = 5; repeat x ( say x ) outputs 5, 4, 3, 2, 1 and leaves x = 0.
+  A numeric expression such as repeat x + 2 uses an internal counter and leaves x unchanged.
+  The repeat count must be a whole number from 0 to 100000.
+
+
 LINUX DESKTOP RUNTIME
 Build on Linux with bash build-linux.sh, or on Windows with compile-linux.bat (WSL).
 Dependencies: g++, pkg-config, libsdl2-dev, libsdl2-ttf-dev, fonts-dejavu-core.
