@@ -1497,6 +1497,8 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        trgConnectHandler.removeCallbacks(trgConnectInvitePoll);
+        if (!trgConnectToken().isEmpty()) trgConnectHandler.postDelayed(trgConnectInvitePoll, 5000L);
         if (trgInputManager != null) refreshTrgControllerPresence();
         if (trgMonetization != null) trgMonetization.onResume();
         if (!studioChromeLoaded && !studioChromeLoadPending && studioChromeLoadAttempts < 5) {
@@ -1506,6 +1508,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        trgConnectHandler.removeCallbacks(trgConnectInvitePoll);
         nativeResetMobileControls();
         if (trgMonetization != null) trgMonetization.onPause();
         saveWorkspace();
