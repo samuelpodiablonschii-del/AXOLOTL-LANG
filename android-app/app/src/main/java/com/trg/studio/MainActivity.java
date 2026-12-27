@@ -5488,7 +5488,10 @@ public final class MainActivity extends Activity {
         try { previewSnapshot = new JSONObject(lastRunState.toString()); }
         catch (JSONException exception) { previewSnapshot = new JSONObject(); }
         programPreview.setState(previewSnapshot);
-        Dialog dialog = new Dialog(this);
+        // Use an actual fullscreen window theme. The app's default Dialog theme is
+        // floating; MATCH_PARENT on a floating dialog can still leave the preview
+        // constrained to the lower portion of the display on Android devices.
+        Dialog dialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         programPreviewDialog = dialog;
         activeProgramPreview = programPreview;
         dialog.setOnDismissListener(ignored -> {
