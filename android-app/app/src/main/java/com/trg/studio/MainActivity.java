@@ -3185,14 +3185,26 @@ public final class MainActivity extends Activity {
         if(trgConnectRoomId.isEmpty()){Toast.makeText(this,"Join a room to browse its project.",Toast.LENGTH_SHORT).show();return;}
         ArrayList<String> paths=new ArrayList<>(); java.util.Iterator<String> it=trgConnectProject.keys();
         while(it.hasNext())paths.add(it.next()); java.util.Collections.sort(paths);
-        String[] choices={"Create file","Create folder","Delete a path","Refresh from server"};
+        String[] choices={"Browse files and folders","Create file","Create folder","Delete a path","Refresh from server"};
         new AlertDialog.Builder(this).setTitle("Room project · "+trgConnectRoomId)
             .setItems(choices,(d,w)->{
-                if(w==0||w==1){EditText input=new EditText(this);input.setSingleLine(true);input.setHint(w==0?"src/main.trg":"src");new AlertDialog.Builder(this).setTitle(w==0?"New file":"New folder").setView(input)
-                    .setPositiveButton("CREATE",(x,y)->trgConnectProjectCommand(w==0?"file_create":"folder_create",input.getText().toString().trim(),"")).setNegativeButton("CANCEL",null).show();}
-                else if(w==2){if(paths.isEmpty()){Toast.makeText(this,"No project paths.",Toast.LENGTH_SHORT).show();return;}String[] items=paths.toArray(new String[0]);new AlertDialog.Builder(this).setTitle("Delete path").setItems(items,(x,y)->trgConnectProjectCommand("file_delete",items[y],"")).show();}
+                if(w==0){if(paths.isEmpty()){Toast.makeText(this,"The shared project is empty.",Toast.LENGTH_SHORT).show();return;}String[] items=paths.toArray(new String[0]);new AlertDialog.Builder(this).setTitle("Project files and folders").setItems(items,(x,y)->trgConnectOpenProjectPath(items[y])).show();}
+                else if(w==1||w==2){EditText input=new EditText(this);input.setSingleLine(true);input.setHint(w==1?"src/main.trg":"src");new AlertDialog.Builder(this).setTitle(w==1?"New file":"New folder").setView(input)
+                    .setPositiveButton("CREATE",(x,y)->trgConnectProjectCommand(w==1?"file_create":"folder_create",input.getText().toString().trim(),"")).setNegativeButton("CANCEL",null).show();}
+                else if(w==3){if(paths.isEmpty()){Toast.makeText(this,"No project paths.",Toast.LENGTH_SHORT).show();return;}String[] items=paths.toArray(new String[0]);new AlertDialog.Builder(this).setTitle("Delete path").setItems(items,(x,y)->trgConnectProjectCommand("file_delete",items[y],"")).show();}
                 else trgConnectRefreshProject();
             }).setNeutralButton("OPEN CURRENT ROOM", (d,w)->showCodeScreen()).setNegativeButton("CLOSE",null).show();
+    }
+
+    private void trgConnectOpenProjectPath(String path) {
+        JSONObject item=trgConnectProject.optJSONObject(path);
+        if(item==null){Toast.makeText(this,"Project entry is unavailable.",Toast.LENGTH_SHORT).show();return;}
+        if(!"file".equals(item.optString("type"))){Toast.makeText(this,"Folder: "+path,Toast.LENGTH_SHORT).show();return;}
+        currentDocumentName=path;sourceText=item.optString("content","");openDocuments.put(currentDocumentName,sourceText);
+        trgConnectRemoteApplying=true;
+        if(editor!=null){editor.setText(sourceText);editor.setSelection(0);}
+        trgConnectRemoteApplying=false;refreshFileTabs();showCodeScreen();
+        status.setText("TRG Connect · Editing "+path);
     }
 
     private void trgConnectProjectCommand(String type,String path,String text) {
