@@ -6019,7 +6019,7 @@ public final class MainActivity extends Activity {
             // must never leave its old weighted space above a tiny output strip.
             String programOutput = state.optString("output");
             output.setText(programOutput.isEmpty()
-                    ? "Program finished. No output.\\n" : programOutput);
+                    ? "Program finished. No output.\n" : programOutput);
             if (runtimeOutputScroll != null) {
                 runtimeOutputScroll.setVisibility(View.VISIBLE);
                 android.view.ViewGroup.LayoutParams outputParams = runtimeOutputScroll.getLayoutParams();
