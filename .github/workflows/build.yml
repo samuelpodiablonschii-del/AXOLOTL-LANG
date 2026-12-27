@@ -29,7 +29,7 @@ concurrency:
 jobs:
   android:
     name: Build TRG Studio APK
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 75
     steps:
       - name: Check out repository
@@ -43,54 +43,61 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Install Android build components
+        shell: pwsh
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platforms;android-35" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          if ($LASTEXITCODE -ne 0) { throw "Android SDK component installation failed." }
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Configure the same signing key used by the installed app
         id: signing
-        shell: bash
+        shell: pwsh
         env:
           TRG_DEBUG_KEYSTORE_BASE64: ${{ secrets.TRG_DEBUG_KEYSTORE_BASE64 }}
           TRG_DEBUG_STORE_PASSWORD: ${{ secrets.TRG_DEBUG_STORE_PASSWORD }}
           TRG_DEBUG_KEY_ALIAS: ${{ secrets.TRG_DEBUG_KEY_ALIAS }}
           TRG_DEBUG_KEY_PASSWORD: ${{ secrets.TRG_DEBUG_KEY_PASSWORD }}
         run: |
-          if [[ -z "$TRG_DEBUG_KEYSTORE_BASE64" || -z "$TRG_DEBUG_STORE_PASSWORD" || -z "$TRG_DEBUG_KEY_ALIAS" || -z "$TRG_DEBUG_KEY_PASSWORD" ]]; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::APK will be built as an artifact only. Add the four TRG_DEBUG_* repository secrets to enable signed automatic updates."
+          if ([string]::IsNullOrWhiteSpace($env:TRG_DEBUG_KEYSTORE_BASE64) -or
+              [string]::IsNullOrWhiteSpace($env:TRG_DEBUG_STORE_PASSWORD) -or
+              [string]::IsNullOrWhiteSpace($env:TRG_DEBUG_KEY_ALIAS) -or
+              [string]::IsNullOrWhiteSpace($env:TRG_DEBUG_KEY_PASSWORD)) {
+            "ready=false" >> $env:GITHUB_OUTPUT
+            Write-Warning "APK will be uploaded as an artifact only. Add the four TRG_DEBUG_* repository secrets to enable in-app updates."
             exit 0
-          fi
-          KEYSTORE="$RUNNER_TEMP/trg-studio-debug.keystore"
-          printf '%s' "$TRG_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
-          test -s "$KEYSTORE"
-          echo "TRG_UPDATE_KEYSTORE=$KEYSTORE" >> "$GITHUB_ENV"
-          echo "TRG_UPDATE_STORE_PASSWORD=$TRG_DEBUG_STORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "TRG_UPDATE_KEY_ALIAS=$TRG_DEBUG_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "TRG_UPDATE_KEY_PASSWORD=$TRG_DEBUG_KEY_PASSWORD" >> "$GITHUB_ENV"
-          echo "ready=true" >> "$GITHUB_OUTPUT"
-
-      - name: Make Gradle wrapper executable
-        run: chmod +x ./gradlew
-        working-directory: android-app
+          }
+          $keyPath = Join-Path $env:RUNNER_TEMP "trg-studio-debug.keystore"
+          [IO.File]::WriteAllBytes($keyPath, [Convert]::FromBase64String($env:TRG_DEBUG_KEYSTORE_BASE64))
+          if (!(Test-Path $keyPath) -or (Get-Item $keyPath).Length -eq 0) { throw "Signing keystore could not be decoded." }
+          "TRG_UPDATE_KEYSTORE=$keyPath" >> $env:GITHUB_ENV
+          "TRG_UPDATE_STORE_PASSWORD=$env:TRG_DEBUG_STORE_PASSWORD" >> $env:GITHUB_ENV
+          "TRG_UPDATE_KEY_ALIAS=$env:TRG_DEBUG_KEY_ALIAS" >> $env:GITHUB_ENV
+          "TRG_UPDATE_KEY_PASSWORD=$env:TRG_DEBUG_KEY_PASSWORD" >> $env:GITHUB_ENV
+          "ready=true" >> $env:GITHUB_OUTPUT
 
       - name: Build TRG Studio APK
-        run: |
-          ./gradlew --no-daemon --stacktrace :app:assembleDebug \
-            "-PTRG_VERSION_CODE=${{ github.run_number }}" \
-            "-PTRG_VERSION_NAME=1.0.${{ github.run_number }}"
+        shell: pwsh
         working-directory: android-app
+        run: |
+          .\gradlew.bat --no-daemon --stacktrace :app:assembleDebug "-PTRG_VERSION_CODE=${{ github.run_number }}" "-PTRG_VERSION_NAME=1.0.${{ github.run_number }}"
+          if ($LASTEXITCODE -ne 0) { throw "TRG Studio APK build failed." }
         env:
           CI: "true"
 
       - name: Prepare update package and checksum
+        shell: pwsh
         run: |
-          mkdir -p dist
-          cp android-app/app/build/outputs/apk/debug/app-debug.apk dist/TRG-Studio.apk
-          sha256sum dist/TRG-Studio.apk > dist/TRG-Studio.apk.sha256
-          test -s dist/TRG-Studio.apk
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item android-app/app/build/outputs/apk/debug/app-debug.apk dist/TRG-Studio.apk -Force
+          $hash = (Get-FileHash dist/TRG-Studio.apk -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  TRG-Studio.apk" | Set-Content dist/TRG-Studio.apk.sha256
+          if ((Get-Item dist/TRG-Studio.apk).Length -le 0) { throw "The generated APK is empty." }
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
