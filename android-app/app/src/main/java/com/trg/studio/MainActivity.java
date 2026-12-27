@@ -6612,12 +6612,12 @@ public final class MainActivity extends Activity {
             JSONObject item = findJsonObject(state.optJSONArray("texts"), activeUiInputName);
             if (item == null) return;
             int left = Math.round((float) (item.optDouble("x") * getWidth() / 100.0));
-            int top = Math.round((float) ((100.0 - item.optDouble("y")
-                    - item.optDouble("h", 8)) * getHeight() / 100.0));
+            int top = Math.round((float) ((getHeight() - (item.optDouble("y") + item.optDouble("h", 8))
+                    * getWidth() / 100.0)));
             int width = Math.max(dp(48), Math.round((float) (item.optDouble("w", 30)
                     * getWidth() / 100.0)));
             int height = Math.max(dp(30), Math.round((float) (item.optDouble("h", 8)
-                    * getHeight() / 100.0)));
+                    * getWidth() / 100.0)));
             FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width, height,
                     Gravity.TOP | Gravity.LEFT);
             params.leftMargin = left;
@@ -7179,10 +7179,15 @@ public final class MainActivity extends Activity {
                     : "DRAG OBJECT  •  TWO FINGERS: ORBIT + ZOOM", dp(12), hintY, paint);
         }
 
-        // TRG UI coordinates use a bottom-left origin: Y is the object's
-        // bottom edge and H extends upward. Android Canvas uses top-left origin.
+        // TRG UI uses a width-based coordinate unit on both axes. On a
+        // portrait display, Y=100 is around the vertical midpoint; the usable
+        // Y range grows with the screen's height/width ratio.
+        // Android Canvas uses a top-left origin, so convert from bottom-left.
         private float screenTopPercent(double y, double objectHeight) {
-            return (float) (100.0 - y - objectHeight);
+            float width = Math.max(1f, getWidth());
+            float height = Math.max(1f, getHeight());
+            return (float) ((height - (y + objectHeight) * width / 100.0)
+                    * 100.0 / height);
         }
 
         private void drawSelected2DOutline(Canvas canvas, float width, float height) {
@@ -7199,9 +7204,9 @@ public final class MainActivity extends Activity {
             double x = match.optDouble("x"), y = match.optDouble("y");
             double w = match.optDouble("w", match.optDouble("size") * 3);
             double h = match.optDouble("h", match.optDouble("size") * 1.4);
-            float top = (textObject ? (float) (100.0 - y) : screenTopPercent(y, h)) * height / 100f;
+            float top = (textObject ? height - (float) (y * width / 100.0) : screenTopPercent(y, h) * height / 100f);
             buttonRect.set((float) (x * width / 100 - dp(3)), top - dp(3),
-                    (float) ((x + w) * width / 100 + dp(3)), top + (float) (h * height / 100) + dp(3));
+                    (float) ((x + w) * width / 100 + dp(3)), top + (float) (h * width / 100) + dp(3));
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(dp(2));
             paint.setColor(Color.rgb(224, 204, 255));
@@ -7360,7 +7365,7 @@ public final class MainActivity extends Activity {
                     float blockTop = screenTopPercent(by, visualHeight) * height / 100f;
                     buttonRect.set((float) (bx * width / 100), blockTop,
                             (float) ((bx + visualWidth) * width / 100),
-                            blockTop + (float) (visualHeight * height / 100));
+                            blockTop + (float) (visualHeight * width / 100));
                     int blockSave = canvas.save();
                     float blockAngle = (float) block.optDouble("angle", 0);
                     if (Math.abs(blockAngle) > 0.001f)
@@ -7504,10 +7509,10 @@ public final class MainActivity extends Activity {
                     int duration = Math.max(1, movie.duration());
                     movie.setTime((int) (SystemClock.uptimeMillis() % duration));
                     float drawWidth = (float) sprite.optDouble("w") * width / 100f;
-                    float drawHeight = (float) sprite.optDouble("h") * height / 100f;
+                    float drawHeight = (float) sprite.optDouble("h") * width / 100f;
                     float left = spritePosition[0] * width / 100f;
                     float top = screenTopPercent(spritePosition[1],
-                            drawHeight * 100f / Math.max(1f, height)) * height / 100f;
+                            drawHeight * 100f / Math.max(1f, width)) * height / 100f;
                     canvas.save();
                     canvas.translate(left, top);
                     canvas.scale(drawWidth / Math.max(1, movie.width()),
@@ -7532,7 +7537,7 @@ public final class MainActivity extends Activity {
                     float drawWidth = autoWidth ? naturalWidth :
                             (float) sprite.optDouble("w") * width / 100f;
                     float drawHeight = autoHeight ? naturalHeight :
-                            (float) sprite.optDouble("h") * height / 100f;
+                            (float) sprite.optDouble("h") * width / 100f;
                     if (autoWidth && !autoHeight) drawWidth = drawHeight * aspect;
                     else if (!autoWidth && autoHeight) drawHeight = drawWidth / aspect;
                     else if (autoWidth && autoHeight) {
@@ -7542,7 +7547,7 @@ public final class MainActivity extends Activity {
                     }
                     float left = spritePosition[0] * width / 100f;
                     float top = screenTopPercent(spritePosition[1],
-                            drawHeight * 100f / Math.max(1f, height)) * height / 100f;
+                            drawHeight * 100f / Math.max(1f, width)) * height / 100f;
                     buttonRect.set(left, top, left + drawWidth, top + drawHeight);
                     paint.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f,
                             (float) sprite.optDouble("opacity", 1.0)))));
@@ -7558,7 +7563,7 @@ public final class MainActivity extends Activity {
                 if (bitmap == null || bitmap.isRecycled()) continue;
                 float left = (float) (pixelBuffer.optDouble("x") * width / 100f);
                 float bufferWidth = (float) (pixelBuffer.optDouble("w") * width / 100f);
-                float bufferHeight = (float) (pixelBuffer.optDouble("h") * height / 100f);
+                float bufferHeight = (float) (pixelBuffer.optDouble("h") * width / 100f);
                 float top = screenTopPercent(pixelBuffer.optDouble("y"),
                         pixelBuffer.optDouble("h")) * height / 100f;
                 float right = left + bufferWidth;
@@ -7589,7 +7594,7 @@ public final class MainActivity extends Activity {
                 float textY = screenTopPercent(textPosition[1], 0) * height / 100f;
                 if (text.optBoolean("is_input", false)) {
                     float inputWidth = (float) (text.optDouble("w", 30) * width / 100.0);
-                    float inputHeight = (float) (text.optDouble("h", 8) * height / 100.0);
+                    float inputHeight = (float) (text.optDouble("h", 8) * width / 100.0);
                     float top = screenTopPercent(textPosition[1], text.optDouble("h", 8)) * height / 100f;
                     buttonRect.set(textX, top, textX + inputWidth, top + inputHeight);
                     paint.setColor(parseColor(text.optString("background", "#FFFFFFFF")));
@@ -7630,7 +7635,7 @@ public final class MainActivity extends Activity {
                     float left = buttonPosition[0] * width / 100;
                     float top = screenTopPercent(buttonPosition[1], button.optDouble("h")) * height / 100;
                     float right = (buttonPosition[0] + (float) button.optDouble("w")) * width / 100;
-                    float bottom = top + (float) button.optDouble("h") * height / 100;
+                    float bottom = top + (float) button.optDouble("h") * width / 100;
                     int buttonColor = parseColor(button.optString("color", "#7043BE"));
                     float buttonOpacity = (float) Math.max(0f, Math.min(1f, button.optDouble("opacity", 1.0)));
                     paint.setColor(Color.argb(Math.round(Color.alpha(buttonColor) * buttonOpacity),
@@ -7758,7 +7763,7 @@ public final class MainActivity extends Activity {
                 nativeSetMobileInput("mobile_hold", "press");
                 nativeSetPointer(event.getPointerId(0),
                         getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), true);
+                        getWidth() == 0 ? 0 : (getHeight() - event.getY()) * 100f / getWidth(), true);
                 updateJoystickTouch(event.getPointerId(0), event.getX(), event.getY(), true);
                 return true;
             }
@@ -7766,7 +7771,7 @@ public final class MainActivity extends Activity {
                 int index = event.getActionIndex();
                 nativeSetPointer(event.getPointerId(index),
                         getWidth() == 0 ? 0 : event.getX(index) * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : 100f - event.getY(index) * 100f / getHeight(), true);
+                        getWidth() == 0 ? 0 : (getHeight() - event.getY(index)) * 100f / getWidth(), true);
                 updateJoystickTouch(event.getPointerId(index), event.getX(index), event.getY(index), true);
                 return true;
             }
@@ -7774,7 +7779,7 @@ public final class MainActivity extends Activity {
                 int index = event.getActionIndex();
                 nativeSetPointer(event.getPointerId(index),
                         getWidth() == 0 ? 0 : event.getX(index) * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : 100f - event.getY(index) * 100f / getHeight(), false);
+                        getWidth() == 0 ? 0 : (getHeight() - event.getY(index)) * 100f / getWidth(), false);
                 updateJoystickTouch(event.getPointerId(index), event.getX(index), event.getY(index), false);
                 return true;
             }
@@ -7801,7 +7806,7 @@ public final class MainActivity extends Activity {
             if (event.getAction() == MotionEvent.ACTION_UP) {
                 nativeSetPointer(event.getPointerId(0),
                         getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), false);
+                        getWidth() == 0 ? 0 : (getHeight() - event.getY()) * 100f / getWidth(), false);
                 updateJoystickTouch(event.getPointerId(0), event.getX(), event.getY(), false);
                 if (menuToolbar) {
                     int tappedButton = hitButton(event.getX(), event.getY());
@@ -7880,7 +7885,7 @@ public final class MainActivity extends Activity {
         private EditorHit hitEditorObject(float px, float py) {
             if (getWidth() <= 0 || getHeight() <= 0) return null;
             float x = px * 100f / getWidth();
-            float y = 100f - py * 100f / getHeight();
+            float y = (getHeight() - py) * 100f / getWidth();
             if (y < 52 || y > 87) return null;
             if (editor3D) {
                 for (int i = models.size() - 1; i >= 0; i--) {
@@ -7999,7 +8004,7 @@ public final class MainActivity extends Activity {
                     if (editor2D) {
                         String result = nativeTransformEditorObject("2d", selectedEditorName,
                                 dx * 100f / Math.max(1, getWidth()),
-                                -dy * 100f / Math.max(1, getHeight()), 0);
+                                -dy * 100f / Math.max(1, getWidth()), 0);
                         applyEditorTransform(result);
                     } else if (editor3D) {
                         float unit = 1f / Math.max(1f, Math.min(getWidth(), getHeight()) * 0.115f * cameraZoom);
