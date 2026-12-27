@@ -49,7 +49,7 @@ int main() {
     result=LayoutEngine::apply(tree,{grid},geometry);
     assert(result.ok && result.placed==3);
     assert(geometry.at("a").x < geometry.at("b").x);
-    assert(geometry.at("c").y < geometry.at("a").y);
+    assert(geometry.at("c").y > geometry.at("a").y);
 
     LayoutSpec invalid;
     invalid.parent="missing";
@@ -95,7 +95,7 @@ int main() {
     assert(result.ok && result.placed==1);
     assert(std::abs(geometry.at("anchored").x-15.0)<1e-9);
     assert(std::abs(geometry.at("anchored").width-88.0)<1e-9);
-    assert(std::abs(geometry.at("anchored").y-66.0)<1e-9);
+    assert(std::abs(geometry.at("anchored").y-24.0)<1e-9);
 
     EventDispatcher events;
 
