@@ -2409,8 +2409,6 @@ public:
     static std::vector<std::string> tokenize(const std::string& source);
 };
 
-}
-
 bool validName(const std::string& name) {
     if (name.empty()) return false;
     if (!(std::isalpha(static_cast<unsigned char>(name[0])) || name[0] == '_')) return false;
@@ -2643,8 +2641,6 @@ std::vector<std::string> TrgLexer::tokenize(const std::string& source) {
 
 std::vector<std::string> tokenize(const std::string& source) {
     return TrgLexer::tokenize(source);
-}
-
 }
 
 std::string interpolateTemplate(const std::string& source, const Vars& variables) {
