@@ -18225,6 +18225,36 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         if (cmd == "block" || cmd == "background") {
             if (!uiMode) { reportError(i + 1, cmd + " needs add (ui)"); continue; }
             const bool isBackground = cmd == "background";
+            // Accept property pairs on indented continuation lines as well as
+            // on the block declaration itself.
+            std::vector<std::string> blockTokens = tokens;
+            std::size_t lastBlockPropertyLine = i;
+            const auto isBlockProperty = [](const std::string& rawKey) {
+                const std::string key = lower(rawKey);
+                return key == "name" || key == "label" || key == "noclip" ||
+                    key == "no_clip" || key == "parent" || key == "anchor_left" ||
+                    key == "anchor_right" || key == "anchor_top" || key == "anchor_bottom" ||
+                    key == "color" || key == "opacity" || key == "edges" || key == "shape" ||
+                    key == "glow" || key == "grid" || key == "grid_color" ||
+                    key == "gradient" || key == "gradient_angle" || key == "shadow" ||
+                    key == "shadow_blur" || key == "shadow_x" || key == "shadow_y" ||
+                    key == "radius" || key == "z" || key == "x" || key == "y" ||
+                    key == "w" || key == "h" || key == "angle" || key == "rotation" ||
+                    key == "scale_x" || key == "scale_y" || key == "visible" || key == "size";
+            };
+            while (lastBlockPropertyLine + 1 < end) {
+                const auto continuation = tokenize(program[lastBlockPropertyLine + 1]);
+                if (continuation.empty() || !isBlockProperty(continuation.front())) break;
+                blockTokens.insert(blockTokens.end(), continuation.begin(), continuation.end());
+                ++lastBlockPropertyLine;
+            }
+            if (blockTokens.size() % 2 == 0) {
+                reportError(lastBlockPropertyLine + 1,
+                    "block properties must be complete key/value pairs",
+                    blockTokens.empty() ? std::string() : blockTokens.back());
+                i = lastBlockPropertyLine;
+                continue;
+            }
             UiBlock block;
             block.group = currentUiGroup;
             if (isBackground) {
@@ -18236,9 +18266,9 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 block.color = "#FFFFFFFF";
             }
             bool validBlock = true;
-            for (std::size_t a = 1; a + 1 < tokens.size(); a += 2) {
-                const std::string key = lower(tokens[a]);
-                const std::string value = valueFor(tokens[a + 1], variables);
+            for (std::size_t a = 1; a + 1 < blockTokens.size(); a += 2) {
+                const std::string key = lower(blockTokens[a]);
+                const std::string value = valueFor(blockTokens[a + 1], variables);
                 double number = 0;
                 if (key == "name") block.name = value;
                 else if (key == "label") block.label = value;
@@ -18257,7 +18287,14 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     else if (key == "anchor_top") { block.anchorTop = true; block.anchorTopOffset = number; }
                     else { block.anchorBottom = true; block.anchorBottomOffset = number; }
                 }
-                else if (key == "color") block.color = value;
+                else if (key == "color") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(value, red, green, blue)) {
+                        reportError(lastBlockPropertyLine + 1, "block color must be a valid color value or color variable", value);
+                        validBlock = false; break;
+                    }
+                    block.color = value;
+                }
                 else if (key == "opacity") {
                     if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(i + 1, "block opacity must be between 0 and 1", value); validBlock = false; break; }
                     block.opacity = number;
@@ -18318,21 +18355,57 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 } else if (key == "radius") {
                     if (!parseNumber(value, number) || number < 0) { reportError(i + 1, "block radius must be zero or more", value); validBlock = false; break; }
                     block.cornerRadius = number;
+                } else if (key == "angle" || key == "rotation") {
+                    if (!parseNumber(value, number) || !std::isfinite(number)) {
+                        reportError(lastBlockPropertyLine + 1, "block angle must be a finite number", value);
+                        validBlock = false; break;
+                    }
+                    block.angle = number;
+                } else if (key == "scale_x" || key == "scale_y") {
+                    if (!parseNumber(value, number) || !std::isfinite(number) || number <= 0 || number > 100) {
+                        reportError(lastBlockPropertyLine + 1, "block scale must be greater than 0 and no greater than 100", value);
+                        validBlock = false; break;
+                    }
+                    if (key == "scale_x") block.visualScaleX = number;
+                    else block.visualScaleY = number;
+                } else if (key == "visible") {
+                    const std::string flag = lower(value);
+                    if (flag != "true" && flag != "false" && flag != "1" && flag != "0") {
+                        reportError(lastBlockPropertyLine + 1, "block visible must be true or false", value);
+                        validBlock = false; break;
+                    }
+                    block.visible = flag == "true" || flag == "1";
+                } else if (key == "size") {
+                    if (!parseUiMeasurement(value, 2, number) || number <= 0) {
+                        reportError(lastBlockPropertyLine + 1, "block size must be a positive screen measurement", value);
+                        validBlock = false; break;
+                    }
+                    block.width = number * static_cast<double>(std::max(1, trgScreenHeight)) /
+                        static_cast<double>(std::max(1, trgScreenWidth));
+                    block.height = number;
                 } else if (key == "z" || key == "x" || key == "y" ||
                            key == "h" || key == "w") {
                     if (lower(value) == "auto" && key != "z") continue;
                     if (!(key == "z" ? parseNumber(value, number) :
-                          parseUiMeasurement(value, key == "x" || key == "w" ? 0 : 1, number))) {
-                        reportError(i + 1, "invalid block coordinate or measurement", value); validBlock = false; break;
+                          parseUiMeasurement(value, key == "x" || key == "w" ? 0 : 1, number)) ||
+                        !std::isfinite(number)) {
+                        reportError(lastBlockPropertyLine + 1, "invalid block coordinate or measurement", value);
+                        validBlock = false; break;
                     }
                     if (key == "z") block.z = static_cast<int>(number);
                     else if (key == "x") block.x = number;
                     else if (key == "y") block.y = number;
                     else if (key == "h") block.height = number;
                     else block.width = number;
-                } else { reportError(i + 1, "unknown block property", key); validBlock = false; break; }
+                } else { reportError(lastBlockPropertyLine + 1, "unknown block property", key); validBlock = false; break; }
             }
-            if (!validBlock) continue;
+            if (!validBlock) { i = lastBlockPropertyLine; continue; }
+            if (block.width <= 0 || block.height <= 0 ||
+                !std::isfinite(block.width) || !std::isfinite(block.height)) {
+                reportError(lastBlockPropertyLine + 1, "block width and height must be positive measurements", block.name);
+                i = lastBlockPropertyLine;
+                continue;
+            }
             // A name is optional for simple visual blocks. Generate a stable unique
             // runtime name so unnamed blocks render and can still be targeted later.
             if (block.name.empty()) {
@@ -18357,6 +18430,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             } else {
                 uiBlocks.push_back(block);
             }
+            i = lastBlockPropertyLine;
             continue;
         }
         if (cmd == "image" || cmd == "sprite") {
