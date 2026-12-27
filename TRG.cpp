@@ -15596,8 +15596,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
             if (cmd == "sync") {
                 if (trgSyncTickMode) {
-                    // Inside a scheduled tick, sync is a parallel/cooperative
-                    // group: execute every child once, including nested branches.
+                    // A nested sync runs its children in this tick. The outer
+                    // sync already owns the persistent scheduling slots.
                     Flow syncFlow;
                     executeBlock(program, open + 1, close, variables, types, defaults,
                                  syncFlow, manualMode, uiMode, blockIndex);
@@ -15610,17 +15610,78 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     if (syncFlow.broke) { flow.broke = true; return; }
                     if (syncFlow.continued) { flow.continued = true; return; }
                 } else {
-                    // A standalone sync is one scheduler task containing the
-                    // entire group, not a fresh set of child tasks per frame.
-                    EveryTask task;
-                    task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(open + 1),
-                                     program.begin() + static_cast<std::ptrdiff_t>(close));
-                    task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
-                    task.interval = std::chrono::milliseconds(16);
-                    task.nextRun = std::chrono::steady_clock::now();
-                    task.manualMode = manualMode;
-                    task.uiMode = uiMode;
-                    everyTasks.push_back(std::move(task));
+                    // Each direct block child gets its own persistent scheduler
+                    // task. This is the important distinction from scheduling
+                    // the whole sync body as one task: a blocking/cooperative
+                    // while must never prevent its sibling from getting a tick.
+                    std::size_t child = open + 1;
+                    while (child < close) {
+                        const std::string childLine = trim(program[child]);
+                        if (childLine.empty() || childLine.rfind("//", 0) == 0) {
+                            ++child;
+                            continue;
+                        }
+
+                        const std::vector<std::string> childTokens = tokenize(childLine);
+                        if (childTokens.empty()) {
+                            ++child;
+                            continue;
+                        }
+
+                        const std::string childCommand = lower(childTokens[0]);
+                        const bool hasChildBlock =
+                            childLine.back() == '(' || childLine.back() == '{' ||
+                            childCommand == "if" || childCommand == "else" ||
+                            childCommand == "while" || childCommand == "every" ||
+                            childCommand == "repeat" || childCommand == "for" ||
+                            childCommand == "loop" || childCommand == "at" ||
+                            childCommand == "sync" || childCommand == "try" ||
+                            childCommand == "group" || childCommand == "switch" ||
+                            childCommand == "choose";
+
+                        if (hasChildBlock) {
+                            std::size_t childOpen = 0, childClose = 0;
+                            if (!findBlock(program, child, close, childOpen, childClose, blockIndex) ||
+                                childClose >= close) {
+                                reportError(child + 1, "sync child is missing its closing ')'");
+                                break;
+                            }
+
+                            EveryTask task;
+                            task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(child),
+                                             program.begin() + static_cast<std::ptrdiff_t>(childClose + 1));
+                            task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
+                            task.interval = std::chrono::milliseconds(16);
+                            task.nextRun = std::chrono::steady_clock::now();
+                            task.manualMode = manualMode;
+                            task.uiMode = uiMode;
+                            if (childCommand == "while") {
+                                const std::size_t conditionStart = childLine.find_first_of(" \t");
+                                task.condition = conditionStart == std::string::npos
+                                    ? "" : trim(childLine.substr(conditionStart + 1));
+                                if (!task.condition.empty() &&
+                                    (task.condition.back() == '(' || task.condition.back() == '{'))
+                                    task.condition = trim(task.condition.substr(0, task.condition.size() - 1));
+                            }
+                            everyTasks.push_back(std::move(task));
+                            child = childClose + 1;
+                        } else {
+                            // Declarations and setup statements execute once,
+                            // before the scheduled children begin sharing state.
+                            Flow setupFlow;
+                            executeBlock(program, child, child + 1, variables, types, defaults,
+                                         setupFlow, manualMode, uiMode, blockIndex);
+                            if (setupFlow.stopped) { flow.stopped = true; return; }
+                            if (setupFlow.returned) {
+                                flow.returned = true;
+                                flow.returnValue = setupFlow.returnValue;
+                                return;
+                            }
+                            if (setupFlow.broke) { flow.broke = true; return; }
+                            if (setupFlow.continued) { flow.continued = true; return; }
+                            ++child;
+                        }
+                    }
                 }
                 i = close;
                 continue;
