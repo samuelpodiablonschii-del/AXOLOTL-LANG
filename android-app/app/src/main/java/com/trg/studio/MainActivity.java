@@ -5513,11 +5513,31 @@ public final class MainActivity extends Activity {
         fullScreen.setFitsSystemWindows(false);
         programPreview.setFitsSystemWindows(false);
         fullScreen.addView(programPreview, new FrameLayout.LayoutParams(-1, -1));
+        fullScreen.setLayoutParams(new FrameLayout.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT, Gravity.FILL));
+        programPreview.setLayoutParams(new FrameLayout.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT, Gravity.FILL));
         dialog.setContentView(fullScreen);
+        // Force the dialog window itself, its decor, and the preview canvas
+        // to occupy the complete display rather than relying on the theme's
+        // default content bounds.
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT);
+            dialog.getWindow().setGravity(Gravity.FILL);
+            dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                    | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        }
         dialog.show();
         makeImmersive(dialog);
         if (dialog.getWindow() != null) {
-            dialog.getWindow().setLayout(-1, -1);
+            dialog.getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT);
+            dialog.getWindow().setGravity(Gravity.FILL);
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 dialog.getWindow().setDecorFitsSystemWindows(false);
                 if (android.os.Build.VERSION.SDK_INT >= 29) {
