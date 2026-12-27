@@ -10,6 +10,9 @@ num y = 45
 block shape circle name player
     h h w w x x y y color r
 
+// A following typed declaration must not be consumed as a block property.
+color blue = #0000FF
+
 // Named object properties update the same live block.
 player shape circle
 player color r
