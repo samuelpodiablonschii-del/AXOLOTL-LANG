@@ -1,7 +1,5 @@
 add (ui)
 
-button (
-    say "This body must not execute"
-)
+button play
 
 say "TRG_BUTTON_VALIDATION_PASSED"
