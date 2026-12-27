@@ -7716,7 +7716,7 @@ public final class MainActivity extends Activity {
                 int index = event.getActionIndex();
                 nativeSetPointer(event.getPointerId(index),
                         getWidth() == 0 ? 0 : event.getX(index) * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : 100f - event.getY(index) * 100f / getHeight(), false);
+                        getHeight() == 0 ? 0 : event.getY(index) * 100f / getHeight(), false);
                 updateJoystickTouch(event.getPointerId(index), event.getX(index), event.getY(index), false);
                 return true;
             }
@@ -7724,7 +7724,7 @@ public final class MainActivity extends Activity {
                 for (int pointer = 0; pointer < event.getPointerCount(); pointer++) {
                     nativeSetPointer(event.getPointerId(pointer),
                             getWidth() == 0 ? 0 : event.getX(pointer) * 100f / getWidth(),
-                            getHeight() == 0 ? 0 : 100f - event.getY(pointer) * 100f / getHeight(), true);
+                            getHeight() == 0 ? 0 : event.getY(pointer) * 100f / getHeight(), true);
                     updateJoystickTouch(event.getPointerId(pointer), event.getX(pointer), event.getY(pointer), true);
                 }
                 if (swipeDetected) return true;
@@ -7743,7 +7743,7 @@ public final class MainActivity extends Activity {
             if (event.getAction() == MotionEvent.ACTION_UP) {
                 nativeSetPointer(event.getPointerId(0),
                         getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), false);
+                        getHeight() == 0 ? 0 : event.getY() * 100f / getHeight(), false);
                 updateJoystickTouch(event.getPointerId(0), event.getX(), event.getY(), false);
                 if (menuToolbar) {
                     int tappedButton = hitButton(event.getX(), event.getY());
@@ -7807,7 +7807,7 @@ public final class MainActivity extends Activity {
                 for (int pointer = 0; pointer < event.getPointerCount(); pointer++) {
                     nativeSetPointer(event.getPointerId(pointer),
                             getWidth() == 0 ? 0 : event.getX(pointer) * 100f / getWidth(),
-                            getHeight() == 0 ? 0 : 100f - event.getY(pointer) * 100f / getHeight(), false);
+                            getHeight() == 0 ? 0 : event.getY(pointer) * 100f / getHeight(), false);
                     updateJoystickTouch(event.getPointerId(pointer), event.getX(pointer), event.getY(pointer), false);
                 }
                 touchSequence++;
