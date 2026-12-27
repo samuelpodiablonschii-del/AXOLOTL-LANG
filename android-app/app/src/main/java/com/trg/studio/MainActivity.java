@@ -1984,8 +1984,12 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 debuggerUiHandler.removeCallbacks(debuggerPoll);
                 applyState(result);
-                // Keep Run on the original PROGRAM OUTPUT screen.
-                // Its embedded preview and console output are updated by applyState().
+                // Restore the original Run behaviour: UI programs open their
+                // rendered canvas in the full-screen preview. The embedded
+                // output panel is only a compact preview and clips tall layouts.
+                if (sourceDeclaresUi(source) && hasRenderedProgramUi(lastRunState)) {
+                    showProgramPreviewDialog();
+                }
             });
         });
     }
