@@ -2463,7 +2463,7 @@ public:
         trimmedLines.reserve(program.size());
         tokenizedLines.reserve(program.size());
         for (const std::string& sourceLine : program) {
-            trimmedLines.push_back(trim(sourceLine));
+            trimmedLines.push_back(trim(TrgLexer::stripComments(sourceLine)));
             tokenizedLines.push_back(tokenize(trimmedLines.back()));
         }
         struct Opening { char closer; std::size_t line; std::size_t column; };
@@ -2550,8 +2550,8 @@ bool findBlock(const std::vector<std::string>& program,std::size_t start,
     open=std::string::npos;
     bool opened=false;
     for(close=start;close<end;++close) {
-        const std::string& line=program[close];
-        const std::string codeLine = TrgLexer::stripComments(line);
+        const std::string line = TrgLexer::stripComments(program[close]);
+        const std::string& codeLine = line;
         std::size_t firstCharacter=0;
         if(close==start) {
             std::size_t lastCharacter=line.size();
