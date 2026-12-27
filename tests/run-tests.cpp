@@ -105,6 +105,7 @@ static std::vector<TestCase> make_tests() {
         {"csv_multiline.trg", {"TRG_CSV_MULTILINE_PASSED", "second line", "\"quoted\"", "comma, inside"}},
         {"else_if.trg", {"TRG_ELSE_IF_TEST_PASSED"}},
         {"while_loop.trg", {"TRG_WHILE_AND_LOOP_PASSED"}},
+        {"repeat_increment.trg", {"TRG_REPEAT_INCREMENT_PASSED"}},
         {"block_index.trg", {"TRG_BLOCK_INDEX_PASSED"}},
         {"pixel_buffer.trg", {"TRG_PIXEL_BUFFER_PASSED"}},
         {"pixel_buffer_gate.trg", {"pixel_buffer requires both add (ui) and add (manual)"}, true},
