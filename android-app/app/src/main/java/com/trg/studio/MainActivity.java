@@ -3135,6 +3135,7 @@ public final class MainActivity extends Activity {
         String text = item.optString("content", "");
         currentDocumentName = chosen; sourceText = text; openDocuments.put(currentDocumentName, sourceText);
         if (editor != null) {
+            if (!editor.getText().toString().equals(text)) preserveEditorRecovery(editor.getText().toString());
             trgConnectRemoteApplying = true;
             editor.setText(text); editor.setSelection(Math.min(editor.length(), editor.getSelectionStart()));
             trgConnectRemoteApplying = false;
@@ -3221,6 +3222,7 @@ public final class MainActivity extends Activity {
             hasViewportAnchor = true;
         }
 
+        if (!oldText.equals(text)) preserveEditorRecovery(oldText);
         trgConnectRemoteApplying = true;
         try {
             editor.setText(text);
@@ -3521,6 +3523,7 @@ public final class MainActivity extends Activity {
         if(item==null){Toast.makeText(this,"Project entry is unavailable.",Toast.LENGTH_SHORT).show();return;}
         if(!"file".equals(item.optString("type"))){Toast.makeText(this,"Folder: "+path,Toast.LENGTH_SHORT).show();return;}
         currentDocumentName=path;sourceText=item.optString("content","");openDocuments.put(currentDocumentName,sourceText);
+        if(editor!=null && !editor.getText().toString().equals(sourceText)) preserveEditorRecovery(editor.getText().toString());
         trgConnectRemoteApplying=true;
         if(editor!=null){editor.setText(sourceText);editor.setSelection(0);}
         trgConnectRemoteApplying=false;refreshFileTabs();showCodeScreen();
