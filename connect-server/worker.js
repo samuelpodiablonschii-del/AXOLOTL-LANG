@@ -65,7 +65,7 @@ export class TrgConnectRoom {
    if(this.equal(t,meta.hostToken)){role="host";nickname=meta.hostName;}else{const peers=await this.ctx.storage.get("participants")||{};if(peers[t]){role="peer";nickname=peers[t].nickname;}}
    if(!role)return new Response("Unauthorized",{status:401});
    const pair=new WebSocketPair(),client=pair[0],server=pair[1];this.ctx.acceptWebSocket(server);server.serializeAttachment({role,nickname,token:t});
-   server.send(JSON.stringify({type:"connected",role,nickname,participants:this.participants()}));this.broadcast({type:"participants",participants:this.participants()});return new Response(null,{status:101,webSocket:client});
+   const project=await this.ctx.storage.get("project")||{};server.send(JSON.stringify({type:"connected",role,nickname,project,participants:this.participants()}));this.broadcast({type:"participants",participants:this.participants()});return new Response(null,{status:101,webSocket:client});
   }
   if(u.pathname==="/leave"&&request.method==="POST"){
    const header=request.headers.get("Authorization")||"",auth=header.startsWith("Bearer ")?header.slice(7):header,peers=await this.ctx.storage.get("participants")||{};if(peers[auth]){delete peers[auth];await this.ctx.storage.put("participants",peers);}return Response.json({ok:true});
@@ -76,7 +76,7 @@ export class TrgConnectRoom {
  equal(a,b){a=String(a||"");b=String(b||"");if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
  participants(){return this.ctx.getWebSockets().map(ws=>{const a=ws.deserializeAttachment();return a?{nickname:a.nickname,role:a.role}:null;}).filter(Boolean);}
  broadcast(value,except){const s=JSON.stringify(value);for(const ws of this.ctx.getWebSockets())if(ws!==except)try{ws.send(s);}catch(_){}}
- async webSocketMessage(ws,message){const s=typeof message==="string"?message:new TextDecoder().decode(message);if(s.length>49152){ws.close(1009,"Message too large");return;}let d;try{d=JSON.parse(s);}catch(_){return;}if(!d||!["edit","cursor","snapshot","presence"].includes(d.type))return;const a=ws.deserializeAttachment()||{},n=(await this.ctx.storage.get("sequence")||0)+1;await this.ctx.storage.put("sequence",n);this.broadcast({type:d.type,sequence:n,sender:a.nickname||"Unknown",payload:d.payload},ws);}
+ async webSocketMessage(ws,message){const s=typeof message==="string"?message:new TextDecoder().decode(message);if(s.length>49152){ws.close(1009,"Message too large");return;}let d;try{d=JSON.parse(s);}catch(_){return;}if(!d||!["edit","cursor","snapshot","presence"].includes(d.type))return;const a=ws.deserializeAttachment()||{};if((d.type==="edit"||d.type==="snapshot")&&d.payload&&typeof d.payload.path==="string"&&typeof d.payload.text==="string"){const project=await this.ctx.storage.get("project")||{};project[d.payload.path]={type:"file",content:d.payload.text,updatedAt:Date.now()};await this.ctx.storage.put("project",project);}const n=(await this.ctx.storage.get("sequence")||0)+1;await this.ctx.storage.put("sequence",n);this.broadcast({type:d.type,sequence:n,sender:a.nickname||"Unknown",payload:d.payload},ws);}
  async webSocketClose(ws){try{ws.close();}catch(_){}this.broadcast({type:"participants",participants:this.participants()});}
  async webSocketError(ws){try{ws.close();}catch(_){}this.broadcast({type:"participants",participants:this.participants()});}
  async alarm(){for(const ws of this.ctx.getWebSockets())try{ws.close(1001,"Room expired");}catch(_){}await this.ctx.storage.deleteAll();}
