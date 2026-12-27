@@ -2789,8 +2789,10 @@ public final class MainActivity extends Activity {
             try {
                 org.json.JSONObject data = TrgConnectClient.object("name", name.isEmpty() ? "TRG Project" : name, "visibility", visibility);
                 org.json.JSONObject result = TrgConnectClient.request("POST", "/api/rooms", data, token);
+                String roomId = result.optString("roomId");
+                getPreferences(MODE_PRIVATE).edit().putString("trg_connect_owner_" + roomId, result.optString("ownerToken")).apply();
                 runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Room created")
-                    .setMessage("Room ID: " + result.optString("roomId") + "\n\nOwner key is stored locally. Keep it private; only the original owner can delete this room.")
+                    .setMessage("Room ID: " + roomId + "\n\nThe owner key is saved on this device. Keep it private; only the original owner can delete this room.")
                     .setPositiveButton("OK", null).show());
             } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show()); }
         }).start();
