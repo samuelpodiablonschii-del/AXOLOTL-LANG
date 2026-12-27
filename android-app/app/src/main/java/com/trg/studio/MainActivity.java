@@ -1555,42 +1555,21 @@ public final class MainActivity extends Activity {
         editorScreen.setOrientation(LinearLayout.VERTICAL);
         editorScreen.setBackgroundColor(Color.TRANSPARENT);
 
-        // Two-row native toolbar matching the compact Studio layout. Keeping
-        // these controls native prevents the editor chrome disappearing when
-        // a preview asset or interpreter session fails.
-        studioChromeRows = new LinearLayout(this);
-        studioChromeRows.setOrientation(LinearLayout.VERTICAL);
-        studioChromeRows.setBackgroundColor(Color.rgb(14, 12, 23));
-
+        // Original single-row Studio toolbar. Native controls stay available
+        // even when a preview asset or interpreter session fails to load.
         studioChromeTopScroller = new HorizontalScrollView(this);
         studioChromeTopScroller.setHorizontalScrollBarEnabled(false);
-        studioChromeTopScroller.setFillViewport(true);
+        studioChromeTopScroller.setFillViewport(false);
         studioChromeTopScroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
         studioChromeTopScroller.setBackgroundColor(Color.rgb(14, 12, 23));
         studioChromeTopView = new LinearLayout(this);
         studioChromeTopView.setOrientation(LinearLayout.HORIZONTAL);
         studioChromeTopView.setGravity(Gravity.CENTER_VERTICAL);
-        studioChromeTopView.setPadding(dp(8), dp(4), dp(8), dp(4));
+        studioChromeTopView.setPadding(dp(6), dp(3), dp(6), dp(3));
         studioChromeTopScroller.addView(studioChromeTopView,
-                new HorizontalScrollView.LayoutParams(-1, -1));
-        studioChromeRows.addView(studioChromeTopScroller,
-                new LinearLayout.LayoutParams(-1, dp(54)));
-
-        studioChromeActionScroller = new HorizontalScrollView(this);
-        studioChromeActionScroller.setHorizontalScrollBarEnabled(false);
-        studioChromeActionScroller.setFillViewport(true);
-        studioChromeActionScroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        studioChromeActionScroller.setBackgroundColor(Color.rgb(14, 12, 23));
-        studioChromeActionView = new LinearLayout(this);
-        studioChromeActionView.setOrientation(LinearLayout.HORIZONTAL);
-        studioChromeActionView.setGravity(Gravity.CENTER_VERTICAL);
-        studioChromeActionView.setPadding(dp(8), dp(2), dp(8), dp(3));
-        studioChromeActionScroller.addView(studioChromeActionView,
-                new HorizontalScrollView.LayoutParams(-1, -1));
-        studioChromeRows.addView(studioChromeActionScroller,
+                new HorizontalScrollView.LayoutParams(-2, -1));
+        editorScreen.addView(studioChromeTopScroller,
                 new LinearLayout.LayoutParams(-1, dp(46)));
-        editorScreen.addView(studioChromeRows,
-                new LinearLayout.LayoutParams(-1, dp(100)));
 
         studioTabsScroller = new HorizontalScrollView(this);
         studioTabsScroller.setHorizontalScrollBarEnabled(false);
@@ -3706,90 +3685,56 @@ public final class MainActivity extends Activity {
     }
 
     private void loadStudioChrome() {
-        if (studioChromeLoaded || studioChromeTopView == null
-                || studioChromeActionView == null) return;
+        if (studioChromeLoaded || studioChromeTopView == null) return;
+        final String[] names = {"menu", "run", "new", "undo", "redo", "open",
+                "save", "project", "delete", "organize", "theme", "debug"};
+        final String[] labels = {"MENU", "RUN", "NEW", "UNDO", "REDO", "OPEN",
+                "SAVE", "PROJECT", "DELETE", "ORGANIZE", "THEME", "DEBUG"};
         studioChromeTopView.removeAllViews();
-        studioChromeActionView.removeAllViews();
-
-        final String[] primaryNames = {"menu", "connect", "run"};
-        final String[] primaryLabels = {"MENU", "CONNECT", "RUN"};
-        for (int i = 0; i < primaryNames.length; i++) {
-            final String action = primaryNames[i];
-            TextView control = settingsButton(primaryLabels[i], "run".equals(action));
+        for (int i = 0; i < names.length; i++) {
+            final String action = names[i];
+            boolean primary = "run".equals(action);
+            TextView control = settingsButton(labels[i], primary);
             control.setSingleLine(true);
             control.setIncludeFontPadding(false);
-            control.setTextSize(22);
-            control.setTypeface(android.graphics.Typeface.DEFAULT,
-                    android.graphics.Typeface.BOLD);
-            control.setGravity(Gravity.CENTER);
-            control.setMinWidth(0);
-            control.setMinHeight(dp(44));
-            control.setPadding(dp(8), dp(5), dp(8), dp(5));
-            android.graphics.drawable.GradientDrawable tile =
-                    new android.graphics.drawable.GradientDrawable();
-            tile.setColor("run".equals(action)
-                    ? Color.rgb(105, 69, 174) : Color.rgb(48, 34, 68));
-            tile.setCornerRadius(dp(2));
-            control.setBackground(tile);
+            control.setTextSize(12);
+            control.setMinHeight(dp(42));
+            control.setMinWidth(("project".equals(action) || "organize".equals(action))
+                    ? dp(98) : dp(76));
+            control.setPadding(dp(12), dp(8), dp(12), dp(8));
+            control.setElevation(dp(2));
+            if ("menu".equals(action)) {
+                android.graphics.drawable.GradientDrawable menuTile =
+                        new android.graphics.drawable.GradientDrawable();
+                menuTile.setColor(Color.rgb(50, 37, 70));
+                menuTile.setCornerRadius(dp(10));
+                menuTile.setStroke(dp(1), Color.rgb(119, 91, 151));
+                control.setBackground(menuTile);
+            } else if ("delete".equals(action)) {
+                android.graphics.drawable.GradientDrawable danger =
+                        new android.graphics.drawable.GradientDrawable();
+                danger.setColor(Color.rgb(82, 35, 56));
+                danger.setCornerRadius(dp(10));
+                danger.setStroke(dp(1), Color.rgb(158, 75, 105));
+                control.setBackground(danger);
+            }
             control.setClickable(true);
             control.setFocusable(true);
-            control.setContentDescription(primaryLabels[i]);
+            control.setContentDescription(labels[i]);
             if (Build.VERSION.SDK_INT >= 23) {
                 control.setForeground(new android.graphics.drawable.RippleDrawable(
                         android.content.res.ColorStateList.valueOf(
                                 Color.argb(42, 220, 195, 255)), null, null));
             }
             control.setOnClickListener(view -> onTrgStudioAction(action));
-            LinearLayout.LayoutParams params =
-                    new LinearLayout.LayoutParams(0, -1, 1f);
-            params.setMargins(dp(4), dp(1), dp(4), dp(1));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    control.getMinWidth(), -1);
+            params.setMargins(dp(3), dp(2), dp(3), dp(2));
             studioChromeTopView.addView(control, params);
         }
-
-        final boolean workspaceEnabled = getPreferences(MODE_PRIVATE).getBoolean("workspace_mode_enabled", false);
-        final String[] actionNames = workspaceEnabled
-                ? new String[] {"new", "open", "save", "project", "git", "organize"}
-                : new String[] {"new", "open", "save", "project", "organize"};
-        final String[] actionLabels = workspaceEnabled
-                ? new String[] {"NEW", "OPEN", "SAVE", "PROJECT", "GIT", "ORGANIZE"}
-                : new String[] {"NEW", "OPEN", "SAVE", "PROJECT", "ORGANIZE"};
-        for (int i = 0; i < actionNames.length; i++) {
-            final String action = actionNames[i];
-            TextView control = settingsButton(actionLabels[i], false);
-            control.setSingleLine(false);
-            control.setMaxLines(2);
-            control.setIncludeFontPadding(false);
-            control.setTextSize(13);
-            control.setTypeface(android.graphics.Typeface.DEFAULT,
-                    android.graphics.Typeface.BOLD);
-            control.setGravity(Gravity.CENTER);
-            control.setMinWidth(0);
-            control.setMinHeight(dp(38));
-            control.setPadding(dp(3), dp(4), dp(3), dp(4));
-            android.graphics.drawable.GradientDrawable tile =
-                    new android.graphics.drawable.GradientDrawable();
-            tile.setColor(Color.rgb(34, 25, 49));
-            tile.setCornerRadius(dp(2));
-            control.setBackground(tile);
-            control.setClickable(true);
-            control.setFocusable(true);
-            control.setContentDescription(actionLabels[i]);
-            if (Build.VERSION.SDK_INT >= 23) {
-                control.setForeground(new android.graphics.drawable.RippleDrawable(
-                        android.content.res.ColorStateList.valueOf(
-                                Color.argb(42, 220, 195, 255)), null, null));
-            }
-            control.setOnClickListener(view -> onTrgStudioAction(action));
-            LinearLayout.LayoutParams params =
-                    new LinearLayout.LayoutParams(0, -1, 1f);
-            params.setMargins(dp(3), dp(1), dp(3), dp(1));
-            studioChromeActionView.addView(control, params);
-        }
-
         studioChromeLoaded = true;
         studioChromeLoadPending = false;
         studioChromeTopScroller.setVisibility(View.VISIBLE);
-        studioChromeActionScroller.setVisibility(View.VISIBLE);
         status.setText("Ready  |  TRG Studio toolbar loaded");
     }
 
