@@ -17743,7 +17743,43 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (!uiMode) { reportError(i + 1, "button needs add (ui)"); continue; }
             std::size_t open = i, close = i;
             bool headerHasBlock = false;
-            const std::string buttonHeader = trim(program[i]);
+            std::vector<std::string> buttonTokens = tokens;
+            std::size_t lastButtonPropertyLine = i;
+            const auto isButtonProperty = [](const std::string& rawKey) {
+                const std::string key = lower(rawKey);
+                return key == "name" || key == "label" || key == "style" ||
+                    key == "color" || key == "background" || key == "text_color" ||
+                    key == "font_color" || key == "font-color" || key == "text_size" ||
+                    key == "font_size" || key == "font-size" || key == "bold" ||
+                    key == "text-bold" || key == "text_bold" || key == "opacity" ||
+                    key == "edges" || key == "shape" || key == "radius" ||
+                    key == "gradient" || key == "gradient_angle" || key == "shadow" ||
+                    key == "shadow_blur" || key == "shadow_x" || key == "shadow_y" ||
+                    key == "font" || key == "parent" || key == "noclip" ||
+                    key == "no_clip" || key == "anchor_left" || key == "anchor_right" ||
+                    key == "anchor_top" || key == "anchor_bottom" ||
+                    key == "x" || key == "y" || key == "w" || key == "h";
+            };
+            while (lastButtonPropertyLine + 1 < end) {
+                const std::vector<std::string> continuation =
+                    tokenize(trim(program[lastButtonPropertyLine + 1]));
+                if (continuation.empty() || trim(program[lastButtonPropertyLine + 1]).rfind("//", 0) == 0) {
+                    ++lastButtonPropertyLine;
+                    continue;
+                }
+                if (!isButtonProperty(continuation.front())) break;
+                // Do not consume a typed variable declaration as a button property.
+                if ((continuation.size() >= 3 && continuation[2] == "=") ||
+                    (continuation.size() >= 2 && continuation[1] == "=")) break;
+                buttonTokens.insert(buttonTokens.end(), continuation.begin(), continuation.end());
+                ++lastButtonPropertyLine;
+            }
+            std::string buttonHeader = trim(program[i]);
+            for (std::size_t line = i + 1; line <= lastButtonPropertyLine; ++line) {
+                const std::string continuation = trim(program[line]);
+                if (!continuation.empty() && continuation.rfind("//", 0) != 0)
+                    buttonHeader += " " + continuation;
+            }
             if (!buttonHeader.empty() && (buttonHeader.back() == '(' || buttonHeader.back() == '{')) headerHasBlock = true;
             if (!headerHasBlock) {
                 for (std::size_t next = i + 1; next < end; ++next) {
@@ -17771,8 +17807,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             // The opening parenthesis belongs to the block syntax, not to
             // the button's key/value property list.
             const std::size_t buttonHeaderEnd =
-                !tokens.empty() && (tokens.back() == "(" || tokens.back() == "{")
-                    ? tokens.size() - 1 : tokens.size();
+                !buttonTokens.empty() && (buttonTokens.back() == "(" || buttonTokens.back() == "{")
+                    ? buttonTokens.size() - 1 : buttonTokens.size();
             // A quoted first argument is the visible label shorthand:
             // button "Play" [x 10 y 5 ...]. An unquoted word is never a
             // positional name or label; names are only supplied with name NAME.
@@ -17781,12 +17817,12 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             const bool firstArgumentQuoted = firstArgument != std::string::npos &&
                 buttonHeader[firstArgument] == '"';
             if (buttonHeaderEnd > 1 && firstArgumentQuoted) {
-                button.label = valueFor(tokens[1], variables);
+                button.label = valueFor(buttonTokens[1], variables);
                 propertyStart = 2;
             }
             std::string referencedStyle;
             for (std::size_t a = propertyStart; a + 1 < buttonHeaderEnd; ++a)
-                if (lower(tokens[a]) == "style") { referencedStyle = lower(tokens[a + 1]); break; }
+                if (lower(buttonTokens[a]) == "style") { referencedStyle = lower(buttonTokens[a + 1]); break; }
             bool validButton = true, hasX = false, hasY = false;
             if (!referencedStyle.empty()) {
                 const auto styleIt = uiStyles.find(referencedStyle);
@@ -17816,12 +17852,12 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 }
             }
             for (std::size_t a = propertyStart; validButton && a < buttonHeaderEnd;) {
-                const std::string key = lower(tokens[a]);
+                const std::string key = lower(buttonTokens[a]);
                 if (key == "style") { a += 2; continue; }
                 if (a + 1 >= buttonHeaderEnd) { reportError(i + 1, "button properties need a value", key); validButton = false; break; }
                 std::size_t valueIndex = a + 1;
-                if (tokens[valueIndex] == "=" && valueIndex + 1 < buttonHeaderEnd) ++valueIndex;
-                const std::string property = valueFor(tokens[valueIndex], variables);
+                if (buttonTokens[valueIndex] == "=" && valueIndex + 1 < buttonHeaderEnd) ++valueIndex;
+                const std::string property = valueFor(buttonTokens[valueIndex], variables);
                 std::string k = key;
                 if (k == "background") k = "color";
                 if (k == "font_color" || k == "font-color") k = "text_color";
@@ -17903,7 +17939,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         if (!(k == "x" ? parseUiMeasurement(property, 0, number) :
                               k == "y" ? parseUiMeasurement(property, 1, number) :
                               parseUiMeasurement(property, k == "w" ? 0 : 1, number))) {
-                            reportError(i + 1, "invalid button coordinate or measurement", tokens[a + 1]); validButton = false;
+                            reportError(i + 1, "invalid button coordinate or measurement", buttonTokens[a + 1]); validButton = false;
                         } else if (k == "x") { button.x = number; hasX = true; }
                         else if (k == "y") { button.y = number; hasY = true; }
                         else if (k == "w") button.width = number;
@@ -17929,11 +17965,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (button.width <= 0 || button.height <= 0 || button.opacity < 0 || button.opacity > 1) {
                 reportError(i + 1, "button size and opacity are outside their valid range", button.name); validButton = false;
             }
-            if (!validButton) { if (hasBody) i = close; continue; }
+            if (!validButton) { i = hasBody ? close : lastButtonPropertyLine; continue; }
             const std::size_t flowIndex = static_cast<std::size_t>(std::count_if(
                 uiButtons.begin(), uiButtons.end(), [](const UiButton& item) { return item.autoLayout; }));
             if (!hasX) button.x = 5.0 + static_cast<double>(flowIndex % 4) * 23.0;
-            if (!hasY) button.y = 100.0 - (5.0 + static_cast<double>(flowIndex / 4) * 13.0) - button.height;
+            if (!hasY) button.y = 5.0 + static_cast<double>(flowIndex / 4) * 13.0;
             button.autoLayout = !(hasX || hasY);
             if (std::any_of(uiButtons.begin(), uiButtons.end(),
                 [&](const UiButton& item) {
@@ -17941,7 +17977,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         (existingSourceButton == uiButtons.end() || &item != &*existingSourceButton);
                 })) {
                 reportError(i + 1, "duplicate button name", button.name);
-                if (hasBody) i = close;
+                i = hasBody ? close : lastButtonPropertyLine;
                 continue;
             }
             if (hasBody) {
@@ -17953,7 +17989,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             } else {
                 uiButtons.push_back(std::move(button));
             }
-            if (hasBody) i = close;
+            i = hasBody ? close : lastButtonPropertyLine;
             continue;
         }
         
