@@ -938,8 +938,22 @@ A block at y 0 rests on the bottom edge; a block at y 90 with h 10
 reaches the top edge.
 Blocks accept an optional label property, rendered centered on the block:
   block name play label "play" x 10 y 10 w 30 h 12 color #7043BE
-A reusable style can also supply the label; change it later with:
-  play label "Play again"
+Block properties may continue on indented lines directly below the declaration:
+  color playerColor = #FF0000
+  unit playerSize = 15vh
+  block shape circle name player
+      h playerSize w playerSize x 35 y 45 color playerColor
+A block can be updated later through its name. Supported visual properties include
+x, y, w, h, color, shape, label, opacity, angle/rotation, scale_x, scale_y,
+z, visible, radius, edges, and noclip:
+  player color playerColor
+  player shape circle
+  player angle 15
+  player scale_x 1.1
+  player visible true
+Incomplete property pairs, invalid colors, unsupported shapes, and invalid
+measurements report an error with the source line instead of silently creating
+a default-sized white block.
 UI blocks, buttons, sprites, text, and inputs accept noclip true. A no-clip
 object remains visible but is ignored by hit testing, allowing pointer/touch clicks through it:
   block name decoration label "★" x 10 y 10 w 30 h 12 noclip true
