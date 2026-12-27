@@ -2151,7 +2151,7 @@ void showDesktopDictionary(HWND owner) {
         L"  web_page TITLE | web_heading TEXT | web_text TEXT | web_color COLOR\r\n"
         L"  web_button LABEL [MESSAGE] | web_image FILE | web_show\r\n\r\n"
         L"PHYSICS AND COLLISION\r\n"
-        L"  add (physics) and add (ui) to register UI objects as bodies\r\n"
+        L"  add (physics) works standalone; UI objects are optional visuals\r\n"
         L"  physics body|solid|trigger OBJECT\r\n"
         L"  physics velocity BODY VX VY | physics position BODY X Y\r\n"
         L"  physics gravity BODY VALUE | physics drag BODY VALUE | physics bounce BODY VALUE\r\n"
