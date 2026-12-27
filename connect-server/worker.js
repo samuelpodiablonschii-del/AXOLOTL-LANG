@@ -1,158 +1,62 @@
-const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization","Access-Control-Max-Age":"86400"};
-function out(data,status){return new Response(JSON.stringify(data),{status:status||200,headers:Object.assign({"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"},CORS)});}
-function token(n){const a=crypto.getRandomValues(new Uint8Array(n||32));let s="";for(const b of a)s+=String.fromCharCode(b);return btoa(s).split("+").join("-").split("/").join("_").replace(/=+$/g,"");}
-function code(){const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",a=crypto.getRandomValues(new Uint8Array(8));let s="";for(const b of a)s+=c[b%c.length];return s;}
-async function read(r){try{return await r.json();}catch(_){return {};}}
-export default {async fetch(request,env){
- const u=new URL(request.url);
- if(request.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
- if(u.pathname==="/")return out({service:"TRG Connect Relay",status:"online",protocol:1});
- if(u.pathname==="/health")return out({ok:true,service:"trg-connect-relay",protocol:1});
- const directory=env.DIRECTORY.get(env.DIRECTORY.idFromName("global"));
- if(request.method==="POST"&&u.pathname==="/api/auth/register")return directory.fetch("https://directory/register",{method:"POST",body:await request.text(),headers:{"Content-Type":"application/json"}});
- if(request.method==="POST"&&u.pathname==="/api/auth/login")return directory.fetch("https://directory/login",{method:"POST",body:await request.text(),headers:{"Content-Type":"application/json"}});
- if(request.method==="POST"&&u.pathname==="/api/auth/update")return directory.fetch("https://directory/update",{method:"POST",body:await request.text(),headers:{"Content-Type":"application/json",Authorization:request.headers.get("Authorization")||""}});
- if(request.method==="GET"&&u.pathname==="/api/rooms/list"){
-  const identity=await directory.fetch("https://directory/identity",{headers:{Authorization:request.headers.get("Authorization")||""}});
-  if(!identity.ok)return out({error:"Sign in required"},401);
-  const list=await directory.fetch("https://directory/rooms?username="+encodeURIComponent((await identity.json()).username));
-  return new Response(await list.text(),{status:list.status,headers:CORS});
- }
- if(request.method==="POST"&&u.pathname==="/api/rooms"){
-  const identityResponse=await directory.fetch("https://directory/identity",{headers:{Authorization:request.headers.get("Authorization")||""}});
-  if(!identityResponse.ok)return out({error:"Sign in required"},401);
-  const identity=await identityResponse.json(),d=await read(request),nickname=identity.username,password=token(24),id=code();
-  const stub=env.ROOMS.get(env.ROOMS.idFromName(id));
-  const r=await stub.fetch("https://room.internal/init",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password,nickname})});
-  const result=await r.json();if(!r.ok)return out(result,r.status);
-  const record={id,name:String(d.name||"TRG Project").slice(0,48),visibility:String(d.visibility||"private"),owner:identity.username,ownerToken:result.hostToken,createdAt:Date.now(),expiresAt:Date.now()+86400000};
-  await directory.fetch("https://directory/room/add",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(record)});
-  return out({roomId:id,hostToken:result.hostToken,ownerToken:result.hostToken,nickname,expiresInHours:24,websocket:"wss://"+u.host+"/api/rooms/"+id+"/ws"},201);
- }
- const p=u.pathname.split("/").filter(Boolean);
- if(p.length<3||p[0]!=="api"||p[1]!=="rooms")return out({error:"Not found"},404);
- const id=p[2].toUpperCase();if(!/^[A-HJ-NP-Z2-9]{8}$/.test(id))return out({error:"Invalid room ID"},400);
- const stub=env.ROOMS.get(env.ROOMS.idFromName(id));
- if(p.length===4&&p[3]==="join"&&request.method==="POST"){
-  const identityResponse=await directory.fetch("https://directory/identity",{headers:{Authorization:request.headers.get("Authorization")||""}});
-  if(!identityResponse.ok)return out({error:"Sign in required"},401);
-  const identity=await identityResponse.json();
-  const roomInfoResponse=await directory.fetch("https://directory/room/"+id);
-  if(!roomInfoResponse.ok)return out({error:"Room not found"},404);
-  const roomInfo=await roomInfoResponse.json();
-  return stub.fetch("https://room.internal/join-auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nickname:identity.username,owner:roomInfo.owner===identity.username})});
- }
- if(p.length===4&&p[3]==="data"&&request.method==="GET")return stub.fetch("https://room.internal/data",request);
- if(p.length===4&&p[3]==="ws"&&request.headers.get("Upgrade")==="websocket")return stub.fetch(new Request("https://room.internal/ws"+u.search,request));
- if(p.length===5&&p[3]==="requests"&&request.method==="GET")return stub.fetch("https://room.internal/request/status/"+encodeURIComponent(p[4]),request);
- if(p.length===6&&p[3]==="requests"&&p[5]==="decision"&&request.method==="POST")return stub.fetch("https://room.internal/request/decision/"+encodeURIComponent(p[4]),request);
- if(p.length===4&&p[3]==="leave"&&request.method==="POST")return stub.fetch("https://room.internal/leave",request);
- return out({error:"Not found"},404);
-}};
-export class TrgConnectRoom {
+const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Cache-Control":"no-store"};
+const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json; charset=utf-8",...CORS}});
+const enc=new TextEncoder();
+const PBKDF2_ITERATIONS=100000;
+const rand=n=>{const b=crypto.getRandomValues(new Uint8Array(n));return btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");};
+const roomCode=()=>{const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",b=crypto.getRandomValues(new Uint8Array(8));return [...b].map(x=>c[x%c.length]).join("");};
+const body=async r=>{try{return await r.json()}catch{return {}}};
+const auth=r=>(r.headers.get("Authorization")||"").replace(/^Bearer /,"");
+async function digest(password,salt){const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(salt),iterations:PBKDF2_ITERATIONS,hash:"SHA-256"},key,256);return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("");}
+export default {async fetch(req,env){const u=new URL(req.url),p=u.pathname.split("/").filter(Boolean);if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});if(u.pathname==="/"||u.pathname==="/health")return json({service:"TRG Connect",status:"online",protocol:2});
+const global=env.ROOMS.get(env.ROOMS.idFromName("__trg_connect_accounts_v2"));
+if(p[0]==="api"&&p[1]==="auth"&&req.method==="POST")return global.fetch(new Request("https://global/"+p.slice(2).join("/"),req));
+if(p[0]==="api"&&p[1]==="friends")return global.fetch(new Request("https://global/friends/"+p.slice(2).join("/"),req));
+if(p[0]==="api"&&p[1]==="users")return global.fetch(new Request("https://global/users/"+p.slice(2).join("/"),req));
+if(p[0]==="api"&&p[1]==="rooms"&&p.length===2&&req.method==="POST"){const d=await body(req),user=await global.fetch("https://global/identity",{headers:{Authorization:"Bearer "+auth(req)}});if(!user.ok)return json({error:"Sign in required"},401);const identity=await user.json(),name=String(d.name||"Room").trim().slice(0,48)||"Room",visibility=["private","friends","public"].includes(d.visibility)?d.visibility:"private",id=roomCode(),ownerToken=rand(32),stub=env.ROOMS.get(env.ROOMS.idFromName(id));const init=await stub.fetch("https://room/init",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,name,visibility,owner:identity.username,ownerToken})});if(!init.ok)return init;await global.fetch("https://global/rooms/add",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+auth(req)},body:JSON.stringify({id,name,visibility,owner:identity.username,ownerToken})});return json({roomId:id,name,visibility,ownerToken},201);}
+if(p[0]==="api"&&p[1]==="invitations"&&req.method==="GET")return global.fetch("https://global/invitations/list",{headers:{Authorization:"Bearer "+auth(req)}});
+if(p[0]==="api"&&p[1]==="invitations"&&p[2]&&req.method==="POST")return global.fetch(new Request("https://global/invitations/"+p[2],req));
+if(p[0]==="api"&&p[1]==="rooms"&&p[2]==="list"&&req.method==="GET")return global.fetch("https://global/rooms/list",{headers:{Authorization:"Bearer "+auth(req)}});
+if(p[0]==="api"&&p[1]==="rooms"&&p.length>=3){const id=p[2].toUpperCase(),stub=env.ROOMS.get(env.ROOMS.idFromName(id));if(p[3]==="join"&&req.method==="POST"){const d=await body(req),g=await global.fetch("https://global/identity",{headers:{Authorization:"Bearer "+auth(req)}});if(!g.ok)return json({error:"Sign in required"},401);const user=await g.json();return stub.fetch("https://room/join",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:user.username,token:auth(req),password:d.password||""})});}
+if(p[3]==="invite"&&req.method==="POST"){const d=await body(req),g=await global.fetch("https://global/identity",{headers:{Authorization:"Bearer "+auth(req)}});if(!g.ok)return json({error:"Sign in required"},401);const user=await g.json(),target=String(d.username||"").trim();const invited=await stub.fetch("https://room/invite",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({owner:user.username,target})});if(!invited.ok)return invited;const info=await stub.fetch("https://room/info"),room=await info.json();return global.fetch("https://global/invitations/add",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+auth(req)},body:JSON.stringify({roomId:id,owner:user.username,target,name:room.name||"TRG room"})});}
+if(p[3]==="ws"&&req.headers.get("Upgrade")==="websocket")return stub.fetch(new Request("https://room/ws"+u.search,req));
+if(p[3]==="data")return stub.fetch(new Request("https://room/data",req));
+if(p[3]==="delete"&&req.method==="POST"){const deleted=await stub.fetch(new Request("https://room/delete",req));if(deleted.ok)await global.fetch("https://global/rooms/remove",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,ownerToken:auth(req)})});return deleted;}}
+return json({error:"Not found"},404);}};
+export class TrgConnectRoom{
  constructor(ctx,env){this.ctx=ctx;this.env=env;}
- async fetch(request){
-  const u=new URL(request.url),meta=await this.ctx.storage.get("meta");
-  if(u.pathname==="/init"&&request.method==="POST"){
-   if(meta)return Response.json({error:"Room already exists"},{status:409});
-   const d=await read(request),password=String(d.password||"");if(password.length<8||password.length>128)return Response.json({error:"Invalid password"},{status:400});
-   const salt=token(16),hash=await this.hash(password,salt),hostToken=token(32);
-   await this.ctx.storage.put("meta",{salt,hash,hostToken,hostName:String(d.nickname||"Host").slice(0,24),createdAt:Date.now(),expiresAt:Date.now()+86400000});
-   await this.ctx.storage.setAlarm(Date.now()+86400000);return Response.json({hostToken});
-  }
-  if(!meta||meta.expiresAt<Date.now())return Response.json({error:"Room expired or does not exist"},{status:404});
-  if(u.pathname==="/join-auth"&&request.method==="POST"){
-   const d=await read(request),peers=await this.ctx.storage.get("participants")||{},isOwner=d.owner===true;
-   if(Object.keys(peers).length>=7&&!isOwner)return Response.json({error:"Room is full (maximum 8 people including host)."},{status:409});
-   const participantToken=isOwner?meta.hostToken:token(32);
-   if(!isOwner){peers[participantToken]={nickname:String(d.nickname||"Guest").slice(0,24),joinedAt:Date.now()};await this.ctx.storage.put("participants",peers);}
-   return Response.json({participantToken,project:await this.ctx.storage.get("project")||{},nickname:String(d.nickname||"Guest")});
-  }
-  if(u.pathname==="/data"&&request.method==="GET"){
-   const header=request.headers.get("Authorization")||"",auth=header.startsWith("Bearer ")?header.slice(7):header,peers=await this.ctx.storage.get("participants")||{};
-   if(!this.equal(auth,meta.hostToken)&&!peers[auth])return Response.json({error:"Unauthorized"},{status:401});
-   return Response.json({project:await this.ctx.storage.get("project")||{}});
-  }
-  if(u.pathname==="/join"&&request.method==="POST"){
-   const d=await read(request),password=String(d.password||""),nickname=String(d.nickname||"Guest").trim().slice(0,24)||"Guest",ip=request.headers.get("CF-Connecting-IP")||"unknown";
-   const k="attempts:"+ip;let a=await this.ctx.storage.get(k)||{count:0,resetAt:Date.now()+900000};if(a.resetAt<Date.now())a={count:0,resetAt:Date.now()+900000};if(a.count>=8)return Response.json({error:"Too many attempts. Try again in 15 minutes."},{status:429});
-   if(!this.equal(await this.hash(password,meta.salt),meta.hash)){a.count++;await this.ctx.storage.put(k,a);return Response.json({error:"Incorrect room password"},{status:403});}
-   if(!this.ctx.getWebSockets().some(ws=>{const x=ws.deserializeAttachment();return x&&x.role==="host";}))return Response.json({error:"Host is not connected."},{status:409});
-   const pending=await this.ctx.storage.list({prefix:"pending:"});let live=0;for(const [,v] of pending)if(v.status==="pending"&&v.expiresAt>Date.now())live++;if(live>=10)return Response.json({error:"Too many pending invitations."},{status:429});
-   const requestId=token(18),entry={status:"pending",nickname,ip,createdAt:Date.now(),expiresAt:Date.now()+120000};await this.ctx.storage.put("pending:"+requestId,entry);
-   this.broadcast({type:"join_request",requestId,nickname,ip,expiresInSeconds:120});return Response.json({requestId,status:"pending",expiresInSeconds:120},{status:202});
-  }
-  if(u.pathname.startsWith("/request/status/")&&request.method==="GET"){
-   const id=decodeURIComponent(u.pathname.substring(16)),v=await this.ctx.storage.get("pending:"+id);if(!v||v.expiresAt<Date.now())return Response.json({status:"expired"},{status:404});
-   if(v.status==="accepted")return Response.json({status:"accepted",participantToken:v.participantToken,nickname:v.nickname});return Response.json({status:v.status});
-  }
-  if(u.pathname.startsWith("/request/decision/")&&request.method==="POST"){
-   const header=request.headers.get("Authorization")||"",auth=header.startsWith("Bearer ")?header.slice(7):header;if(!this.equal(auth,meta.hostToken))return Response.json({error:"Host authorization required"},{status:403});
-   const id=decodeURIComponent(u.pathname.substring(18)),v=await this.ctx.storage.get("pending:"+id);if(!v||v.status!=="pending"||v.expiresAt<Date.now())return Response.json({error:"Invitation expired"},{status:404});
-   const d=await read(request);if(d.accept!==true){v.status="declined";delete v.ip;await this.ctx.storage.put("pending:"+id,v);this.broadcast({type:"join_declined",requestId:id});return Response.json({status:"declined"});}
-   const peers=await this.ctx.storage.get("participants")||{};if(Object.keys(peers).length>=7)return Response.json({error:"Room is full (maximum 8 people including host)."},{status:409});
-   const participantToken=token(32);peers[participantToken]={nickname:v.nickname,joinedAt:Date.now()};await this.ctx.storage.put("participants",peers);
-   v.status="accepted";v.participantToken=participantToken;delete v.ip;await this.ctx.storage.put("pending:"+id,v);this.broadcast({type:"join_accepted",requestId:id,nickname:v.nickname});return Response.json({status:"accepted"});
-  }
-  if(u.pathname==="/ws"&&request.headers.get("Upgrade")==="websocket"){
-   const t=u.searchParams.get("token")||"";let role="",nickname="";
-   if(this.equal(t,meta.hostToken)){role="host";nickname=meta.hostName;}else{const peers=await this.ctx.storage.get("participants")||{};if(peers[t]){role="peer";nickname=peers[t].nickname;}}
-   if(!role)return new Response("Unauthorized",{status:401});
-   const pair=new WebSocketPair(),client=pair[0],server=pair[1];this.ctx.acceptWebSocket(server);server.serializeAttachment({role,nickname,token:t});
-   const project=await this.ctx.storage.get("project")||{};server.send(JSON.stringify({type:"connected",role,nickname,project,participants:this.participants()}));this.broadcast({type:"participants",participants:this.participants()});return new Response(null,{status:101,webSocket:client});
-  }
-  if(u.pathname==="/leave"&&request.method==="POST"){
-   const header=request.headers.get("Authorization")||"",auth=header.startsWith("Bearer ")?header.slice(7):header,peers=await this.ctx.storage.get("participants")||{};if(peers[auth]){delete peers[auth];await this.ctx.storage.put("participants",peers);}return Response.json({ok:true});
-  }
-  return Response.json({error:"Not found"},{status:404});
+ async fetch(req){const u=new URL(req.url),path=u.pathname.slice(1),d=await body(req);
+ if(path==="register"&&req.method==="POST"){const username=String(d.username||"").trim(),password=String(d.password||"");if(!/^[A-Za-z0-9_]{3,20}$/.test(username)||password.length<10||password.length>128)return json({error:"Username must be 3–20 letters, numbers or underscores; password must be at least 10 characters."},400);const users=await this.ctx.storage.get("users")||{};const key=username.toLowerCase();if(users[key])return json({error:"Username already exists"},409);const salt=rand(16),hash=await digest(password,salt);users[key]={username,salt,hash,createdAt:Date.now(),blocked:[],allowed:[]};await this.ctx.storage.put("users",users);return json({username},201);}
+ if(path==="login"&&req.method==="POST"){const users=await this.ctx.storage.get("users")||{},u=users[String(d.username||"").toLowerCase()];if(!u||await digest(String(d.password||""),u.salt)!==u.hash)return json({error:"Invalid username or password"},401);const sessions=await this.ctx.storage.get("sessions")||{},token=rand(32);sessions[token]={username:u.username,createdAt:Date.now()};await this.ctx.storage.put("sessions",sessions);return json({username:u.username,token});}
+ const sessions=await this.ctx.storage.get("sessions")||{},token=auth(req),session=sessions[token],username=session?.username;
+ if(path==="rooms/canjoin"&&req.method==="POST"){const owner=String(d.owner||"").toLowerCase(),visitor=String(d.username||"").toLowerCase(),users=await this.ctx.storage.get("users")||{},friends=await this.ctx.storage.get("friends")||{},o=users[owner],v=users[visitor];if(!o||!v)return json({allowed:false});if((o.blocked||[]).includes(visitor))return json({allowed:false,reason:"blocked"});if(owner!==visitor&&(o.allowed||[]).length&&!(o.allowed||[]).includes(visitor))return json({allowed:false,reason:"not_whitelisted"});if(d.visibility==="friends"&&owner!==visitor&&!(friends[owner]||[]).includes(visitor))return json({allowed:false,reason:"friends_only"});return json({allowed:true});}
+ if(path==="rooms/add"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const rooms=await this.ctx.storage.get("ownedRooms")||{};rooms[username.toLowerCase()]=[...(rooms[username.toLowerCase()]||[]),{id:d.id,name:d.name,visibility:d.visibility,ownerToken:d.ownerToken}];await this.ctx.storage.put("ownedRooms",rooms);const all=await this.ctx.storage.get("allRooms")||{};all[d.id]={id:d.id,name:d.name,visibility:d.visibility,owner:d.owner,createdAt:Date.now()};await this.ctx.storage.put("allRooms",all);return json({ok:true});}
+ if(path==="rooms/remove"&&req.method==="POST"){const rooms=await this.ctx.storage.get("ownedRooms")||{};let removed=false;for(const key of Object.keys(rooms)){const before=rooms[key]||[];rooms[key]=before.filter(room=>!(room.id===d.id&&room.ownerToken===d.ownerToken));if(rooms[key].length!==before.length)removed=true;}await this.ctx.storage.put("ownedRooms",rooms);const all=await this.ctx.storage.get("allRooms")||{};delete all[d.id];await this.ctx.storage.put("allRooms",all);return json({removed});}
+ if(path==="rooms/list"){if(!username)return json({error:"Sign in required"},401);const all=await this.ctx.storage.get("allRooms")||{},friends=await this.ctx.storage.get("friends")||{},mine=await this.ctx.storage.get("ownedRooms")||{},own=mine[username.toLowerCase()]||[],ownById=Object.fromEntries(own.map(x=>[x.id,x]));const rooms=Object.values(all).filter(r=>r.visibility==="public"||r.owner.toLowerCase()===username.toLowerCase()||(r.visibility==="friends"&&(friends[username.toLowerCase()]||[]).includes(r.owner.toLowerCase()))).map(r=>({...r,ownerToken:ownById[r.id]?.ownerToken||""}));return json({rooms});}
+ if(path==="invitations/add"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const target=String(d.target||"").toLowerCase(),users=await this.ctx.storage.get("users")||{};if(!users[target])return json({error:"User not found"},404);const invites=await this.ctx.storage.get("invitations")||{};const list=invites[target]||[];list.push({roomId:d.roomId,owner:d.owner,name:d.name||"TRG room",createdAt:Date.now(),status:"pending"});invites[target]=list;await this.ctx.storage.put("invitations",invites);return json({ok:true});}
+ if(path==="invitations/list"&&req.method==="GET"){if(!username)return json({error:"Sign in required"},401);const invites=await this.ctx.storage.get("invitations")||{};return json({invitations:invites[username.toLowerCase()]||[]});}
+ if(path==="invitations/accept"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const id=String(d.roomId||"").toUpperCase(),invites=await this.ctx.storage.get("invitations")||{},list=invites[username.toLowerCase()]||[],item=list.find(x=>x.roomId===id);if(!item)return json({error:"Invitation not found"},404);const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(id)),accepted=await stub.fetch("https://room/invite/accept",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target:username})});if(!accepted.ok)return accepted;invites[username.toLowerCase()]=list.filter(x=>x.roomId!==id);await this.ctx.storage.put("invitations",invites);return json({accepted:true,roomId:id});}
+ if(path==="invitations/decline"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const id=String(d.roomId||"").toUpperCase(),invites=await this.ctx.storage.get("invitations")||{};invites[username.toLowerCase()]=(invites[username.toLowerCase()]||[]).filter(x=>x.roomId!==id);await this.ctx.storage.put("invitations",invites);return json({declined:true});}
+ if(path==="identity"){if(!username)return json({error:"Sign in required"},401);return json({username});}
+ if(path.startsWith("friends/")){if(!username)return json({error:"Sign in required"},401);const users=await this.ctx.storage.get("users")||{},key=username.toLowerCase(),me=users[key],target=String(d.username||"").toLowerCase();if(path==="friends/request"&&req.method==="POST"){if(!users[target]||target===key)return json({error:"User not found"},404);const reqs=await this.ctx.storage.get("friendRequests")||{};reqs[target+":"+key]={from:username,to:users[target].username,status:"pending"};await this.ctx.storage.put("friendRequests",reqs);return json({status:"pending"});}
+ if(path==="friends/accept"&&req.method==="POST"){const reqs=await this.ctx.storage.get("friendRequests")||{},k=key+":"+target;if(!reqs[k])return json({error:"Friend request not found"},404);const friends=await this.ctx.storage.get("friends")||{};friends[key]=[...new Set([...(friends[key]||[]),target])];friends[target]=[...new Set([...(friends[target]||[]),key])];delete reqs[k];await this.ctx.storage.put("friends",friends);await this.ctx.storage.put("friendRequests",reqs);return json({status:"friends"});}
+ if(path==="friends/list"){const friends=await this.ctx.storage.get("friends")||{},reqs=await this.ctx.storage.get("friendRequests")||{};return json({friends:(friends[key]||[]).map(k=>users[k]?.username).filter(Boolean),incoming:Object.values(reqs).filter(x=>x.to.toLowerCase()===key)});}
+ if(path==="friends/block"||path==="friends/allow"){if(!target||!users[target])return json({error:"User not found"},404);const field=path.endsWith("block")?"blocked":"allowed";me[field]=[...new Set([...(me[field]||[]),target])];if(field==="blocked")me.allowed=(me.allowed||[]).filter(x=>x!==target);else me.blocked=(me.blocked||[]).filter(x=>x!==target);await this.ctx.storage.put("users",users);return json({status:field});}}
+ // Room endpoints share this Durable Object class with the account registry.
+ if(path==="init"&&req.method==="POST"){if(await this.ctx.storage.get("meta"))return json({error:"Room exists"},409);await this.ctx.storage.put("meta",{...d,createdAt:Date.now(),files:{},participants:{}});return json({ok:true});}
+ const meta=await this.ctx.storage.get("meta");if(!meta)return json({error:"Room not found"},404);
+ if(path==="info"&&req.method==="GET")return json({id:meta.id,name:meta.name,owner:meta.owner,visibility:meta.visibility});
+ if(path==="invite"&&req.method==="POST"){if(d.owner!==meta.owner)return json({error:"Only the original owner can invite users."},403);const target=String(d.target||"").trim();if(!/^[A-Za-z0-9_]{3,20}$/.test(target))return json({error:"Invalid username"},400);meta.pendingInvites=[...new Set([...(meta.pendingInvites||[]),target.toLowerCase()])];await this.ctx.storage.put("meta",meta);return json({pending:true});}
+ if(path==="invite/accept"&&req.method==="POST"){const target=String(d.target||"").toLowerCase();if(!(meta.pendingInvites||[]).includes(target))return json({error:"Invitation not found"},404);meta.pendingInvites=meta.pendingInvites.filter(x=>x!==target);meta.invited=[...new Set([...(meta.invited||[]),target])];await this.ctx.storage.put("meta",meta);return json({accepted:true});}
+ if(path==="join"&&req.method==="POST"){const username=String(d.username||"");if(!username)return json({error:"Login required"},401);const invited=meta.invited||[];if(meta.owner!==username&&meta.visibility==="private"&&!invited.includes(username.toLowerCase()))return json({error:"Private room: the owner must invite your username."},403);const accessStub=this.env.ROOMS.get(this.env.ROOMS.idFromName("__trg_connect_accounts_v2"));const check=await accessStub.fetch("https://global/rooms/canjoin",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,owner:meta.owner,visibility:meta.visibility})});const allowed=await check.json();if(!allowed.allowed)return json({error:allowed.reason==="blocked"?"The room owner has blocked this account.":allowed.reason==="not_whitelisted"?"The room owner has not whitelisted this account.":allowed.reason==="friends_only"?"This room is for friends only.":"This is a private room; ask the owner for access."},403);const participants=await this.ctx.storage.get("participants")||{};const participantToken=rand(32),color=["#ff6b6b","#4dabf7","#51cf66","#ffd43b","#cc5de8","#20c997","#ff922b","#f06595"][Object.keys(participants).length%8];participants[participantToken]={username,color,joinedAt:Date.now()};await this.ctx.storage.put("participants",participants);return json({participantToken,roomId:meta.id,name:meta.name,project:await this.ctx.storage.get("project")||{}});}
+ if(path==="ws"&&req.headers.get("Upgrade")==="websocket"){const t=auth(req),participants=await this.ctx.storage.get("participants")||{},peer=participants[t];if(peer&&Date.now()-peer.joinedAt>604800000)return new Response("Session expired",{status:401});if(!peer&&t!==meta.ownerToken)return new Response("Unauthorized",{status:401});const pair=new WebSocketPair(),client=pair[0],server=pair[1];this.ctx.acceptWebSocket(server);server.serializeAttachment(peer||{username:meta.owner,color:"#b197fc",owner:true});server.send(JSON.stringify({type:"connected",participants:this.participants(),project:await this.ctx.storage.get("project")||{}}));this.broadcast({type:"presence",participants:this.participants()});return new Response(null,{status:101,webSocket:client});}
+ if(path==="data"&&req.method==="GET"){const access=auth(req),participants=await this.ctx.storage.get("participants")||{};if(access!==meta.ownerToken&&!participants[access])return json({error:"Room membership required"},401);return json({room:{id:meta.id,name:meta.name,visibility:meta.visibility,owner:meta.owner},project:await this.ctx.storage.get("project")||{}});}
+ if(path==="delete"&&req.method==="POST"){if(auth(req)!==meta.ownerToken)return json({error:"Only the original owner can delete this room."},403);await this.ctx.storage.deleteAll();return json({deleted:true});}
+ return json({error:"Not found"},404);
  }
- async hash(password,salt){const e=new TextEncoder(),key=await crypto.subtle.importKey("raw",e.encode(password),"PBKDF2",false,["deriveBits"]),bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:e.encode(salt),iterations:120000,hash:"SHA-256"},key,256);return Array.from(new Uint8Array(bits)).map(x=>x.toString(16).padStart(2,"0")).join("");}
- equal(a,b){a=String(a||"");b=String(b||"");if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
- participants(){return this.ctx.getWebSockets().map(ws=>{const a=ws.deserializeAttachment();return a?{nickname:a.nickname,role:a.role}:null;}).filter(Boolean);}
- broadcast(value,except){const s=JSON.stringify(value);for(const ws of this.ctx.getWebSockets())if(ws!==except)try{ws.send(s);}catch(_){}}
- async webSocketMessage(ws,message){const s=typeof message==="string"?message:new TextDecoder().decode(message);if(s.length>49152){ws.close(1009,"Message too large");return;}let d;try{d=JSON.parse(s);}catch(_){return;}if(!d||!["edit","cursor","snapshot","presence"].includes(d.type))return;const a=ws.deserializeAttachment()||{};if((d.type==="edit"||d.type==="snapshot")&&d.payload&&typeof d.payload.path==="string"&&typeof d.payload.text==="string"){const project=await this.ctx.storage.get("project")||{};project[d.payload.path]={type:"file",content:d.payload.text,updatedAt:Date.now()};await this.ctx.storage.put("project",project);}const n=(await this.ctx.storage.get("sequence")||0)+1;await this.ctx.storage.put("sequence",n);this.broadcast({type:d.type,sequence:n,sender:a.nickname||"Unknown",payload:d.payload},ws);}
- async webSocketClose(ws){try{ws.close();}catch(_){}this.broadcast({type:"participants",participants:this.participants()});}
- async webSocketError(ws){try{ws.close();}catch(_){}this.broadcast({type:"participants",participants:this.participants()});}
- async alarm(){for(const ws of this.ctx.getWebSockets())try{ws.close(1001,"Room expired");}catch(_){}await this.ctx.storage.deleteAll();}
-}
-export class TrgConnectDirectory {
- constructor(ctx,env){this.ctx=ctx;this.env=env;}
- async fetch(request){
-  const u=new URL(request.url),accounts=await this.ctx.storage.get("accounts")||{},rooms=await this.ctx.storage.get("rooms")||{};
-  if(u.pathname==="/register"&&request.method==="POST"){
-   const d=await read(request),username=String(d.username||"").trim(),password=String(d.password||""),key=username.toLowerCase();
-   if(!/^[A-Za-z0-9_]{3,20}$/.test(username)||password.length<10||password.length>128)return Response.json({error:"Use a 3–20 character username and a 10–128 character password."},{status:400});
-   if(accounts[key])return Response.json({error:"Username is already registered."},{status:409});
-   const salt=token(16),hash=await this.hash(password,salt);accounts[key]={username,salt,hash};await this.ctx.storage.put("accounts",accounts);return Response.json({ok:true});
-  }
-  if(u.pathname==="/login"&&request.method==="POST"){
-   const d=await read(request),key=String(d.username||"").trim().toLowerCase(),a=accounts[key];
-   if(!a||!this.equal(await this.hash(String(d.password||""),a.salt),a.hash))return Response.json({error:"Incorrect username or password."},{status:401});
-   const authToken=token(32);a.token=authToken;accounts[key]=a;await this.ctx.storage.put("accounts",accounts);return Response.json({token:authToken,username:a.username});
-  }
-  if(u.pathname==="/identity"){
-   const auth=this.auth(request),a=Object.values(accounts).find(x=>x.token&&this.equal(x.token,auth));
-   return a?Response.json({username:a.username}):Response.json({error:"Invalid session"},{status:401});
-  }
-  if(u.pathname==="/update"&&request.method==="POST"){
-   const auth=this.auth(request),a=Object.values(accounts).find(x=>x.token&&this.equal(x.token,auth));
-   if(!a)return Response.json({error:"Invalid session"},{status:401});
-   const d=await read(request),name=String(d.username||"").trim(),key=name.toLowerCase();
-   if(!/^[A-Za-z0-9_]{3,20}$/.test(name))return Response.json({error:"Username must be 3–20 letters, numbers or underscores."},{status:400});
-   if(accounts[key]&&accounts[key]!==a)return Response.json({error:"Username is already taken."},{status:409});
-   delete accounts[a.username.toLowerCase()];a.username=name;accounts[key]=a;await this.ctx.storage.put("accounts",accounts);return Response.json({username:name});
-  }
-  if(u.pathname==="/room/add"&&request.method==="POST"){const d=await read(request);rooms[d.id]=d;await this.ctx.storage.put("rooms",rooms);return Response.json({ok:true});}
-  if(u.pathname==="/rooms"){
-   const username=u.searchParams.get("username")||"",list=Object.values(rooms).filter(r=>r.expiresAt>Date.now()).map(r=>({id:r.id,name:r.name,visibility:r.visibility,owner:r.owner,ownerToken:r.owner===username?r.ownerToken:""}));
-   return Response.json({rooms:list});
-  }
-  if(u.pathname.startsWith("/room/")){
-   const room=rooms[u.pathname.substring(6)];return room?Response.json(room):Response.json({error:"Room not found"},{status:404});
-  }
-  return Response.json({error:"Not found"},{status:404});
- }
- auth(request){const h=request.headers.get("Authorization")||"";return h.startsWith("Bearer ")?h.slice(7):h;}
- async hash(password,salt){const e=new TextEncoder(),key=await crypto.subtle.importKey("raw",e.encode(password),"PBKDF2",false,["deriveBits"]),bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:e.encode(salt),iterations:120000,hash:"SHA-256"},key,256);return Array.from(new Uint8Array(bits)).map(x=>x.toString(16).padStart(2,"0")).join("");}
- equal(a,b){a=String(a||"");b=String(b||"");if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
+ async webSocketMessage(ws,msg){const a=ws.deserializeAttachment()||{};let d;try{d=JSON.parse(typeof msg==="string"?msg:new TextDecoder().decode(msg));}catch{return;}if(!d||typeof d.type!=="string")return;if(JSON.stringify(d).length>65536){ws.close(1009,"Too large");return;}const allowed=["edit","cursor","presence","file_create","file_delete","folder_create","snapshot"];if(!allowed.includes(d.type))return;const seq=(await this.ctx.storage.get("seq")||0)+1;await this.ctx.storage.put("seq",seq);if(["file_create","file_delete","folder_create","snapshot","edit"].includes(d.type)){const docs=await this.ctx.storage.get("project")||{};if(d.type==="snapshot"&&typeof d.payload?.text==="string"){const path=String(d.payload.path||"main.trg");docs[path]={type:"file",content:d.payload.text,updatedAt:Date.now()};}if(d.type==="edit"&&typeof d.payload?.path==="string"&&typeof d.payload?.text==="string")docs[d.payload.path]={type:"file",content:d.payload.text,updatedAt:Date.now()};if(d.type==="file_create"&&typeof d.payload?.path==="string")docs[d.payload.path]={type:"file",content:String(d.payload.text||""),updatedAt:Date.now()};if(d.type==="folder_create"&&typeof d.payload?.path==="string")docs[d.payload.path]={type:"folder",updatedAt:Date.now()};if(d.type==="file_delete"&&typeof d.payload?.path==="string")delete docs[d.payload.path];await this.ctx.storage.put("project",docs);}const packet={type:d.type,sequence:seq,sender:a.username,color:a.color||"#b197fc",payload:d.payload};for(const peer of this.ctx.getWebSockets())if(peer!==ws)try{peer.send(JSON.stringify(packet));}catch{}}
+ async webSocketClose(ws){this.broadcast({type:"presence",participants:this.participants()});}
+ async webSocketError(ws){try{ws.close();}catch{}}
+ participants(){return this.ctx.getWebSockets().map(w=>w.deserializeAttachment()).filter(Boolean).map(x=>({username:x.username,color:x.color}));}
+ broadcast(v){for(const w of this.ctx.getWebSockets())try{w.send(JSON.stringify(v));}catch{}}
+ async alarm(){}
 }
