@@ -1,11 +1,12 @@
 const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Cache-Control":"no-store"};
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json; charset=utf-8",...CORS}});
 const enc=new TextEncoder();
+const PBKDF2_ITERATIONS=100000;
 const rand=n=>{const b=crypto.getRandomValues(new Uint8Array(n));return btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");};
 const roomCode=()=>{const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",b=crypto.getRandomValues(new Uint8Array(8));return [...b].map(x=>c[x%c.length]).join("");};
 const body=async r=>{try{return await r.json()}catch{return {}}};
 const auth=r=>(r.headers.get("Authorization")||"").replace(/^Bearer /,"");
-async function digest(password,salt){const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(salt),iterations:180000,hash:"SHA-256"},key,256);return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("");}
+async function digest(password,salt){const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(salt),iterations:PBKDF2_ITERATIONS,hash:"SHA-256"},key,256);return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 export default {async fetch(req,env){const u=new URL(req.url),p=u.pathname.split("/").filter(Boolean);if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});if(u.pathname==="/"||u.pathname==="/health")return json({service:"TRG Connect",status:"online",protocol:2});
 const global=env.ROOMS.get(env.ROOMS.idFromName("__trg_connect_accounts_v2"));
 if(p[0]==="api"&&p[1]==="auth"&&req.method==="POST")return global.fetch(new Request("https://global/"+p.slice(2).join("/"),req));
