@@ -1984,13 +1984,8 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 debuggerUiHandler.removeCallbacks(debuggerPoll);
                 applyState(result);
-                // Programs that import the UI library should open their rendered
-                // canvas after execution, rather than leaving the user on the
-                // console-only output screen. Keep ordinary console programs
-                // on the existing output screen.
-                if (sourceDeclaresUi(source) && hasRenderedProgramUi(lastRunState)) {
-                    showProgramPreviewDialog();
-                }
+                // Keep Run on the original PROGRAM OUTPUT screen.
+                // Its embedded preview and console output are updated by applyState().
             });
         });
     }
@@ -3718,7 +3713,7 @@ public final class MainActivity extends Activity {
             TextView control = settingsButton(primaryLabels[i], "run".equals(action));
             control.setSingleLine(true);
             control.setIncludeFontPadding(false);
-            control.setTextSize(22);
+            control.setTextSize("connect".equals(action) ? 14 : 22);
             control.setTypeface(android.graphics.Typeface.DEFAULT,
                     android.graphics.Typeface.BOLD);
             control.setGravity(Gravity.CENTER);
