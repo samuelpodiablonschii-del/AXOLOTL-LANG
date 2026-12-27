@@ -15743,9 +15743,17 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 continue;
             }
             if (cmd == "repeat") {
-                std::string countExpression = trim(line.substr(std::string("repeat").size()));
-                if (!countExpression.empty() && (countExpression.back() == '(' || countExpression.back() == '{'))
-                    countExpression = trim(countExpression.substr(0, countExpression.size() - 1));
+                const std::string countExpression = trim([&]() {
+                    std::string value = line.substr(std::string("repeat").size());
+                    if (!value.empty() && (value.back() == '(' || value.back() == '{'))
+                        value.pop_back();
+                    return trim(value);
+                }());
+                const auto sourceCounter = validName(countExpression)
+                    ? variables.find(countExpression) : variables.end();
+                const bool usesVariableCounter =
+                    sourceCounter != variables.end() && isNumericValue(sourceCounter->second);
+
                 double requestedCount = 0;
                 if (countExpression.empty() || !evaluateExpression(countExpression, variables, requestedCount) ||
                     !std::isfinite(requestedCount) || requestedCount < 0 ||
@@ -15754,24 +15762,68 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     i = close;
                     continue;
                 }
-                const std::uint64_t repeatCount = static_cast<std::uint64_t>(requestedCount);
-                const std::uint64_t effectiveRepeatCount = trgSyncTickMode
-                    ? std::min<std::uint64_t>(repeatCount, 1) : repeatCount;
-                for (std::uint64_t iteration = 0; iteration < effectiveRepeatCount; ++iteration) {
+
+                if (usesVariableCounter) {
+                    // A simple numeric variable is the live counter: the block
+                    // sees its current value, then the interpreter subtracts one.
+                    // In sync/scheduled ticks, do one iteration per tick.
+                    const std::uint64_t iterationLimit = trgSyncTickMode ? 1 : 100000;
+                    for (std::uint64_t iteration = 0; iteration < iterationLimit; ++iteration) {
+                        auto counter = variables.find(countExpression);
+                        if (counter == variables.end() || !isNumericValue(counter->second)) {
+                            reportError(i + 1, "repeat counter variable must remain numeric", countExpression);
+                            break;
+                        }
+                        const double currentCount = numericValue(counter->second);
+                        if (!std::isfinite(currentCount) || currentCount > 100000.0 ||
+                            std::floor(currentCount) != currentCount) {
+                            reportError(i + 1, "repeat counter must remain a whole number between 0 and 100000",
+                                        countExpression);
+                            break;
+                        }
+                        if (currentCount <= 0) break;
+
 #ifdef __ANDROID__
-                    if (androidStopRequested.load()) { flow.stopped = true; return; }
+                        if (androidStopRequested.load()) { flow.stopped = true; return; }
 #endif
-                    Flow inner;
-                    executeBlock(program, open + 1, close, variables, types, defaults,
-                                 inner, manualMode, uiMode, blockIndex);
-                    if (inner.stopped) { flow.stopped = true; return; }
-                    if (inner.returned) {
-                        flow.returned = true;
-                        flow.returnValue = inner.returnValue;
-                        return;
+                        Flow inner;
+                        executeBlock(program, open + 1, close, variables, types, defaults,
+                                     inner, manualMode, uiMode, blockIndex);
+                        if (inner.stopped) { flow.stopped = true; return; }
+                        if (inner.returned) {
+                            flow.returned = true;
+                            flow.returnValue = inner.returnValue;
+                            return;
+                        }
+                        if (inner.broke) break;
+
+                        counter = variables.find(countExpression);
+                        if (counter == variables.end() || !isNumericValue(counter->second)) {
+                            reportError(i + 1, "repeat counter variable must remain numeric", countExpression);
+                            break;
+                        }
+                        counter->second = numericValue(counter->second) - 1.0;
                     }
-                    if (inner.broke) break;
-                    // A continue only skips the remainder of this repetition.
+                } else {
+                    const std::uint64_t repeatCount = static_cast<std::uint64_t>(requestedCount);
+                    const std::uint64_t effectiveRepeatCount = trgSyncTickMode
+                        ? std::min<std::uint64_t>(repeatCount, 1) : repeatCount;
+                    for (std::uint64_t iteration = 0; iteration < effectiveRepeatCount; ++iteration) {
+#ifdef __ANDROID__
+                        if (androidStopRequested.load()) { flow.stopped = true; return; }
+#endif
+                        Flow inner;
+                        executeBlock(program, open + 1, close, variables, types, defaults,
+                                     inner, manualMode, uiMode, blockIndex);
+                        if (inner.stopped) { flow.stopped = true; return; }
+                        if (inner.returned) {
+                            flow.returned = true;
+                            flow.returnValue = inner.returnValue;
+                            return;
+                        }
+                        if (inner.broke) break;
+                        // A continue only skips the remainder of this repetition.
+                    }
                 }
                 i = close;
                 continue;
