@@ -18311,6 +18311,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 continue;
             }
             UiBlock block;
+            bool explicitScaleX = false;
+            bool explicitScaleY = false;
             block.group = currentUiGroup;
             if (isBackground) {
                 block.z = -100;
@@ -18422,8 +18424,13 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         reportError(propertyLine + 1, "block scale must be greater than 0 and no greater than 100", value);
                         validBlock = false; break;
                     }
-                    if (key == "scale_x") block.visualScaleX = number;
-                    else block.visualScaleY = number;
+                    if (key == "scale_x") {
+                        block.visualScaleX = number;
+                        explicitScaleX = true;
+                    } else {
+                        block.visualScaleY = number;
+                        explicitScaleY = true;
+                    }
                 } else if (key == "visible") {
                     const std::string flag = lower(value);
                     if (flag != "true" && flag != "false" && flag != "1" && flag != "0") {
@@ -18476,8 +18483,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (existing != uiBlocks.end()) {
                 // Keep transient render/animation scale while refreshing the
                 // declared geometry and style from a frame-driven block line.
-                block.visualScaleX = existing->visualScaleX;
-                block.visualScaleY = existing->visualScaleY;
+                if (!explicitScaleX) block.visualScaleX = existing->visualScaleX;
+                if (!explicitScaleY) block.visualScaleY = existing->visualScaleY;
                 *existing = block;
             } else {
                 uiBlocks.push_back(block);
