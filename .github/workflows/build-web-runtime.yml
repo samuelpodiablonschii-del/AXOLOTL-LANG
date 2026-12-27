@@ -122,6 +122,17 @@ jobs:
             throw new Error("Legacy parenthesis-block regression failed: " + output);
           }
           console.log("Legacy parenthesis block smoke test passed.");
+
+          output = "";
+          await module.ccall("trg_web_run", null, ["string"], [
+            'num fixed = 0\\nrepeat 3 (\\n fixed += 1\\n)\\nnum remaining = 5\\nnum runs = 0\\nrepeat remaining (\\n say "REMAINING=" remaining\\n runs += 1\\n)\\nsay "FIXED=" fixed\\nsay "RUNS=" runs\\nsay "LEFT=" remaining'
+          ], { async: true });
+          for (const expected of ["REMAINING=5", "REMAINING=4", "REMAINING=3", "REMAINING=2", "REMAINING=1", "FIXED=3", "RUNS=5", "LEFT=0"]) {
+            if (!output.includes(expected)) {
+              throw new Error("Repeat countdown WebAssembly regression failed; missing " + expected + ": " + output);
+            }
+          }
+          console.log("Fixed-count and variable-countdown repeat smoke test passed.");
           
           output = "";
           await module.ccall("trg_web_run", null, ["string"], [
