@@ -508,6 +508,15 @@ public final class MainActivity extends Activity {
     private static native void nativeSetPointer(int pointerId, float x, float y, boolean down);
     private static native void nativeSetScreenSize(int width, int height);
     private static native void nativeStop();
+
+    // UI measurements such as 15vh must use the real device viewport before
+    // nativeRun parses the script. PreviewView.onSizeChanged refines this to
+    // the exact canvas bounds once the preview has been laid out.
+    private void syncNativeViewportSize() {
+        android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
+        if (metrics != null && metrics.widthPixels > 0 && metrics.heightPixels > 0)
+            nativeSetScreenSize(metrics.widthPixels, metrics.heightPixels);
+    }
     private static native String nativeSetEditorSelection(String name);
     private static native String nativeTransformEditorObject(String kind, String name, float dx, float dy, float dz);
     private static native String nativeScaleEditorObject(String kind, String name, float factor);
@@ -1887,6 +1896,7 @@ public final class MainActivity extends Activity {
         debugDialogShown = false;
         debuggerUiHandler.removeCallbacks(debuggerPoll);
         debuggerUiHandler.post(debuggerPoll);
+        syncNativeViewportSize();
         executor.execute(() -> {
             String result = nativeRun(source);
             runOnUiThread(() -> {
@@ -4212,6 +4222,7 @@ public final class MainActivity extends Activity {
                     .append(closeW).append(" h 80\n");
         }
 
+        syncNativeViewportSize();
         executor.execute(() -> {
             final String raw;
             try {
@@ -4535,6 +4546,7 @@ public final class MainActivity extends Activity {
         cancelEverySchedules();
         showingOutput = true;
         status.setText("Running preview  |  " + currentDocumentName);
+        syncNativeViewportSize();
         executor.execute(() -> {
             String result = nativeRun(program);
             runOnUiThread(() -> {
