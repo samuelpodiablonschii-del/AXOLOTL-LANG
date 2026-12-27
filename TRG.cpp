@@ -17530,9 +17530,9 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             // button "Play" [x 10 y 5 ...]. An unquoted word is never a
             // positional name or label; names are only supplied with name NAME.
             std::size_t propertyStart = 1;
-            std::size_t firstArgument = buttonHeader.find_first_not_of(" \\t", 6);
+            std::size_t firstArgument = buttonHeader.find_first_not_of(" \t", 6);
             const bool firstArgumentQuoted = firstArgument != std::string::npos &&
-                (buttonHeader[firstArgument] == '"' || buttonHeader[firstArgument] == '\\'');
+                buttonHeader[firstArgument] == '"';
             if (buttonHeaderEnd > 1 && firstArgumentQuoted) {
                 button.label = valueFor(tokens[1], variables);
                 propertyStart = 2;
