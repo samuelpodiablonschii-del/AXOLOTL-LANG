@@ -295,7 +295,7 @@ std::string serializeState() {
     for (std::size_t index = 0; index < everyTasks.size(); ++index) {
         if (index) result << ',';
         result << "{\"index\":" << index
-               << ",\"ms\":" << everyTasks[index].interval.count() << '}';
+               << ",\"ms\":" << std::chrono::duration_cast<std::chrono::milliseconds>(everyTasks[index].interval).count() << '}';
     }
     result << "]}";
     return result.str();
