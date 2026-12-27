@@ -33,7 +33,7 @@ final class TrgConnectClient {
         return result;
     }
     static WebSocket connectRoom(String roomId, String participantToken, SocketEvents events) {
-        Request request=new Request.Builder().url(BASE.replace("https://","wss://")+"/api/rooms/"+roomId+"/ws").header("Authorization","Bearer "+participantToken).build();
+        Request request=new Request.Builder().url(BASE.replace("https://","wss://")+"/api/rooms/"+roomId+"/ws?token="+java.net.URLEncoder.encode(participantToken, "UTF-8")).build();
         return HTTP.newWebSocket(request,new WebSocketListener(){
             @Override public void onOpen(WebSocket socket,Response response){events.onOpen(socket);}
             @Override public void onMessage(WebSocket socket,String text){events.onMessage(text);}
