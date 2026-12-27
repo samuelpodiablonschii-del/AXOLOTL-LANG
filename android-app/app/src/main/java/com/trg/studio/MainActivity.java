@@ -3230,6 +3230,9 @@ public final class MainActivity extends Activity {
 
     private void dispatchStudioAction(String action) {
         switch (action) {
+            case "connect":
+                showTrgConnectDialog();
+                break;
             case "menu":
                 showStudioMenu();
                 break;
