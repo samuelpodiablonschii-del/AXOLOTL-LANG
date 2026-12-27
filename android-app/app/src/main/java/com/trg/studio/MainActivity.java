@@ -1927,7 +1927,7 @@ public final class MainActivity extends Activity {
                 // canvas after execution, rather than leaving the user on the
                 // console-only output screen. Keep ordinary console programs
                 // on the existing output screen.
-                if (sourceDeclaresUi(source)) {
+                if (sourceDeclaresUi(source) && hasRenderedProgramUi(lastRunState)) {
                     showProgramPreviewDialog();
                 }
             });
@@ -5137,6 +5137,16 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private boolean hasRenderedProgramUi(JSONObject state) {
+        if (state == null) return false;
+        String[] keys = {"blocks", "buttons", "texts", "sprites", "models", "pixel_buffers"};
+        for (String key : keys) {
+            JSONArray items = state.optJSONArray(key);
+            if (items != null && items.length() > 0) return true;
+        }
+        return false;
+    }
+
     private void showProgramPreviewDialog() {
         PreviewView programPreview = new PreviewView(false, false, false);
         JSONObject previewSnapshot;
@@ -7347,95 +7357,11 @@ public final class MainActivity extends Activity {
             if ((blocks == null || blocks.length() == 0) && sprites.isEmpty() && pixelBuffers.isEmpty() && models.isEmpty()
                     && (buttons == null || buttons.length() == 0)
                     && (textItems == null || textItems.isEmpty())) {
+                // Keep an empty program canvas plain. Text and diagnostics belong
+                // in Studio's legacy PROGRAM OUTPUT panel, not a second console UI.
                 paint.setShader(null);
                 paint.clearShadowLayer();
                 canvas.drawColor(Color.rgb(11, 10, 19));
-
-                JSONArray scheduledFrames = state.optJSONArray("every");
-                boolean waitingForFirstFrame = scheduledFrames != null && scheduledFrames.length() > 0;
-                float inset = dp(14);
-                RectF panel = new RectF(inset, inset, width - inset, height - inset);
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Color.rgb(23, 20, 35));
-                canvas.drawRoundRect(panel, dp(15), dp(15), paint);
-                paint.setColor(Color.rgb(48, 40, 68));
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(dp(1));
-                canvas.drawRoundRect(panel, dp(15), dp(15), paint);
-                paint.setStyle(Paint.Style.FILL);
-
-                paint.setTextAlign(Paint.Align.LEFT);
-                paint.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
-                paint.setTextSize(dp(15));
-                paint.setColor(Color.rgb(220, 211, 245));
-                canvas.drawText(waitingForFirstFrame ? "TRG  /  STARTING PREVIEW" : "TRG  /  CONSOLE",
-                        inset + dp(16), inset + dp(29), paint);
-
-                paint.setColor(waitingForFirstFrame ? Color.rgb(230, 183, 115)
-                        : state.optInt("errors") > 0 ? Color.rgb(235, 119, 133)
-                        : Color.rgb(139, 190, 165));
-                canvas.drawCircle(width - inset - dp(20), inset + dp(23), dp(4), paint);
-                paint.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL));
-                paint.setTextSize(dp(11));
-                paint.setColor(Color.rgb(145, 137, 166));
-                canvas.drawText(waitingForFirstFrame
-                        ? "Waiting for the first scheduled UI frame…"
-                        : "Program output", inset + dp(16), inset + dp(49), paint);
-
-                paint.setColor(Color.rgb(48, 40, 65));
-                canvas.drawLine(inset + dp(14), inset + dp(62), width - inset - dp(14),
-                        inset + dp(62), paint);
-
-                String consoleText = state.optString("output", "");
-                if (waitingForFirstFrame && consoleText.trim().isEmpty())
-                    consoleText = "The program is running. Its first UI frame has not been rendered yet.";
-                else if (consoleText.trim().isEmpty() && state.optInt("errors") > 0)
-                    consoleText = "Interpreter reported " + state.optInt("errors")
-                            + " error(s), but returned no diagnostic text.";
-                else if (consoleText.trim().isEmpty())
-                    consoleText = "Program finished without console output.";
-
-                float left = inset + dp(16);
-                float y = inset + dp(86);
-                float lineHeight = dp(19);
-                float maxWidth = Math.max(dp(40), width - left - inset - dp(16));
-                int maxRows = Math.max(1, (int) ((height - y - inset - dp(18)) / lineHeight));
-                ArrayList<String> consoleRows = new ArrayList<>();
-                String[] sourceRows = consoleText.replace("\\r", "").split("\\n", -1);
-                paint.setTypeface(android.graphics.Typeface.MONOSPACE);
-                paint.setTextSize(dp(12));
-                for (String sourceRow : sourceRows) {
-                    if (sourceRow.isEmpty()) {
-                        consoleRows.add("");
-                        continue;
-                    }
-                    StringBuilder wrapped = new StringBuilder();
-                    for (String word : sourceRow.split("\\s+")) {
-                        String candidate = wrapped.length() == 0 ? word : wrapped + " " + word;
-                        if (wrapped.length() > 0 && paint.measureText(candidate) > maxWidth) {
-                            consoleRows.add(wrapped.toString());
-                            wrapped.setLength(0);
-                            wrapped.append(word);
-                        } else {
-                            if (wrapped.length() > 0) wrapped.append(' ');
-                            wrapped.append(word);
-                        }
-                    }
-                    if (wrapped.length() > 0) consoleRows.add(wrapped.toString());
-                }
-                int visibleRows = Math.min(maxRows, consoleRows.size());
-                for (int row = 0; row < visibleRows; row++) {
-                    String value = consoleRows.get(row);
-                    paint.setColor(value.trim().startsWith("ERROR")
-                            ? Color.rgb(235, 119, 133) : Color.rgb(207, 201, 222));
-                    canvas.drawText(value, left, y + row * lineHeight, paint);
-                }
-                if (consoleRows.size() > visibleRows) {
-                    paint.setColor(Color.rgb(145, 137, 166));
-                    paint.setTextSize(dp(10));
-                    canvas.drawText("… " + (consoleRows.size() - visibleRows) + " more lines",
-                            left, height - inset - dp(8), paint);
-                }
             }
             canvas.restore();
         }
