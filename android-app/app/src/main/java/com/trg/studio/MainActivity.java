@@ -2326,7 +2326,7 @@ public final class MainActivity extends Activity {
                     "x", "y", "w", "h", "z"};
             // A quoted first argument is the shorthand visible label, not a
             // property key. Continue offering property completions after it.
-            if (tokens.size() >= 2 && (tokens.get(1).startsWith("\\\"")
+            if (tokens.size() >= 2 && (tokens.get(1).startsWith("\"")
                     || tokens.get(1).startsWith("'"))) firstProperty = 2;
         } else if (command.equals("block") || command.equals("background")) {
             allowed = new String[]{"name", "label", "noclip", "color", "opacity", "edges",
