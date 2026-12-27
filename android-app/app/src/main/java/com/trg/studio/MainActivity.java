@@ -2921,7 +2921,7 @@ public final class MainActivity extends Activity {
     private void trgConnectSendSnapshot() {
         WebSocket socket = trgConnectSocket; if (socket == null || editor == null) return;
         try {
-            JSONObject payload = new JSONObject(); payload.put("text", editor.getText().toString());
+            JSONObject payload = new JSONObject(); payload.put("path", currentDocumentName); payload.put("text", editor.getText().toString());
             JSONObject packet = new JSONObject(); packet.put("type", "snapshot"); packet.put("payload", payload);
             socket.send(packet.toString());
         } catch (Exception ignored) {}
@@ -2970,13 +2970,13 @@ public final class MainActivity extends Activity {
                 trgConnectUpdateParticipants(packet.optJSONArray("participants"));
             } else if ("edit".equals(type) || "snapshot".equals(type)) {
                 JSONObject payload = packet.optJSONObject("payload");
-                String path = "snapshot".equals(type) ? "main.trg" : payload == null ? "" : payload.optString("path");
+                String path = payload == null ? "" : payload.optString("path", "snapshot".equals(type) ? "main.trg" : "");
                 if (payload != null) {
                     String text = payload.optString("text", "");
                     trgConnectProject = trgConnectProject == null ? new JSONObject() : trgConnectProject;
                     JSONObject file = new JSONObject(); file.put("type", "file"); file.put("content", text);
                     trgConnectProject.put(path, file);
-                    if (path.equals(currentDocumentName) || ("snapshot".equals(type) && "main.trg".equals(currentDocumentName))) {
+                    if (path.equals(currentDocumentName)) {
                         int cursor = editor == null ? 0 : editor.getSelectionStart();
                         trgConnectRemoteApplying = true;
                         if (editor != null) { editor.setText(text); editor.setSelection(Math.min(cursor, editor.length())); }
