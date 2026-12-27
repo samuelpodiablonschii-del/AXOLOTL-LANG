@@ -68,6 +68,7 @@ import android.webkit.WebView;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import okhttp3.WebSocket;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
@@ -548,6 +549,15 @@ public final class MainActivity extends Activity {
     private interface GitTask { String run() throws Exception; }
     private final ExecutorService gifExecutor = Executors.newSingleThreadExecutor();
     private EditText editor;
+    private volatile WebSocket trgConnectSocket;
+    private volatile boolean trgConnectRemoteApplying = false;
+    private String trgConnectRoomId = "";
+    private String trgConnectParticipantToken = "";
+    private final Handler trgConnectHandler = new Handler(Looper.getMainLooper());
+    private final HashMap<String, JSONObject> trgConnectRemoteCursors = new HashMap<>();
+    private FrameLayout trgConnectCursorOverlay;
+    private Runnable trgConnectSyncRunnable;
+    private Runnable trgConnectCursorRunnable;
     private android.widget.PopupWindow completionPopup;
     private boolean autocompleteLayoutWatcherInstalled;
     private int editorThemeIndex = 0;
@@ -993,6 +1003,8 @@ public final class MainActivity extends Activity {
         loadStudioChrome();
         openExternalDocument(getIntent());
         if (isDemoBuild()) startDemoEffects();
+        if (trgConnectSocket != null) { trgConnectSocket.close(1000, "Studio closed"); trgConnectSocket = null; }
+        trgConnectHandler.removeCallbacksAndMessages(null);
         saveWorkspace();
     }
 
@@ -1625,6 +1637,7 @@ public final class MainActivity extends Activity {
         // Android's native OverScroller provides momentum and gradual deceleration
         // after a fast swipe, without a second/nested scrolling system.
         editor.setVerticalScrollBarEnabled(false);
+        editor.setOnTouchListener((view, event) -> { if (event.getAction() == MotionEvent.ACTION_UP) scheduleTrgConnectCursor(); return false; });
         editor.setMinHeight(dp(240));
         codePane.setClipToPadding(false);
         codePane.setOrientation(LinearLayout.HORIZONTAL);
@@ -1680,6 +1693,11 @@ public final class MainActivity extends Activity {
         editorSurface.addView(editorBackgroundVideo, new FrameLayout.LayoutParams(-1, -1));
         editorSurface.addView(editorBackgroundShade, new FrameLayout.LayoutParams(-1, -1));
         editorSurface.addView(editorScreen, new FrameLayout.LayoutParams(-1, -1));
+        trgConnectCursorOverlay = new FrameLayout(this);
+        trgConnectCursorOverlay.setClipChildren(false);
+        trgConnectCursorOverlay.setClipToPadding(false);
+        trgConnectCursorOverlay.setClickable(false);
+        editorSurface.addView(trgConnectCursorOverlay, new FrameLayout.LayoutParams(-1, -1));
         root.addView(editorSurface, new LinearLayout.LayoutParams(-1, 0, 1));
         loadEditorBackground();
 
@@ -1770,7 +1788,7 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onTextChanged(CharSequence value, int start, int before, int count) {
-                if (!applyingHistory && !formattingEditor && !textBeforeChange.equals(value.toString())) {
+                if (!applyingHistory && !formattingEditor && !trgConnectRemoteApplying && !textBeforeChange.equals(value.toString())) {
                     boolean wordEdit = false;
                     if (before == 0 && count > 0) {
                         String inserted = value.subSequence(start, start + count).toString();
@@ -1807,6 +1825,7 @@ public final class MainActivity extends Activity {
                 }
                 sourceText = value.toString();
                 openDocuments.put(currentDocumentName, sourceText);
+                if (!trgConnectRemoteApplying) scheduleTrgConnectSync();
                 scheduleWorkspaceSave();
                 editor.postOnAnimation(() -> {
                     try {
