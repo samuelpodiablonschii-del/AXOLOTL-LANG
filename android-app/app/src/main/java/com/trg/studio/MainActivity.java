@@ -3606,7 +3606,7 @@ public final class MainActivity extends Activity {
                 createDocument("program.trgpack", REQUEST_PACKAGE);
                 break;
             case "preview":
-                if (programPreviewDialog == null) showProgramPreview();
+                status.setText("Program UI preview is temporarily disabled in TRG Studio.");
                 break;
             case "dictionary":
                 showCommandDictionary();
@@ -3858,14 +3858,14 @@ public final class MainActivity extends Activity {
     private void showNativeStudioMenuFallback() {
         final String[] labels = {
                 "RUN PROGRAM", "BACK TO CODE", "LOAD EXAMPLE", "IMPORT FILE",
-                "EXPORT SOURCE", "CREATE TRGPACK", "FULL-SCREEN PREVIEW",
+                "EXPORT SOURCE", "CREATE TRGPACK",
                 "COMMAND DICTIONARY", "EDITOR SETTINGS", "WORKSPACE MODE SETTINGS",
                 "PROJECT MANAGER", "GIT WORKSPACE", "DEBUG CODE",
                 "COMPILE BYTECODE", "RUN BYTECODE", "CHECK FOR INTERPRETER UPDATES", "RECOVER PREVIOUS CODE"
         };
         final String[] actions = {
                 "run", "code", "example", "import", "export", "package",
-                "preview", "dictionary", "settings", "workspace_settings",
+                "dictionary", "settings", "workspace_settings",
                 "project", "git", "debug", "vm_compile", "vm_run", "check_interpreter_updates", "recover_previous_code"
         };
         Dialog dialog = new Dialog(this);
@@ -5441,7 +5441,6 @@ public final class MainActivity extends Activity {
             String result = nativeRun(source);
             runOnUiThread(() -> {
                 applyState(result);
-                showProgramPreviewDialog();
             });
         });
     }
@@ -5468,12 +5467,6 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 applyState(result);
                 status.setText("Live preview updated  |  " + currentDocumentName);
-                // Run must open the dedicated fullscreen program surface.
-                // Leaving the rendered UI inside the compact output panel
-                // constrains its viewport to that panel's partial height.
-                if (hasRenderedProgramUi(lastRunState)) {
-                    showProgramPreviewDialog();
-                }
             });
         });
     }
@@ -6021,15 +6014,11 @@ public final class MainActivity extends Activity {
             JSONObject state = new JSONObject(rawState);
             lastRunState = state;
             updateEverySchedules(state);
-            if (activeProgramPreview != null) activeProgramPreview.setState(state);
-            if (runtimeOutputPreview != null) {
-                runtimeOutputPreview.setState(state);
-                // A previous Studio/menu screen must never leak into a plain
-                // console program. Only show the canvas when this source imports UI.
-                boolean visual = sourceDeclaresUi(editor != null ? editor.getText().toString() : sourceText);
-                runtimeOutputPreview.setVisibility(visual ? View.VISIBLE : View.GONE);
-                if (runtimeOutputScroll != null) runtimeOutputScroll.setLayoutParams(new LinearLayout.LayoutParams(-1, visual ? dp(84) : 0, visual ? 0 : 1));
-            }
+            // Program UI rendering is temporarily disabled in TRG Studio.
+            // Interpreter UI state is still retained by TRG itself.
+            if (runtimeOutputPreview != null) runtimeOutputPreview.setVisibility(View.GONE);
+            if (runtimeOutputScroll != null)
+                runtimeOutputScroll.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 0));
             String programOutput = state.optString("output");
             output.setText(programOutput);
             boolean hasProgramOutput = !programOutput.trim().isEmpty() || state.optInt("errors") > 0;
