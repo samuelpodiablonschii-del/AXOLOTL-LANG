@@ -2716,6 +2716,98 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void showTrgConnectDialog() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18), dp(12), dp(18), dp(4));
+        EditText username = new EditText(this);
+        username.setSingleLine(true);
+        username.setHint("Username");
+        EditText password = new EditText(this);
+        password.setSingleLine(true);
+        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        password.setHint("Password");
+        panel.addView(username);
+        panel.addView(password);
+        new AlertDialog.Builder(this).setTitle("TRG Connect · Account")
+            .setMessage("Sign in or create a TRG Connect account.")
+            .setView(panel)
+            .setPositiveButton("SIGN IN", (dialog, which) -> trgConnectAccount(username.getText().toString(), password.getText().toString(), false))
+            .setNeutralButton("CREATE ACCOUNT", (dialog, which) -> trgConnectAccount(username.getText().toString(), password.getText().toString(), true))
+            .setNegativeButton("CANCEL", null).show();
+    }
+
+    private void trgConnectAccount(String user, String pass, boolean register) {
+        if (user.trim().isEmpty() || pass.length() < 10) {
+            Toast.makeText(this, "Enter a username and a password of at least 10 characters.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        status.setText("TRG Connect · Connecting...");
+        new Thread(() -> {
+            try {
+                org.json.JSONObject data = TrgConnectClient.object("username", user.trim(), "password", pass);
+                if (register) TrgConnectClient.request("POST", "/api/auth/register", data, null);
+                org.json.JSONObject result = TrgConnectClient.request("POST", "/api/auth/login", data, null);
+                String token = result.getString("token");
+                getPreferences(MODE_PRIVATE).edit().putString("trg_connect_token", token)
+                    .putString("trg_connect_username", result.optString("username", user.trim())).apply();
+                runOnUiThread(() -> {
+                    status.setText("TRG Connect · Signed in as " + result.optString("username", user.trim()));
+                    Toast.makeText(this, "TRG Connect account ready.", Toast.LENGTH_SHORT).show();
+                    showTrgConnectRooms();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    status.setText("TRG Connect · Account error");
+                    Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        }).start();
+    }
+
+    private void showTrgConnectRooms() {
+        final String[] choices = {"Create private room", "Create friends-only room", "Join room"};
+        new AlertDialog.Builder(this).setTitle("TRG Connect")
+            .setItems(choices, (dialog, which) -> {
+                if (which == 2) {
+                    EditText id = new EditText(this); id.setSingleLine(true); id.setHint("Room ID");
+                    new AlertDialog.Builder(this).setTitle("Join room").setView(id)
+                        .setPositiveButton("JOIN", (d, w) -> trgConnectJoin(id.getText().toString().trim()))
+                        .setNegativeButton("CANCEL", null).show();
+                } else {
+                    EditText name = new EditText(this); name.setSingleLine(true); name.setHint("Project room name");
+                    new AlertDialog.Builder(this).setTitle("Create room").setView(name)
+                        .setPositiveButton("CREATE", (d, w) -> trgConnectCreate(name.getText().toString().trim(), which == 0 ? "private" : "friends"))
+                        .setNegativeButton("CANCEL", null).show();
+                }
+            }).setNegativeButton("CLOSE", null).show();
+    }
+
+    private void trgConnectCreate(String name, String visibility) {
+        String token = getPreferences(MODE_PRIVATE).getString("trg_connect_token", "");
+        new Thread(() -> {
+            try {
+                org.json.JSONObject data = TrgConnectClient.object("name", name.isEmpty() ? "TRG Project" : name, "visibility", visibility);
+                org.json.JSONObject result = TrgConnectClient.request("POST", "/api/rooms", data, token);
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Room created")
+                    .setMessage("Room ID: " + result.optString("roomId") + "\n\nOwner key is stored locally. Keep it private; only the original owner can delete this room.")
+                    .setPositiveButton("OK", null).show());
+            } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show()); }
+        }).start();
+    }
+
+    private void trgConnectJoin(String id) {
+        String token = getPreferences(MODE_PRIVATE).getString("trg_connect_token", "");
+        new Thread(() -> {
+            try {
+                org.json.JSONObject result = TrgConnectClient.request("POST", "/api/rooms/" + id + "/join", new org.json.JSONObject(), token);
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Room access granted")
+                    .setMessage("Connected to " + result.optString("name", id) + ". Live editor synchronization is the next client integration step.")
+                    .setPositiveButton("OK", null).show());
+            } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show()); }
+        }).start();
+    }
+
     private void dispatchStudioAction(String action) {
         switch (action) {
             case "menu":
@@ -2859,8 +2951,8 @@ public final class MainActivity extends Activity {
         studioChromeTopView.removeAllViews();
         studioChromeActionView.removeAllViews();
 
-        final String[] primaryNames = {"menu", "run"};
-        final String[] primaryLabels = {"MENU", "RUN"};
+        final String[] primaryNames = {"menu", "connect", "run"};
+        final String[] primaryLabels = {"MENU", "CONNECT", "RUN"};
         for (int i = 0; i < primaryNames.length; i++) {
             final String action = primaryNames[i];
             TextView control = settingsButton(primaryLabels[i], "run".equals(action));
