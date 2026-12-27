@@ -1180,6 +1180,7 @@ bool physicsBodyBounds(const std::string& name, double& x, double& y, double& wi
 void refreshCollisionWatches(Vars& variables, Types& types);
 void physicsStep(double seconds, Vars& variables, Types& types);
 bool setUiEntityPosition(const std::string& name, double x, double y);
+bool setPhysicsBodyPosition(const std::string& name, double x, double y);
 
 // ---------------------------------------------------------
 // New features: particles, viewport, network, shapes, glows
