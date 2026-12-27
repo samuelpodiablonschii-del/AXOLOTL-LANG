@@ -9,6 +9,11 @@ repeat 10
     repetitions++
 )
 
+num fixed_three = 0
+repeat 3 (
+    fixed_three += 1
+)
+
 num nested = 0
 repeat 2
 (
@@ -21,6 +26,7 @@ repeat 2
 test begin "repeat and increment"
 test equal score 3
 test equal repetitions 10
+test equal fixed_three 3
 test equal nested 6
 num remaining = 5
 num variable_runs = 0
