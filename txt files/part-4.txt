@@ -151,22 +151,51 @@
                     }
                 }
                 if (inner.stopped) { flow.stopped = true; return; }
-            } else if (cmd == "every") {
-                long long interval = 0;
-                if (tokens.size() < 2 || !parseDurationMilliseconds(valueFor(tokens[1], variables), interval) || interval <= 0) {
-                    reportError(i + 1, "use every 1s ( ... ) or every 100ms ( ... )");
+            } else if (cmd == "every" || cmd == "at") {
+                long long intervalUs = 0;
+                bool validInterval = false;
+                if (tokens.size() >= 2) {
+                    const std::string intervalText = lower(trim(valueFor(tokens[1], variables)));
+                    if (cmd == "at" && intervalText.size() > 3 &&
+                        intervalText.compare(intervalText.size() - 3, 3, "fps") == 0) {
+                        try {
+                            std::size_t parsed = 0;
+                            const double rate = std::stod(intervalText.substr(0, intervalText.size() - 3), &parsed);
+                            if (parsed == intervalText.size() - 3 && std::isfinite(rate) &&
+                                rate > 0.0 && rate <= 1000.0) {
+                                intervalUs = static_cast<long long>(std::llround(1000000.0 / rate));
+                                validInterval = intervalUs > 0;
+                            }
+                        } catch (...) {
+                            validInterval = false;
+                        }
+                    } else if (cmd == "every") {
+                        long long intervalMs = 0;
+                        if (parseDurationMilliseconds(intervalText, intervalMs) && intervalMs > 0 &&
+                            intervalMs <= std::numeric_limits<long long>::max() / 1000) {
+                            intervalUs = intervalMs * 1000;
+                            validInterval = true;
+                        }
+                    }
+                }
+                if (!validInterval) {
+                    reportError(i + 1, cmd == "at"
+                        ? "use at 60fps ( ... ) with a rate above 0 and at most 1000fps"
+                        : "use every 1s ( ... ) or every 100ms ( ... )");
                     i = close;
                     continue;
                 }
                 EveryTask task;
                 task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(open + 1),
                                  program.begin() + static_cast<std::ptrdiff_t>(close));
-                task.interval = std::chrono::milliseconds(interval);
+                task.interval = std::chrono::microseconds(intervalUs);
                 task.nextRun = std::chrono::steady_clock::now() + task.interval;
                 task.manualMode = manualMode;
                 task.uiMode = uiMode;
                 everyTasks.push_back(task);
-                appendOutput("Scheduled repeating code every " + std::to_string(interval) + " ms.\r\n");
+                appendOutput(cmd == "at"
+                    ? "Scheduled code at " + trim(valueFor(tokens[1], variables)) + ".\\r\\n"
+                    : "Scheduled repeating code every " + std::to_string(intervalUs / 1000.0) + " ms.\\r\\n");
             } else if (cmd == "if") {
                 const auto conditionFromHeader = [](const std::string& header, const std::string& keyword) {
                     std::string condition = trim(header.substr(keyword.size()));
