@@ -213,6 +213,7 @@ struct UserFunction {
 
 struct UiBlock {
     std::string name;
+    std::string label;
     std::string group;
     std::string color;
     std::string shape = "square";
