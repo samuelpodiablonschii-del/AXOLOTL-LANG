@@ -437,7 +437,7 @@ struct EveryTask {
     std::vector<std::string> body;
     std::string condition;
     std::shared_ptr<ProgramBlockIndex> blockIndex;
-    std::chrono::milliseconds interval{1000};
+    std::chrono::microseconds interval{1000000};
     std::chrono::steady_clock::time_point nextRun;
     bool manualMode = false;
     bool uiMode = false;
@@ -15591,7 +15591,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         }
 
         
-        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "for" || cmd == "repeat" || cmd == "switch" || cmd == "choose" || cmd == "sync") {
+        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "at" || cmd == "for" || cmd == "repeat" || cmd == "switch" || cmd == "choose" || cmd == "sync") {
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
             if (cmd == "sync") {
@@ -15935,6 +15935,46 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 if (hadPreviousType) types[itemName] = savedType;
                 else types.erase(itemName);
                 if (flow.stopped || flow.returned) return;
+            } else if (cmd == "at") {
+                if (trgSyncTickMode) {
+                    Flow atFlow;
+                    executeBlock(program, open + 1, close, variables, types, defaults,
+                                 atFlow, manualMode, uiMode, blockIndex);
+                    if (atFlow.stopped) { flow.stopped = true; return; }
+                    if (atFlow.returned) {
+                        flow.returned = true;
+                        flow.returnValue = atFlow.returnValue;
+                        return;
+                    }
+                    if (atFlow.broke) { flow.broke = true; return; }
+                    if (atFlow.continued) { flow.continued = true; return; }
+                    i = close;
+                    continue;
+                }
+                std::string rateText = tokens.size() == 2
+                    ? lower(trim(valueFor(tokens[1], variables))) : "";
+                if (rateText.size() <= 3 || rateText.substr(rateText.size() - 3) != "fps") {
+                    reportError(i + 1, "use at 60fps ( ... )");
+                    i = close;
+                    continue;
+                }
+                rateText.resize(rateText.size() - 3);
+                double rate = 0.0;
+                if (!parseNumber(trim(rateText), rate) || !std::isfinite(rate) || rate <= 0.0 || rate > 1000.0) {
+                    reportError(i + 1, "at FPS must be greater than 0 and no more than 1000");
+                    i = close;
+                    continue;
+                }
+                EveryTask task;
+                task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(open + 1),
+                                 program.begin() + static_cast<std::ptrdiff_t>(close));
+                task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
+                task.interval = std::chrono::microseconds(
+                    static_cast<long long>(std::llround(1000000.0 / rate)));
+                task.nextRun = std::chrono::steady_clock::now() + task.interval;
+                task.manualMode = manualMode;
+                task.uiMode = uiMode;
+                everyTasks.push_back(std::move(task));
             } else if (cmd == "every") {
                 if (trgSyncTickMode) {
                     Flow everyFlow;
