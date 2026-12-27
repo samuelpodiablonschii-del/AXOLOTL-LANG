@@ -25,7 +25,7 @@ test equal nested 6
 num remaining = 5
 num variable_runs = 0
 repeat remaining (
-    say remaining
+    say "REMAINING=" remaining
     variable_runs += 1
 )
 
