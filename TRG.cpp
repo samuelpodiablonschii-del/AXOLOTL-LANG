@@ -18459,7 +18459,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (!validBlock) { i = lastBlockPropertyLine; continue; }
             if (block.width <= 0 || block.height <= 0 ||
                 !std::isfinite(block.width) || !std::isfinite(block.height)) {
-                reportError(propertyLine + 1, "block width and height must be positive measurements", block.name);
+                reportError(lastBlockPropertyLine + 1, "block width and height must be positive measurements", block.name);
                 i = lastBlockPropertyLine;
                 continue;
             }
@@ -18471,11 +18471,6 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                                  std::to_string(uiAutoNameCounter++);
                 } while (std::any_of(uiBlocks.begin(), uiBlocks.end(),
                     [&](const UiBlock& item) { return item.name == block.name; }));
-            }
-            unsigned red = 0, green = 0, blue = 0;
-            if (!parseColor(block.color, red, green, blue)) {
-                reportError(propertyLine + 1, "block color must be a color variable or #RRGGBB value", block.color);
-                continue;
             }
             const auto existing = std::find_if(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == block.name; });
             if (existing != uiBlocks.end()) {
