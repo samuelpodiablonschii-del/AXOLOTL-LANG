@@ -1089,7 +1089,7 @@ Supported style properties are `label`, `x`, `y`, `w`, `h`, `background`/`color`
 
 After `add (ui)`, TRG can create and edit objects at runtime. Coordinates and sizes use the same 0–100 canvas units as the UI library.
 
-**2D coordinate origin:** the bottom-left corner is `x 0 y 0`. X increases to the right and Y increases upwards. For blocks, buttons, sprites, and pixel-buffer displays, `x/y` identifies the object's bottom-left corner; `w` and `h` extend right and up. Text `y` identifies its baseline, measured upwards from the bottom. Pointer input and `pointer_y` use the same bottom-left coordinate system. The desktop, Android, and web renderers convert this to their native screen coordinates automatically. Three-dimensional objects already use a conventional Y-up world axis. Pixel-buffer pixel indices remain image-row coordinates (top row first), because they address raw image memory.
+**2D coordinate origin:** the top-left corner is `x 0 y 0`. X increases to the right and Y increases downwards. For blocks, buttons, sprites, and pixel-buffer displays, `x/y` identifies the object's top-left corner; `w` extends right and `h` extends down. Text `y` identifies the top edge of the text. Pointer input, `pointer_y`, UI movement, and 2D physics positions use the same top-left, Y-down coordinate system. The desktop, Android, and web renderers use these screen coordinates directly. Three-dimensional objects retain their separate conventional Y-up world axis. Pixel-buffer pixel indices remain image-row coordinates (top row first), because they address raw image memory.
 
 ```text
 add (ui)
