@@ -489,6 +489,9 @@ struct PhysicsBody {
     bool noClip = false;
     bool isFlipped = false;
     bool isCircle = false;
+    // Physics owns collision geometry; UI may optionally mirror these values.
+    std::string shape = "square";
+    double rotation = 0.0;
     bool squishy = false;
     double squishStrength = 0.5;
     double squishSpeed = 8.0;
@@ -1173,6 +1176,7 @@ std::atomic<double> trgCurrentFps{0.0};
 std::chrono::steady_clock::time_point trgLastPaintAt{};
 std::mt19937 trgRandomEngine(std::random_device{}());
 bool uiEntityBounds(const std::string& name, double& x, double& y, double& width, double& height);
+bool physicsBodyBounds(const std::string& name, double& x, double& y, double& width, double& height);
 void refreshCollisionWatches(Vars& variables, Types& types);
 void physicsStep(double seconds, Vars& variables, Types& types);
 bool setUiEntityPosition(const std::string& name, double x, double y);
@@ -13847,6 +13851,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     body.x = uiX; body.y = uiY;
                     body.width = std::max(0.01, uiW);
                     body.height = std::max(0.01, uiH);
+                    for (const UiBlock& visual : uiBlocks) if (visual.name == body.name) {
+                        body.shape = lower(visual.shape);
+                        body.rotation = visual.angle;
+                        body.isCircle = body.shape == "circle";
+                        break;
+                    }
                 }
                 if (tokens.size() >= 5 &&
                     (!evaluateExpression(tokens[3], variables, body.x) ||
@@ -13879,9 +13889,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     continue;
                 }
                 double ax=0, ay=0, aw=0, ah=0, bx=0, by=0, bw=0, bh=0;
-                if (!uiEntityBounds(tokens[3], ax, ay, aw, ah) ||
-                    !uiEntityBounds(tokens[4], bx, by, bw, bh)) {
-                    reportError(i + 1, "physics constraints need two existing UI bodies");
+                if (!physicsBodyBounds(tokens[3], ax, ay, aw, ah) ||
+                    !physicsBodyBounds(tokens[4], bx, by, bw, bh)) {
+                    reportError(i + 1, "physics constraints need two registered physics bodies");
                     continue;
                 }
                 const double currentLength = std::hypot((bx+bw*0.5)-(ax+aw*0.5),
@@ -13976,8 +13986,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 double x = 0, y = 0;
                 if (!evaluateExpression(tokens[3], variables, x) || !evaluateExpression(tokens[4], variables, y) ||
-                    !setUiEntityPosition(tokens[2], x, y)) {
-                    reportError(i + 1, "physics position needs a registered UI body and numeric coordinates");
+                    !setPhysicsBodyPosition(tokens[2], x, y)) {
+                    reportError(i + 1, "physics position needs a registered physics body and numeric coordinates");
                     continue;
                 }
                 refreshCollisionWatches(variables, types);
@@ -19277,20 +19287,12 @@ bool setUiEntityPosition(const std::string& name, double x, double y) {
     return false;
 }
 
-// Physics bounds are authoritative for headless bodies. When a matching UI
-// entity exists, its current bounds are imported so existing UI projects keep
-// their original placement and dimensions.
+// Physics owns all simulation bounds. Visual objects are never read back into
+// the solver: rendering is a one-way optional synchronization layer.
 bool physicsBodyBounds(const std::string& name, double& x, double& y,
                        double& width, double& height) {
     auto body = physicsBodies.find(name);
     if (body == physicsBodies.end()) return false;
-    double uiX = 0, uiY = 0, uiW = 0, uiH = 0;
-    if (uiEntityBounds(name, uiX, uiY, uiW, uiH)) {
-        body->second.x = uiX;
-        body->second.y = uiY;
-        body->second.width = std::max(0.01, uiW);
-        body->second.height = std::max(0.01, uiH);
-    }
     x = body->second.x;
     y = body->second.y;
     width = body->second.width;
@@ -19447,15 +19449,8 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
                 const auto visualVertices = [&](const std::string& objectName,
                                                 double px, double py, double pw, double ph,
                                                 const PhysicsBody* physicsBody) {
-                    std::string shape = physicsBody && physicsBody->isCircle ? "circle" : "square";
-                    double rotation = 0.0;
-                    for (const UiBlock& visual : uiBlocks) {
-                        if (visual.name == objectName) {
-                            shape = visual.shape;
-                            rotation = visual.angle;
-                            break;
-                        }
-                    }
+                    const std::string shape = physicsBody ? physicsBody->shape : "square";
+                    const double rotation = physicsBody ? physicsBody->rotation : 0.0;
                     std::vector<std::pair<double,double>> points;
                     const double cx = px + pw * 0.5, cy = py + ph * 0.5;
                     if (shape == "circle") {
