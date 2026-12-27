@@ -2331,7 +2331,8 @@ public final class MainActivity extends Activity {
         } else if (command.equals("block") || command.equals("background")) {
             allowed = new String[]{"name", "label", "noclip", "color", "opacity", "edges",
                     "shape", "glow", "grid", "grid_color", "gradient", "gradient_angle",
-                    "shadow", "shadow_blur", "shadow_x", "shadow_y", "radius", "z", "x", "y", "h", "w"};
+                    "shadow", "shadow_blur", "shadow_x", "shadow_y", "radius", "z", "x", "y",
+                    "h", "w", "angle", "rotation", "scale_x", "scale_y", "visible", "size"};
         } else if (command.equals("text")) {
             allowed = new String[]{"name", "x", "y", "size", "z", "color", "font", "align",
                     "bold", "opacity"};
@@ -7440,6 +7441,13 @@ public final class MainActivity extends Activity {
                     int red = (int) ((channels >> 8) & 255);
                     int green = (int) (channels & 255);
                     parsed = Color.rgb(red, green, blue);
+                } else if (source.startsWith("#") && source.length() == 9) {
+                    // TRG treats #RRGGBBAA as RGB with trailing alpha metadata;
+                    // Android parses eight digits as AARRGGBB, so decode the
+                    // first six digits explicitly to keep the channel order.
+                    long channels = Long.parseLong(source.substring(1, 7), 16);
+                    parsed = Color.rgb((int) ((channels >> 16) & 255),
+                            (int) ((channels >> 8) & 255), (int) (channels & 255));
                 } else if (source.startsWith("#")) {
                     parsed = Color.parseColor(source);
                 } else if (source.startsWith("0x") || source.startsWith("0X")) {
