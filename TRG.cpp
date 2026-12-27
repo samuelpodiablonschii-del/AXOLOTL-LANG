@@ -811,6 +811,9 @@ struct UiAnimation {
 
 struct UiButton {
     std::string name;
+    // Stable identity of the source declaration, so frame-driven UI code
+    // updates its button instead of creating another copy every tick.
+    std::string sourceKey;
     std::string group;
     std::string parent;
     std::string label;
@@ -17517,6 +17520,14 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             }
             const bool hasBody = headerHasBlock && findBlock(program, i, end, open, close, blockIndex);
             UiButton button;
+            std::string buttonSourceKey = std::to_string(i) + "\\n" + buttonHeader;
+            for (const std::string& sourceLine : program) {
+                buttonSourceKey += "\\n";
+                buttonSourceKey += sourceLine;
+            }
+            button.sourceKey = std::move(buttonSourceKey);
+            const auto existingSourceButton = std::find_if(uiButtons.begin(), uiButtons.end(),
+                [&](const UiButton& item) { return item.sourceKey == button.sourceKey; });
             button.group = currentUiGroup;
             button.manualMode = manualMode;
             button.color = "#FFFFFFFF";
@@ -17666,10 +17677,14 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 a = valueIndex + 1;
             }
             if (button.name.empty()) {
-                do {
-                    button.name = "button_" + std::to_string(uiAutoNameCounter++);
-                } while (std::any_of(uiButtons.begin(), uiButtons.end(),
-                    [&](const UiButton& item) { return item.name == button.name; }));
+                if (existingSourceButton != uiButtons.end()) {
+                    button.name = existingSourceButton->name;
+                } else {
+                    do {
+                        button.name = "button_" + std::to_string(uiAutoNameCounter++);
+                    } while (std::any_of(uiButtons.begin(), uiButtons.end(),
+                        [&](const UiButton& item) { return item.name == button.name; }));
+                }
             }
             if (!validName(button.name)) {
                 reportError(i + 1, "button name must be a valid identifier", button.name);
@@ -17684,7 +17699,9 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (!hasX) button.x = 5.0 + static_cast<double>(flowIndex % 4) * 23.0;
             if (!hasY) button.y = 100.0 - (5.0 + static_cast<double>(flowIndex / 4) * 13.0) - button.height;
             button.autoLayout = !(hasX || hasY);
-            if (std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == button.name; })) {
+            if (existingSourceButton == uiButtons.end() &&
+                std::any_of(uiButtons.begin(), uiButtons.end(),
+                    [&](const UiButton& item) { return item.name == button.name; })) {
                 reportError(i + 1, "duplicate button name", button.name);
                 if (hasBody) i = close;
                 continue;
@@ -17693,7 +17710,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 button.body.assign(program.begin() + static_cast<std::ptrdiff_t>(open + 1), program.begin() + static_cast<std::ptrdiff_t>(close));
                 button.blockIndex = std::make_shared<ProgramBlockIndex>(button.body);
             }
-            uiButtons.push_back(std::move(button));
+            if (existingSourceButton != uiButtons.end()) {
+                *existingSourceButton = std::move(button);
+            } else {
+                uiButtons.push_back(std::move(button));
+            }
             if (hasBody) i = close;
             continue;
         }
