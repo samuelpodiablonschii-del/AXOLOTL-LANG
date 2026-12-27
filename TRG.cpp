@@ -1246,7 +1246,8 @@ trg::ui::WidgetTree buildSharedUiTree() {
     trg::ui::WidgetTree tree;
     auto add = [&](trg::ui::Widget widget) {
         if (widget.name.empty()) return;
-        if (widget.label.empty()) widget.label = widget.name;
+        if (widget.label.empty() && widget.type != trg::ui::WidgetType::Button)
+            widget.label = widget.name;
         std::string ignored;
         tree.upsert(std::move(widget), &ignored);
     };
@@ -17525,10 +17526,14 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             const std::size_t buttonHeaderEnd =
                 !tokens.empty() && (tokens.back() == "(" || tokens.back() == "{")
                     ? tokens.size() - 1 : tokens.size();
-            // Short form: button "Visible label" ( ... ). A single header
-            // argument is the label; named properties keep their key/value form.
+            // A quoted first argument is the visible label shorthand:
+            // button "Play" [x 10 y 5 ...]. An unquoted word is never a
+            // positional name or label; names are only supplied with name NAME.
             std::size_t propertyStart = 1;
-            if (buttonHeaderEnd == 2) {
+            std::size_t firstArgument = buttonHeader.find_first_not_of(" \\t", 6);
+            const bool firstArgumentQuoted = firstArgument != std::string::npos &&
+                (buttonHeader[firstArgument] == '"' || buttonHeader[firstArgument] == '\\'');
+            if (buttonHeaderEnd > 1 && firstArgumentQuoted) {
                 button.label = valueFor(tokens[1], variables);
                 propertyStart = 2;
             }
@@ -17665,10 +17670,6 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     button.name = "button_" + std::to_string(uiAutoNameCounter++);
                 } while (std::any_of(uiButtons.begin(), uiButtons.end(),
                     [&](const UiButton& item) { return item.name == button.name; }));
-            }
-            if (button.label.empty()) {
-                reportError(i + 1, "button label is required");
-                validButton = false;
             }
             if (!validName(button.name)) {
                 reportError(i + 1, "button name must be a valid identifier", button.name);
