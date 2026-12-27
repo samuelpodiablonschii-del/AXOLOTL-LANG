@@ -4896,11 +4896,11 @@ public final class MainActivity extends Activity {
             int i = 0;
             while (i < fullText.length()) {
                 char ch = fullText.charAt(i);
-                if (ch == '\\n' || Character.isWhitespace(ch)) { i++; continue; }
+                if (ch == '\n' || Character.isWhitespace(ch)) { i++; continue; }
 
                 // Comments have the lowest-priority token class and consume the line.
                 if (ch == '/' && i + 1 < fullText.length() && fullText.charAt(i + 1) == '/') {
-                    int end = fullText.indexOf('\\n', i);
+                    int end = fullText.indexOf('\n', i);
                     if (end < 0) end = fullText.length();
                     source.setSpan(new ForegroundColorSpan(COLOR_COMMENT), i, end,
                             Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -4909,14 +4909,14 @@ public final class MainActivity extends Activity {
                 }
 
                 // Quoted text supports escaped quotes and is never keyword-highlighted.
-                if (ch == '"' || ch == '\\'') {
+                if (ch == '"' || ch == '\'') {
                     char quote = ch;
                     int start = i++;
                     boolean escaped = false;
                     while (i < fullText.length()) {
                         char current = fullText.charAt(i++);
                         if (escaped) escaped = false;
-                        else if (current == '\\\\') escaped = true;
+                        else if (current == '\\') escaped = true;
                         else if (current == quote) break;
                     }
                     source.setSpan(new ForegroundColorSpan(COLOR_STRING), start, i,
