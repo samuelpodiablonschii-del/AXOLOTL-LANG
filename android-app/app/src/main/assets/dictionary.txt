@@ -960,7 +960,7 @@ Button NAME and LABEL properties are optional:
   button "Continue" ( say "Continue clicked" )
   button label "Continue"
   button name submit label "Submit" x 10 y 10 w 30 h 12 ( ... )
-A single quoted argument after button is its visible label; its body runs on click.
+A quoted first argument after button is its visible label and can be followed by button properties. An unquoted positional token is invalid; use name NAME when an explicit internal name is needed.
 Missing names are generated as button_1, button_2, and so on, skipping
 names already in use. Missing labels produce an unlabeled button.
 A style name still supplies the default button name when one is not given;
