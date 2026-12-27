@@ -9316,7 +9316,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (button != uiButtons.end() && (property == "label" || property == "text")) { button->label = raw; continue; }
             if (property == "visible" || property == "show") {
-                const bool visible = lower(raw) == "true" || lower(raw) == "yes" || raw == "1";
+                const std::string flag = lower(raw);
+                if (flag != "true" && flag != "false" && flag != "yes" &&
+                    flag != "no" && flag != "1" && flag != "0") {
+                    reportError(i + 1, "visible must be true or false", raw);
+                    continue;
+                }
+                const bool visible = flag == "true" || flag == "yes" || flag == "1";
                 if (block != uiBlocks.end()) block->visible = visible;
                 else if (sprite != uiSprites.end()) sprite->visible = visible;
                 else if (button != uiButtons.end()) button->visible = visible;
@@ -9339,12 +9345,23 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else text->align = value;
                 continue;
             }
-            if (property == "edges" || property == "shape") {
+            if (property == "shape" && block != uiBlocks.end()) {
+                const std::string shape = lower(raw);
+                if (shape != "square" && shape != "rect" && shape != "circle" &&
+                    shape != "triangle" && shape != "pentagon" && shape != "hexagon" &&
+                    shape != "star") {
+                    reportError(i + 1, "block shape must be square, circle, triangle, pentagon, hexagon, or star", raw);
+                    continue;
+                }
+                block->shape = shape == "rect" ? "square" : shape;
+                block->cornerRadius = 0;
+                continue;
+            }
+            if (property == "edges" || (property == "shape" && button != uiButtons.end())) {
                 if (lower(raw) != "square" && lower(raw) != "round" && lower(raw) != "rounded") {
                     reportError(i + 1, "UI edges must be round or square", raw); continue;
                 }
-                if (block != uiBlocks.end()) block->cornerRadius = lower(raw) == "square" ? 0 : 10;
-                else if (button != uiButtons.end()) button->cornerRadius = lower(raw) == "square" ? 0 : 7;
+                if (button != uiButtons.end()) button->cornerRadius = lower(raw) == "square" ? 0 : 7;
                 continue;
             }
             if (property == "color" && (block != uiBlocks.end() || button != uiButtons.end())) {
@@ -9403,13 +9420,46 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             if (button != uiButtons.end() && property == "bold") { button->textBold = lower(raw) == "true" || raw == "1"; continue; }
+            if (property == "angle" || property == "rotation") {
+                double number = 0;
+                if (block == uiBlocks.end() || !parseNumber(raw, number) || !std::isfinite(number)) {
+                    reportError(i + 1, "angle/rotation needs a block and a finite number", raw);
+                    continue;
+                }
+                block->angle = number;
+                continue;
+            }
+            if (property == "scale_x" || property == "scale_y") {
+                double number = 0;
+                if (block == uiBlocks.end() || !parseNumber(raw, number) ||
+                    !std::isfinite(number) || number <= 0 || number > 100) {
+                    reportError(i + 1, "scale_x/scale_y needs a block and a value greater than 0 and no greater than 100", raw);
+                    continue;
+                }
+                if (property == "scale_x") block->visualScaleX = number;
+                else block->visualScaleY = number;
+                continue;
+            }
+            if (property == "z") {
+                double number = 0;
+                if (block == uiBlocks.end() || !parseNumber(raw, number) || !std::isfinite(number)) {
+                    reportError(i + 1, "z needs a block and a finite number", raw);
+                    continue;
+                }
+                block->z = static_cast<int>(number);
+                continue;
+            }
             if (property == "x" || property == "y" || property == "w" || property == "h" || property == "radius") {
                 double number = 0;
                 const bool relative = raw.size() > 1 && (raw[0] == '+' || raw[0] == '-');
                 if (!(property == "x" ? parseUiMeasurement(raw, 0, number) :
                       property == "y" ? parseUiMeasurement(raw, 1, number) :
-                      parseUiMeasurement(raw, property == "w" ? 0 : 1, number))) {
-                    reportError(i + 1, "UI position and size need a number, px, or s measurement", raw); continue;
+                      parseUiMeasurement(raw, property == "w" ? 0 : 1, number)) ||
+                    !std::isfinite(number)) {
+                    reportError(i + 1, "UI position and size need a finite number, px, or s measurement", raw); continue;
+                }
+                if ((property == "w" || property == "h") && number <= 0) {
+                    reportError(i + 1, "UI width and height must be positive", raw); continue;
                 }
                 if (block != uiBlocks.end()) {
                     if (property == "x") block->x = relative ? block->x + number : number;
@@ -9436,6 +9486,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 refreshCollisionWatches(variables, types);
                 continue;
             }
+            reportError(i + 1, "unknown or unsupported UI object property", property);
+            continue;
         }
         if (tokens.size() == 3 && std::any_of(uiButtons.begin(), uiButtons.end(),
                 [&](const UiButton& button) { return button.name == tokens[0]; })) {
