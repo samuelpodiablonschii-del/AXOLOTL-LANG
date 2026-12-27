@@ -4521,6 +4521,7 @@ public final class MainActivity extends Activity {
         cancelEverySchedules();
         showingOutput = true;
         status.setText("Building live preview  |  " + currentDocumentName);
+        syncNativeViewportSize();
         executor.execute(() -> {
             String result = nativeRun(source);
             runOnUiThread(() -> {
