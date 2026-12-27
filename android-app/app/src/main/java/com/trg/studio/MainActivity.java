@@ -1987,10 +1987,11 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 debuggerUiHandler.removeCallbacks(debuggerPoll);
                 applyState(result);
-                // Restore the original Run behaviour: UI programs open their
-                // rendered canvas in the full-screen preview. The embedded
-                // output panel is only a compact preview and clips tall layouts.
-                if (sourceDeclaresUi(source) && hasRenderedProgramUi(lastRunState)) {
+                // Load the full-screen UI whenever the interpreter actually
+                // produced visual elements. Do not rely on an "add (ui)" source
+                // check: UI can also be loaded through "add (all)" or other
+                // valid library/import paths. Keep errors in the terminal.
+                if (lastRunState.optInt("errors") == 0 && hasRenderedProgramUi(lastRunState)) {
                     showProgramPreviewDialog();
                 }
             });
@@ -5479,7 +5480,7 @@ public final class MainActivity extends Activity {
 
     private boolean hasRenderedProgramUi(JSONObject state) {
         if (state == null) return false;
-        String[] keys = {"blocks", "buttons", "texts", "sprites", "models", "pixel_buffers"};
+        String[] keys = {"blocks", "buttons", "texts", "sprites", "models", "pixel_buffers", "joysticks", "particles"};
         for (String key : keys) {
             JSONArray items = state.optJSONArray(key);
             if (items != null && items.length() > 0) return true;
