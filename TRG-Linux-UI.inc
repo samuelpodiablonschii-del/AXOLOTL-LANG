@@ -437,14 +437,14 @@ int runLinuxUi() {
                 if(focused && focused->type==trg::ui::WidgetType::Button) {
                     int w=1,h=1; SDL_GetWindowSize(window,&w,&h);
                     const double px=(focused->x+focused->width*0.5-viewportX)*w/100.0;
-                    const double py=(100.0-(focused->y+focused->height*0.5-viewportY))*h/100.0;
+                    const double py=(focused->y+focused->height*0.5-viewportY)*h/100.0;
                     trg_linux_ui::click(px,py,w,h);
                 }
             }
             else if(event.type==SDL_MOUSEMOTION) {
                 int w=1,h=1; SDL_GetWindowSize(window,&w,&h);
                 uiVariables["pointer_x"]=event.motion.x*100.0/w+viewportX;
-                uiVariables["pointer_y"]=100.0-event.motion.y*100.0/h+viewportY;
+                uiVariables["pointer_y"]=event.motion.y*100.0/h+viewportY;
                 uiTypes["pointer_x"]="num"; uiTypes["pointer_y"]="num";
             }
             else if(event.type==SDL_MOUSEBUTTONUP && event.button.button==SDL_BUTTON_LEFT) {
