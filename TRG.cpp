@@ -13976,8 +13976,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 double x = 0, y = 0;
                 if (!evaluateExpression(tokens[3], variables, x) || !evaluateExpression(tokens[4], variables, y) ||
-                    !setPhysicsBodyPosition(tokens[2], x, y)) {
-                    reportError(i + 1, "physics position needs a registered physics body and numeric coordinates");
+                    !setUiEntityPosition(tokens[2], x, y)) {
+                    reportError(i + 1, "physics position needs a registered UI body and numeric coordinates");
                     continue;
                 }
                 refreshCollisionWatches(variables, types);
