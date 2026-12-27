@@ -919,12 +919,12 @@ database save
 database close
 
 13. UI, GRAPHICS, ANIMATION, AND PHYSICS
-COORDINATE SYSTEM — BOTTOM-LEFT ORIGIN
+COORDINATE SYSTEM — TOP-LEFT ORIGIN
 TRG 2D UI coordinates use a screen-relative canvas with the origin at the
-bottom-left. Plain numeric values retain the original 0–100 percentage scale.
-x 0 is the left edge; y 0 is the bottom edge; Y increases upwards.
-For blocks, buttons, images, and sprites, x/y identifies the bottom-left
-corner. w extends right; h extends upwards.
+top-left. Plain numeric values retain the original 0–100 percentage scale.
+x 0 is the left edge; y 0 is the top edge; Y increases downwards.
+For blocks, buttons, images, and sprites, x/y identifies the top-left
+corner. w extends right; h extends downwards.
 Coordinates and dimensions are not clamped to 0–100. Objects may extend
 beyond any edge; only pixels inside the viewport are rendered. Nothing wraps.
 Measurements support:
@@ -940,8 +940,8 @@ to the internal percentage scale; s means screen-relative percentage. A 10s
 vertical measurement on a 10 cm-tall display is approximately 1 cm.
 For text objects, y is the text baseline measured upwards from the bottom;
 it is not the top edge of the glyphs. Increase y to move text higher.
-Pointer/touch input coordinates, pointer_y, UI movement, and physics
-positions use the same bottom-left, Y-up coordinate system.
+Pointer/touch input coordinates, pointer_y, UI movement, and 2D physics
+positions use the same top-left, Y-down coordinate system.
 Example: a 20-by-10 block at x 10 y 15 occupies x 10–30 and y 15–25.
 A block at y 0 rests on the bottom edge; a block at y 90 with h 10
 reaches the top edge.
