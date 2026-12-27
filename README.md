@@ -279,7 +279,7 @@ You can still use the typed declarations (`num`, `word`, `toggle`, `color`, and 
 
 ## Language
 
-Comments start with `//` and are removed centrally by the lexer only when outside quoted text; `//` inside either single- or double-quoted values remains literal. Inline comments are supported. Variables receive defaults when declared without a value: `num` is `0`, `word` is `none`, `toggle` is `false`, `color` is `#FFFFFFFF` (opaque white), and `unit` is `0`. A `unit` stores a UI measurement such as `15vh`, `20vw`, `24px`, `10s`, or a plain number, and can be reused in UI coordinates and sizes.
+Comments start with `//`. Variables receive defaults when declared without a value: `num` is `0`, `word` is `none`, `toggle` is `false`, `color` is `#FFFFFFFF` (opaque white), and `unit` is `0`. A `unit` stores a UI measurement such as `15vh`, `20vw`, `24px`, `10s`, or a plain number, and can be reused in UI coordinates and sizes.
 
 ```text
 num score
