@@ -5520,48 +5520,39 @@ public final class MainActivity extends Activity {
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT, Gravity.FILL));
         dialog.setContentView(fullScreen);
-        // Force the dialog window itself, its decor, and the preview canvas
-        // to occupy the complete display rather than relying on the theme's
-        // default content bounds.
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            dialog.getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT);
-            dialog.getWindow().setGravity(Gravity.FILL);
-            dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                    | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                    | WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        }
+        dialog.setContentView(fullScreen);
         dialog.show();
         makeImmersive(dialog);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT);
-            dialog.getWindow().setGravity(Gravity.FILL);
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                dialog.getWindow().setDecorFitsSystemWindows(false);
-                if (android.os.Build.VERSION.SDK_INT >= 29) {
-                    dialog.getWindow().setStatusBarContrastEnforced(false);
-                    dialog.getWindow().setNavigationBarContrastEnforced(false);
-                }
-                android.view.WindowInsetsController controller =
-                        dialog.getWindow().getInsetsController();
-                if (controller != null) {
-                    controller.hide(android.view.WindowInsets.Type.statusBars()
-                            | android.view.WindowInsets.Type.navigationBars()
-                            | android.view.WindowInsets.Type.captionBar());
-                    controller.setSystemBarsBehavior(
-                            android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-                }
-            } else {
-                dialog.getWindow().getDecorView().setSystemUiVisibility(
-                        View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                                | View.SYSTEM_UI_FLAG_FULLSCREEN
-                                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-            }
+
+        // MATCH_PARENT on a Dialog can resolve against a constrained activity
+        // content area on some Android builds. Size the preview window against
+        // the actual physical display instead, and anchor it at the top-left.
+        // This prevents the PreviewView from receiving only the lower half of
+        // the screen (which makes Y values above ~100 appear clipped).
+        android.view.Window window = dialog.getWindow();
+        if (window != null) {
+            android.graphics.Point displaySize = new android.graphics.Point();
+            getWindowManager().getDefaultDisplay().getRealSize(displaySize);
+            int displayWidth = Math.max(1, displaySize.x);
+            int displayHeight = Math.max(1, displaySize.y);
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+            window.setGravity(Gravity.TOP | Gravity.LEFT);
+            window.setLayout(displayWidth, displayHeight);
+            window.getDecorView().setPadding(0, 0, 0, 0);
+            fullScreen.setPadding(0, 0, 0, 0);
+            fullScreen.setMinimumWidth(displayWidth);
+            fullScreen.setMinimumHeight(displayHeight);
+            fullScreen.post(() -> {
+                if (programPreviewDialog != dialog || dialog.getWindow() == null) return;
+                dialog.getWindow().setGravity(Gravity.TOP | Gravity.LEFT);
+                dialog.getWindow().setLayout(displayWidth, displayHeight);
+                fullScreen.requestLayout();
+                programPreview.requestLayout();
+                programPreview.invalidate();
+            });
         }
     }
 
