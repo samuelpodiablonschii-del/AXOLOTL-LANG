@@ -13,8 +13,10 @@ android {
         targetSdk 35
         // CI supplies a monotonically increasing code so each published APK can update
         // an installed copy. Local builds keep the current stable version by default.
-        versionCode (project.findProperty("TRG_VERSION_CODE") ?: "3").toString().toInteger()
-        versionName (project.findProperty("TRG_VERSION_NAME") ?: "1.0.2").toString()
+        // Read optional CI overrides through Gradle's Provider API. This avoids
+        // null values from dynamic project-property lookup in local Termux builds.
+        versionCode providers.gradleProperty("TRG_VERSION_CODE").getOrElse("3").toInteger()
+        versionName providers.gradleProperty("TRG_VERSION_NAME").getOrElse("1.0.2")
 
         ndk {
             // TRG Studio targets current Android phones/tablets; avoid bundling unused 32-bit and emulator binaries.
