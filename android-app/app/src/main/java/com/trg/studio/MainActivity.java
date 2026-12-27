@@ -2827,12 +2827,12 @@ public final class MainActivity extends Activity {
                     }
                     output.getFD().sync();
                 }
-                android.content.pm.PackageInfo archive = getPackageManager().getPackageArchiveInfo(
-                        apkFile.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
+                android.content.pm.PackageInfo archive = getPackageManager().getPackageArchiveInfo(apkFile.getAbsolutePath(), 0);
                 if (archive == null || !getPackageName().equals(archive.packageName))
                     throw new IOException("Downloaded file is not a valid TRG Studio APK.");
-                long installedVersion = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
-                long offeredVersion = archive.getLongVersionCode();
+                android.content.pm.PackageInfo installedInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+                long installedVersion = Build.VERSION.SDK_INT >= 28 ? installedInfo.getLongVersionCode() : installedInfo.versionCode;
+                long offeredVersion = Build.VERSION.SDK_INT >= 28 ? archive.getLongVersionCode() : archive.versionCode;
                 if (offeredVersion <= installedVersion)
                     throw new IOException("The release APK is not newer than the installed version.");
                 PackageInstaller installer = getPackageManager().getPackageInstaller();
@@ -3520,8 +3520,6 @@ public final class MainActivity extends Activity {
                 break;
             case "check_interpreter_updates":
                 checkForInterpreterUpdates();
-                break;            case "vm_run":
-                runBytecode(true);
                 break;
             case "code":
                 showCodeScreen();
@@ -3803,13 +3801,12 @@ public final class MainActivity extends Activity {
                 "EXPORT SOURCE", "CREATE TRGPACK", "FULL-SCREEN PREVIEW",
                 "COMMAND DICTIONARY", "EDITOR SETTINGS", "WORKSPACE MODE SETTINGS",
                 "PROJECT MANAGER", "GIT WORKSPACE", "DEBUG CODE",
-                "COMPILE BYTECODE", "RUN BYTECODE", "CHECK FOR INTERPRETER UPDATES"                "COMPILE BYTECODE", "RUN BYTECODE"
+                "COMPILE BYTECODE", "RUN BYTECODE", "CHECK FOR INTERPRETER UPDATES"
         };
         final String[] actions = {
                 "run", "code", "example", "import", "export", "package",
                 "preview", "dictionary", "settings", "workspace_settings",
-                "project", "git", "debug", "vm_compile", "vm_run", "check_interpreter_updates"                "preview", "dictionary", "settings", "workspace_settings",
-                "project", "git", "debug", "vm_compile", "vm_run"
+                "project", "git", "debug", "vm_compile", "vm_run", "check_interpreter_updates"
         };
         Dialog dialog = new Dialog(this);
         studioMenuDialog = dialog;
