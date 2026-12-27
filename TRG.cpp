@@ -16034,8 +16034,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 task.uiMode = uiMode;
                 everyTasks.push_back(task);
                 appendOutput(cmd == "at"
-                    ? "Scheduled code at " + trim(valueFor(tokens[1], variables)) + ".\\r\\n"
-                    : "Scheduled repeating code every " + std::to_string(intervalUs / 1000.0) + " ms.\\r\\n");
+                    ? "Scheduled code at " + trim(valueFor(tokens[1], variables)) + ".\r\n"
+                    : "Scheduled repeating code every " + std::to_string(intervalUs / 1000.0) + " ms.\r\n");
             } else if (cmd == "if") {
                 const auto conditionFromHeader = [](const std::string& header, const std::string& keyword) {
                     std::string condition = trim(header.substr(keyword.size()));
