@@ -455,6 +455,19 @@ struct EveryTask {
     bool uiMode = false;
 };
 
+// While a scheduled sync group is being stepped, every nested loop is
+// cooperative: it gets one pass per scheduler tick rather than blocking the UI.
+thread_local bool trgSyncTickMode = false;
+struct TrgSyncTickGuard {
+    bool previous;
+    explicit TrgSyncTickGuard(bool enabled = true) : previous(trgSyncTickMode) {
+        trgSyncTickMode = enabled;
+    }
+    ~TrgSyncTickGuard() { trgSyncTickMode = previous; }
+    TrgSyncTickGuard(const TrgSyncTickGuard&) = delete;
+    TrgSyncTickGuard& operator=(const TrgSyncTickGuard&) = delete;
+};
+
 struct CollisionWatch { std::string first; std::string second; std::string result; };
 
 struct PhysicsBody {
@@ -810,6 +823,9 @@ struct UiAnimation {
 
 struct UiButton {
     std::string name;
+    // Stable identity of the source declaration, so frame-driven UI code
+    // updates its button instead of creating another copy every tick.
+    std::string sourceKey;
     std::string group;
     std::string parent;
     std::string label;
@@ -1245,7 +1261,8 @@ trg::ui::WidgetTree buildSharedUiTree() {
     trg::ui::WidgetTree tree;
     auto add = [&](trg::ui::Widget widget) {
         if (widget.name.empty()) return;
-        if (widget.label.empty()) widget.label = widget.name;
+        if (widget.label.empty() && widget.type != trg::ui::WidgetType::Button)
+            widget.label = widget.name;
         std::string ignored;
         tree.upsert(std::move(widget), &ignored);
     };
@@ -2421,8 +2438,6 @@ public:
     static std::vector<std::string> tokenize(const std::string& source);
 };
 
-}
-
 bool validName(const std::string& name) {
     if (name.empty()) return false;
     if (!(std::isalpha(static_cast<unsigned char>(name[0])) || name[0] == '_')) return false;
@@ -2655,8 +2670,6 @@ std::vector<std::string> TrgLexer::tokenize(const std::string& source) {
 
 std::vector<std::string> tokenize(const std::string& source) {
     return TrgLexer::tokenize(source);
-}
-
 }
 
 std::string interpolateTemplate(const std::string& source, const Vars& variables) {
@@ -8057,7 +8070,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     }
                     if(op=="text_reverse_lines"){
                         if(tokens.size()!=3){reportError(i+1,"use "+cmd+" TEXT RESULT");continue;}
-                        auto lines=splitValues(value,"\\n");std::reverse(lines.begin(),lines.end());std::string out;for(const auto& line:lines){if(!out.empty())out+='\\n';out+=line;}writeWord(out);continue;
+                        auto lines=splitValues(value,"\\n");std::reverse(lines.begin(),lines.end());std::string out;for(const auto& line:lines){if(!out.empty())out+='\n';out+=line;}writeWord(out);continue;
                     }
                     if(op=="text_pad_center"){
                         if(tokens.size()!=5){reportError(i+1,"use "+cmd+" TEXT WIDTH FILL RESULT");continue;}
@@ -9315,7 +9328,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (button != uiButtons.end() && (property == "label" || property == "text")) { button->label = raw; continue; }
             if (property == "visible" || property == "show") {
-                const bool visible = lower(raw) == "true" || lower(raw) == "yes" || raw == "1";
+                const std::string flag = lower(raw);
+                if (flag != "true" && flag != "false" && flag != "yes" &&
+                    flag != "no" && flag != "1" && flag != "0") {
+                    reportError(i + 1, "visible must be true or false", raw);
+                    continue;
+                }
+                const bool visible = flag == "true" || flag == "yes" || flag == "1";
                 if (block != uiBlocks.end()) block->visible = visible;
                 else if (sprite != uiSprites.end()) sprite->visible = visible;
                 else if (button != uiButtons.end()) button->visible = visible;
@@ -9338,7 +9357,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else text->align = value;
                 continue;
             }
-            if (property == "edges" || property == "shape") {
+            if (property == "shape" && block != uiBlocks.end()) {
+                const std::string shape = lower(raw);
+                if (shape != "square" && shape != "rect" && shape != "circle" &&
+                    shape != "triangle" && shape != "pentagon" && shape != "hexagon" &&
+                    shape != "star") {
+                    reportError(i + 1, "block shape must be square, circle, triangle, pentagon, hexagon, or star", raw);
+                    continue;
+                }
+                block->shape = shape == "rect" ? "square" : shape;
+                block->cornerRadius = 0;
+                continue;
+            }
+            if (property == "edges" || (property == "shape" && button != uiButtons.end())) {
                 if (lower(raw) != "square" && lower(raw) != "round" && lower(raw) != "rounded") {
                     reportError(i + 1, "UI edges must be round or square", raw); continue;
                 }
@@ -9402,13 +9433,46 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             if (button != uiButtons.end() && property == "bold") { button->textBold = lower(raw) == "true" || raw == "1"; continue; }
+            if (property == "angle" || property == "rotation") {
+                double number = 0;
+                if (block == uiBlocks.end() || !parseNumber(raw, number) || !std::isfinite(number)) {
+                    reportError(i + 1, "angle/rotation needs a block and a finite number", raw);
+                    continue;
+                }
+                block->angle = number;
+                continue;
+            }
+            if (property == "scale_x" || property == "scale_y") {
+                double number = 0;
+                if (block == uiBlocks.end() || !parseNumber(raw, number) ||
+                    !std::isfinite(number) || number <= 0 || number > 100) {
+                    reportError(i + 1, "scale_x/scale_y needs a block and a value greater than 0 and no greater than 100", raw);
+                    continue;
+                }
+                if (property == "scale_x") block->visualScaleX = number;
+                else block->visualScaleY = number;
+                continue;
+            }
+            if (property == "z") {
+                double number = 0;
+                if (block == uiBlocks.end() || !parseNumber(raw, number) || !std::isfinite(number)) {
+                    reportError(i + 1, "z needs a block and a finite number", raw);
+                    continue;
+                }
+                block->z = static_cast<int>(number);
+                continue;
+            }
             if (property == "x" || property == "y" || property == "w" || property == "h" || property == "radius") {
                 double number = 0;
                 const bool relative = raw.size() > 1 && (raw[0] == '+' || raw[0] == '-');
                 if (!(property == "x" ? parseUiMeasurement(raw, 0, number) :
                       property == "y" ? parseUiMeasurement(raw, 1, number) :
-                      parseUiMeasurement(raw, property == "w" ? 0 : 1, number))) {
-                    reportError(i + 1, "UI position and size need a number, px, or s measurement", raw); continue;
+                      parseUiMeasurement(raw, property == "w" ? 0 : 1, number)) ||
+                    !std::isfinite(number)) {
+                    reportError(i + 1, "UI position and size need a finite number, px, or s measurement", raw); continue;
+                }
+                if ((property == "w" || property == "h") && number <= 0) {
+                    reportError(i + 1, "UI width and height must be positive", raw); continue;
                 }
                 if (block != uiBlocks.end()) {
                     if (property == "x") block->x = relative ? block->x + number : number;
@@ -9435,6 +9499,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 refreshCollisionWatches(variables, types);
                 continue;
             }
+            reportError(i + 1, "unknown or unsupported UI object property", property);
+            continue;
         }
         if (tokens.size() == 3 && std::any_of(uiButtons.begin(), uiButtons.end(),
                 [&](const UiButton& button) { return button.name == tokens[0]; })) {
@@ -15541,48 +15607,33 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
             if (cmd == "sync") {
-                // sync is a cooperative frame scheduler: each direct child while
-                // becomes an independent task, stepped once per UI frame.
-                std::size_t child = open + 1;
-                std::size_t scheduled = 0;
-                while (child < close) {
-                    const std::string childLine = trim(program[child]);
-                    if (childLine.empty() || tokenize(childLine).empty()) {
-                        ++child;
-                        continue;
+                if (trgSyncTickMode) {
+                    // Inside a scheduled tick, sync is a parallel/cooperative
+                    // group: execute every child once, including nested branches.
+                    Flow syncFlow;
+                    executeBlock(program, open + 1, close, variables, types, defaults,
+                                 syncFlow, manualMode, uiMode, blockIndex);
+                    if (syncFlow.stopped) { flow.stopped = true; return; }
+                    if (syncFlow.returned) {
+                        flow.returned = true;
+                        flow.returnValue = syncFlow.returnValue;
+                        return;
                     }
-                    const std::string childCommand = lower(childLine.substr(0, childLine.find_first_of(" \t(")));
-                    if (childCommand != "while") {
-                        reportError(child + 1, "sync currently accepts while blocks; put each repeating section in its own while block");
-                        break;
-                    }
-                    std::size_t childOpen = 0, childClose = 0;
-                    if (!findBlock(program, child, close, childOpen, childClose, blockIndex)) {
-                        reportError(child + 1, "sync while block is missing its closing )");
-                        break;
-                    }
-                    std::string condition = trim(childLine.substr(std::string("while").size()));
-                    if (!condition.empty() && condition.back() == '(')
-                        condition = trim(condition.substr(0, condition.size() - 1));
-                    if (condition.empty()) {
-                        reportError(child + 1, "sync while needs a condition");
-                        break;
-                    }
+                    if (syncFlow.broke) { flow.broke = true; return; }
+                    if (syncFlow.continued) { flow.continued = true; return; }
+                } else {
+                    // A standalone sync is one scheduler task containing the
+                    // entire group, not a fresh set of child tasks per frame.
                     EveryTask task;
-                    task.condition = condition;
-                    task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(childOpen + 1),
-                                     program.begin() + static_cast<std::ptrdiff_t>(childClose));
+                    task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(open + 1),
+                                     program.begin() + static_cast<std::ptrdiff_t>(close));
                     task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
                     task.interval = std::chrono::milliseconds(16);
                     task.nextRun = std::chrono::steady_clock::now();
                     task.manualMode = manualMode;
                     task.uiMode = uiMode;
                     everyTasks.push_back(std::move(task));
-                    ++scheduled;
-                    child = childClose + 1;
                 }
-                if (scheduled == 0)
-                    reportError(i + 1, "sync needs at least one while block");
                 i = close;
                 continue;
             }
@@ -15716,7 +15767,9 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     continue;
                 }
                 const std::uint64_t repeatCount = static_cast<std::uint64_t>(requestedCount);
-                for (std::uint64_t iteration = 0; iteration < repeatCount; ++iteration) {
+                const std::uint64_t effectiveRepeatCount = trgSyncTickMode
+                    ? std::min<std::uint64_t>(repeatCount, 1) : repeatCount;
+                for (std::uint64_t iteration = 0; iteration < effectiveRepeatCount; ++iteration) {
 #ifdef __ANDROID__
                     if (androidStopRequested.load()) { flow.stopped = true; return; }
 #endif
@@ -15870,8 +15923,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 const auto previousType = types.find(itemName);
                 const bool hadPreviousType = previousType != types.end();
                 const std::string savedType = hadPreviousType ? previousType->second : "";
+                bool syncItemExecuted = false;
                 for (const auto& item : items) {
+                    if (trgSyncTickMode && syncItemExecuted) break;
                     if (!item) continue;
+                    syncItemExecuted = true;
                     variables[itemName] = *item;
                     types[itemName] = runtimeTypeName(*item);
                     Flow iteration;
@@ -15892,6 +15948,21 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 else types.erase(itemName);
                 if (flow.stopped || flow.returned) return;
             } else if (cmd == "every") {
+                if (trgSyncTickMode) {
+                    Flow everyFlow;
+                    executeBlock(program, open + 1, close, variables, types, defaults,
+                                 everyFlow, manualMode, uiMode, blockIndex);
+                    if (everyFlow.stopped) { flow.stopped = true; return; }
+                    if (everyFlow.returned) {
+                        flow.returned = true;
+                        flow.returnValue = everyFlow.returnValue;
+                        return;
+                    }
+                    if (everyFlow.broke) { flow.broke = true; return; }
+                    if (everyFlow.continued) { flow.continued = true; return; }
+                    i = close;
+                    continue;
+                }
                 long long interval = 0;
                 if (tokens.size() < 2 || !parseDurationMilliseconds(valueFor(tokens[1], variables), interval) || interval <= 0) {
                     reportError(i + 1, "use every 1s ( ... ) or every 100ms ( ... )");
@@ -15959,8 +16030,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     Flow inner;
                     executeBlock(program, open + 1, close, variables, types, defaults, inner, manualMode, uiMode, blockIndex);
                     if (inner.stopped) { flow.stopped = true; return; }
-                if (inner.returned) { flow.returned = true; flow.returnValue = inner.returnValue; return; }
+                    if (inner.returned) { flow.returned = true; flow.returnValue = inner.returnValue; return; }
                     if (inner.broke) break;
+                    // In sync mode a while is a cooperative child loop: exactly
+                    // one iteration per parent tick, even when deeply nested.
+                    if (trgSyncTickMode) break;
 #ifdef _WIN32
                     if (controlsEnabled) Sleep(10);
 #elif defined(__ANDROID__)
@@ -17511,6 +17585,15 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             }
             const bool hasBody = headerHasBlock && findBlock(program, i, end, open, close, blockIndex);
             UiButton button;
+            std::string buttonSourceIdentity = currentUiGroup + "\\n" +
+                std::to_string(i) + "\\n" + buttonHeader;
+            for (const std::string& sourceLine : program) {
+                buttonSourceIdentity += "\\n";
+                buttonSourceIdentity += sourceLine;
+            }
+            button.sourceKey = std::to_string(std::hash<std::string>{}(buttonSourceIdentity));
+            const auto existingSourceButton = std::find_if(uiButtons.begin(), uiButtons.end(),
+                [&](const UiButton& item) { return item.sourceKey == button.sourceKey; });
             button.group = currentUiGroup;
             button.manualMode = manualMode;
             button.color = "#FFFFFFFF";
@@ -17520,10 +17603,14 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             const std::size_t buttonHeaderEnd =
                 !tokens.empty() && (tokens.back() == "(" || tokens.back() == "{")
                     ? tokens.size() - 1 : tokens.size();
-            // Short form: button "Visible label" ( ... ). A single header
-            // argument is the label; named properties keep their key/value form.
+            // A quoted first argument is the visible label shorthand:
+            // button "Play" [x 10 y 5 ...]. An unquoted word is never a
+            // positional name or label; names are only supplied with name NAME.
             std::size_t propertyStart = 1;
-            if (buttonHeaderEnd == 2) {
+            std::size_t firstArgument = buttonHeader.find_first_not_of(" \t", 6);
+            const bool firstArgumentQuoted = firstArgument != std::string::npos &&
+                buttonHeader[firstArgument] == '"';
+            if (buttonHeaderEnd > 1 && firstArgumentQuoted) {
                 button.label = valueFor(tokens[1], variables);
                 propertyStart = 2;
             }
@@ -17656,14 +17743,14 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 a = valueIndex + 1;
             }
             if (button.name.empty()) {
-                do {
-                    button.name = "button_" + std::to_string(uiAutoNameCounter++);
-                } while (std::any_of(uiButtons.begin(), uiButtons.end(),
-                    [&](const UiButton& item) { return item.name == button.name; }));
-            }
-            if (button.label.empty()) {
-                reportError(i + 1, "button label is required");
-                validButton = false;
+                if (existingSourceButton != uiButtons.end()) {
+                    button.name = existingSourceButton->name;
+                } else {
+                    do {
+                        button.name = "button_" + std::to_string(uiAutoNameCounter++);
+                    } while (std::any_of(uiButtons.begin(), uiButtons.end(),
+                        [&](const UiButton& item) { return item.name == button.name; }));
+                }
             }
             if (!validName(button.name)) {
                 reportError(i + 1, "button name must be a valid identifier", button.name);
@@ -17678,7 +17765,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (!hasX) button.x = 5.0 + static_cast<double>(flowIndex % 4) * 23.0;
             if (!hasY) button.y = 100.0 - (5.0 + static_cast<double>(flowIndex / 4) * 13.0) - button.height;
             button.autoLayout = !(hasX || hasY);
-            if (std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == button.name; })) {
+            if (std::any_of(uiButtons.begin(), uiButtons.end(),
+                [&](const UiButton& item) {
+                    return item.name == button.name &&
+                        (existingSourceButton == uiButtons.end() || &item != &*existingSourceButton);
+                })) {
                 reportError(i + 1, "duplicate button name", button.name);
                 if (hasBody) i = close;
                 continue;
@@ -17687,7 +17778,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 button.body.assign(program.begin() + static_cast<std::ptrdiff_t>(open + 1), program.begin() + static_cast<std::ptrdiff_t>(close));
                 button.blockIndex = std::make_shared<ProgramBlockIndex>(button.body);
             }
-            uiButtons.push_back(std::move(button));
+            if (existingSourceButton != uiButtons.end()) {
+                *existingSourceButton = std::move(button);
+            } else {
+                uiButtons.push_back(std::move(button));
+            }
             if (hasBody) i = close;
             continue;
         }
@@ -18195,7 +18290,45 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         if (cmd == "block" || cmd == "background") {
             if (!uiMode) { reportError(i + 1, cmd + " needs add (ui)"); continue; }
             const bool isBackground = cmd == "background";
+            // Accept property pairs on indented continuation lines as well as
+            // on the block declaration itself.
+            std::vector<std::string> blockTokens = tokens;
+            std::vector<std::size_t> blockTokenLines(blockTokens.size(), i);
+            std::size_t lastBlockPropertyLine = i;
+            const auto isBlockProperty = [](const std::string& rawKey) {
+                const std::string key = lower(rawKey);
+                return key == "name" || key == "label" || key == "noclip" ||
+                    key == "no_clip" || key == "parent" || key == "anchor_left" ||
+                    key == "anchor_right" || key == "anchor_top" || key == "anchor_bottom" ||
+                    key == "color" || key == "opacity" || key == "edges" || key == "shape" ||
+                    key == "glow" || key == "grid" || key == "grid_color" ||
+                    key == "gradient" || key == "gradient_angle" || key == "shadow" ||
+                    key == "shadow_blur" || key == "shadow_x" || key == "shadow_y" ||
+                    key == "radius" || key == "z" || key == "x" || key == "y" ||
+                    key == "w" || key == "h" || key == "angle" || key == "rotation" ||
+                    key == "scale_x" || key == "scale_y" || key == "visible" || key == "size";
+            };
+            while (lastBlockPropertyLine + 1 < end) {
+                const auto continuation = tokenize(program[lastBlockPropertyLine + 1]);
+                if (continuation.empty() || !isBlockProperty(continuation.front())) break;
+                // Do not swallow a new typed declaration such as
+                // color accent = #7043BE as if it were a block property.
+                if (continuation.size() >= 2 && continuation[1] == "=") break;
+                if (continuation.size() >= 3 && continuation[2] == "=") break;
+                blockTokens.insert(blockTokens.end(), continuation.begin(), continuation.end());
+                blockTokenLines.insert(blockTokenLines.end(), continuation.size(), lastBlockPropertyLine + 1);
+                ++lastBlockPropertyLine;
+            }
+            if (blockTokens.size() % 2 == 0) {
+                reportError(lastBlockPropertyLine + 1,
+                    "block properties must be complete key/value pairs",
+                    blockTokens.empty() ? std::string() : blockTokens.back());
+                i = lastBlockPropertyLine;
+                continue;
+            }
             UiBlock block;
+            bool explicitScaleX = false;
+            bool explicitScaleY = false;
             block.group = currentUiGroup;
             if (isBackground) {
                 block.z = -100;
@@ -18206,30 +18339,38 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 block.color = "#FFFFFFFF";
             }
             bool validBlock = true;
-            for (std::size_t a = 1; a + 1 < tokens.size(); a += 2) {
-                const std::string key = lower(tokens[a]);
-                const std::string value = valueFor(tokens[a + 1], variables);
+            for (std::size_t a = 1; a + 1 < blockTokens.size(); a += 2) {
+                const std::string key = lower(blockTokens[a]);
+                const std::string value = valueFor(blockTokens[a + 1], variables);
+                const std::size_t propertyLine = blockTokenLines[a];
                 double number = 0;
                 if (key == "name") block.name = value;
                 else if (key == "label") block.label = value;
                 else if (key == "noclip" || key == "no_clip") {
                     const std::string flag = lower(value);
                     if (flag != "true" && flag != "false" && flag != "1" && flag != "0") {
-                        reportError(i + 1, "noclip must be true or false", value); validBlock = false; break;
+                        reportError(propertyLine + 1, "noclip must be true or false", value); validBlock = false; break;
                     }
                     block.noClip = flag == "true" || flag == "1";
                 }
                 else if (key == "parent") block.parent = value;
                 else if (key == "anchor_left" || key == "anchor_right" || key == "anchor_top" || key == "anchor_bottom") {
-                    if (!parseUiMeasurement(value, (key == "anchor_left" || key == "anchor_right") ? 0 : 1, number) || number < 0) { reportError(i + 1, "anchor offsets must be non-negative screen measurements", value); validBlock = false; break; }
+                    if (!parseUiMeasurement(value, (key == "anchor_left" || key == "anchor_right") ? 0 : 1, number) || number < 0) { reportError(propertyLine + 1, "anchor offsets must be non-negative screen measurements", value); validBlock = false; break; }
                     if (key == "anchor_left") { block.anchorLeft = true; block.anchorLeftOffset = number; }
                     else if (key == "anchor_right") { block.anchorRight = true; block.anchorRightOffset = number; }
                     else if (key == "anchor_top") { block.anchorTop = true; block.anchorTopOffset = number; }
                     else { block.anchorBottom = true; block.anchorBottomOffset = number; }
                 }
-                else if (key == "color") block.color = value;
+                else if (key == "color") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(value, red, green, blue)) {
+                        reportError(propertyLine + 1, "block color must be a valid color value or color variable", value);
+                        validBlock = false; break;
+                    }
+                    block.color = value;
+                }
                 else if (key == "opacity") {
-                    if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(i + 1, "block opacity must be between 0 and 1", value); validBlock = false; break; }
+                    if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(propertyLine + 1, "block opacity must be between 0 and 1", value); validBlock = false; break; }
                     block.opacity = number;
                 }
                 else if (key == "edges" || key == "shape") {
@@ -18241,68 +18382,110 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         else if (edge == "pentagon") block.shape = "pentagon";
                         else if (edge == "hexagon") block.shape = "hexagon";
                         else if (edge == "star") block.shape = "star";
-                        else { reportError(i + 1, "block shape must be square, circle, triangle, pentagon, hexagon, or star", value); validBlock = false; break; }
+                        else { reportError(propertyLine + 1, "block shape must be square, circle, triangle, pentagon, hexagon, or star", value); validBlock = false; break; }
                         block.cornerRadius = 0;
                     } else {
                         if (edge == "round" || edge == "rounded") block.cornerRadius = 10;
                         else if (edge == "square") block.cornerRadius = 0;
-                        else { reportError(i + 1, "block edges must be round or square", value); validBlock = false; break; }
+                        else { reportError(propertyLine + 1, "block edges must be round or square", value); validBlock = false; break; }
                     }
                 } else if (key == "glow") {
                     // glow COLOR INTENSITY
                     block.glowColor = value;
-                    if (a + 3 < tokens.size()) {
-                        if (!parseNumber(tokens[a + 3], number)) { reportError(i + 1, "glow needs intensity number", tokens[a + 3]); validBlock = false; break; }
+                    if (a + 3 < blockTokens.size()) {
+                        if (!parseNumber(blockTokens[a + 3], number)) { reportError(blockTokenLines[a + 3] + 1, "glow needs intensity number", blockTokens[a + 3]); validBlock = false; break; }
                         block.glowIntensity = number;
                         a += 2; // skip intensity value
                     } else {
                         block.glowIntensity = 0.5;
                     }
                 } else if (key == "grid") {
-                    if (!parseUiMeasurement(value, 2, number) || number <= 0 || number > 50) { reportError(i + 1, "block grid spacing must be positive and no greater than 50 screen units", value); validBlock = false; break; }
+                    if (!parseUiMeasurement(value, 2, number) || number <= 0 || number > 50) { reportError(propertyLine + 1, "block grid spacing must be positive and no greater than 50 screen units", value); validBlock = false; break; }
                     block.gridSize = number;
                 } else if (key == "grid_color") {
                     unsigned red = 0, green = 0, blue = 0;
-                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block grid_color needs a valid color", value); validBlock = false; break; }
+                    if (!parseColor(value, red, green, blue)) { reportError(propertyLine + 1, "block grid_color needs a valid color", value); validBlock = false; break; }
                     block.gridColor = value;
                 } else if (key == "gradient") {
                     unsigned red = 0, green = 0, blue = 0;
-                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block gradient needs a valid color", value); validBlock = false; break; }
+                    if (!parseColor(value, red, green, blue)) { reportError(propertyLine + 1, "block gradient needs a valid color", value); validBlock = false; break; }
                     block.gradientColor = value;
                 } else if (key == "gradient_angle") {
-                    if (!parseNumber(value, number)) { reportError(i + 1, "gradient angle must be numeric", value); validBlock = false; break; }
+                    if (!parseNumber(value, number)) { reportError(propertyLine + 1, "gradient angle must be numeric", value); validBlock = false; break; }
                     block.gradientAngle = number;
                 } else if (key == "shadow") {
                     unsigned red = 0, green = 0, blue = 0;
-                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block shadow needs a valid color", value); validBlock = false; break; }
+                    if (!parseColor(value, red, green, blue)) { reportError(propertyLine + 1, "block shadow needs a valid color", value); validBlock = false; break; }
                     block.shadowColor = value;
                 } else if (key == "shadow_blur") {
-                    if (!parseNumber(value, number) || number < 0 || number > 100) { reportError(i + 1, "shadow blur must be from 0 to 100", value); validBlock = false; break; }
+                    if (!parseNumber(value, number) || number < 0 || number > 100) { reportError(propertyLine + 1, "shadow blur must be from 0 to 100", value); validBlock = false; break; }
                     block.shadowBlur = number;
                 } else if (key == "shadow_x") {
-                    if (!parseNumber(value, number) || std::abs(number) > 100) { reportError(i + 1, "shadow x offset must be from -100 to 100", value); validBlock = false; break; }
+                    if (!parseNumber(value, number) || std::abs(number) > 100) { reportError(propertyLine + 1, "shadow x offset must be from -100 to 100", value); validBlock = false; break; }
                     block.shadowX = number;
                 } else if (key == "shadow_y") {
-                    if (!parseNumber(value, number) || std::abs(number) > 100) { reportError(i + 1, "shadow y offset must be from -100 to 100", value); validBlock = false; break; }
+                    if (!parseNumber(value, number) || std::abs(number) > 100) { reportError(propertyLine + 1, "shadow y offset must be from -100 to 100", value); validBlock = false; break; }
                     block.shadowY = number;
                 } else if (key == "radius") {
-                    if (!parseNumber(value, number) || number < 0) { reportError(i + 1, "block radius must be zero or more", value); validBlock = false; break; }
+                    if (!parseNumber(value, number) || number < 0) { reportError(propertyLine + 1, "block radius must be zero or more", value); validBlock = false; break; }
                     block.cornerRadius = number;
+                } else if (key == "angle" || key == "rotation") {
+                    if (!parseNumber(value, number) || !std::isfinite(number)) {
+                        reportError(propertyLine + 1, "block angle must be a finite number", value);
+                        validBlock = false; break;
+                    }
+                    block.angle = number;
+                } else if (key == "scale_x" || key == "scale_y") {
+                    if (!parseNumber(value, number) || !std::isfinite(number) || number <= 0 || number > 100) {
+                        reportError(propertyLine + 1, "block scale must be greater than 0 and no greater than 100", value);
+                        validBlock = false; break;
+                    }
+                    if (key == "scale_x") {
+                        block.visualScaleX = number;
+                        explicitScaleX = true;
+                    } else {
+                        block.visualScaleY = number;
+                        explicitScaleY = true;
+                    }
+                } else if (key == "visible") {
+                    const std::string flag = lower(value);
+                    if (flag != "true" && flag != "false" && flag != "1" && flag != "0") {
+                        reportError(propertyLine + 1, "block visible must be true or false", value);
+                        validBlock = false; break;
+                    }
+                    block.visible = flag == "true" || flag == "1";
+                } else if (key == "size") {
+                    if (!parseUiMeasurement(value, 2, number) || number <= 0) {
+                        reportError(propertyLine + 1, "block size must be a positive screen measurement", value);
+                        validBlock = false; break;
+                    }
+                    const double shortSide = static_cast<double>(std::max(1,
+                        std::min(trgScreenWidth, trgScreenHeight)));
+                    block.width = number * shortSide / static_cast<double>(std::max(1, trgScreenWidth));
+                    block.height = number * shortSide / static_cast<double>(std::max(1, trgScreenHeight));
                 } else if (key == "z" || key == "x" || key == "y" ||
                            key == "h" || key == "w") {
                     if (lower(value) == "auto" && key != "z") continue;
                     if (!(key == "z" ? parseNumber(value, number) :
-                          parseUiMeasurement(value, key == "x" || key == "w" ? 0 : 1, number))) {
-                        reportError(i + 1, "invalid block coordinate or measurement", value); validBlock = false; break;
+                          parseUiMeasurement(value, key == "x" || key == "w" ? 0 : 1, number)) ||
+                        !std::isfinite(number)) {
+                        reportError(propertyLine + 1, "invalid block coordinate or measurement", value);
+                        validBlock = false; break;
                     }
                     if (key == "z") block.z = static_cast<int>(number);
                     else if (key == "x") block.x = number;
                     else if (key == "y") block.y = number;
                     else if (key == "h") block.height = number;
                     else block.width = number;
-                } else { reportError(i + 1, "unknown block property", key); validBlock = false; break; }
+                } else { reportError(propertyLine + 1, "unknown block property", key); validBlock = false; break; }
             }
-            if (!validBlock) continue;
+            if (!validBlock) { i = lastBlockPropertyLine; continue; }
+            if (block.width <= 0 || block.height <= 0 ||
+                !std::isfinite(block.width) || !std::isfinite(block.height)) {
+                reportError(lastBlockPropertyLine + 1, "block width and height must be positive measurements", block.name);
+                i = lastBlockPropertyLine;
+                continue;
+            }
             // A name is optional for simple visual blocks. Generate a stable unique
             // runtime name so unnamed blocks render and can still be targeted later.
             if (block.name.empty()) {
@@ -18312,19 +18495,17 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 } while (std::any_of(uiBlocks.begin(), uiBlocks.end(),
                     [&](const UiBlock& item) { return item.name == block.name; }));
             }
-            unsigned red = 0, green = 0, blue = 0;
-            if (!parseColor(block.color, red, green, blue)) {
-                reportError(i + 1, "block color must be a color variable or #RRGGBB value", block.color);
-                continue;
-            }
             const auto existing = std::find_if(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == block.name; });
             if (existing != uiBlocks.end()) {
-                // Re-declaring a named block updates it in place. This makes
-                // frame-driven sync loops safe without accumulating duplicates.
+                // Keep transient render/animation scale while refreshing the
+                // declared geometry and style from a frame-driven block line.
+                if (!explicitScaleX) block.visualScaleX = existing->visualScaleX;
+                if (!explicitScaleY) block.visualScaleY = existing->visualScaleY;
                 *existing = block;
             } else {
                 uiBlocks.push_back(block);
             }
+            i = lastBlockPropertyLine;
             continue;
         }
         if (cmd == "image" || cmd == "sprite") {
@@ -20764,8 +20945,11 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             }
             refreshCollisionWatches(uiVariables, uiTypes);
             Flow taskFlow;
-            executeBlock(task.body, 0, task.body.size(), uiVariables, uiTypes,
-                         uiDefaults, taskFlow, task.manualMode, task.uiMode, task.blockIndex.get());
+            {
+                TrgSyncTickGuard syncTickGuard;
+                executeBlock(task.body, 0, task.body.size(), uiVariables, uiTypes,
+                             uiDefaults, taskFlow, task.manualMode, task.uiMode, task.blockIndex.get());
+            }
             taskExecuted = true;
             if (taskFlow.stopped) { everyTasks.clear(); break; }
             // A scheduled while ends on break or return; sibling sync tasks remain active.
@@ -22624,8 +22808,6 @@ int main(int argc, char** argv) {
 #endif
 #endif
 #endif
-
-
 
 // ============================================================================
 // FILE: EditorSources.h
