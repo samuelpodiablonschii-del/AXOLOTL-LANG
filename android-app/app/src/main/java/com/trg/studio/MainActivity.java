@@ -850,6 +850,11 @@ public final class MainActivity extends Activity {
                     0, MeasureSpec.UNSPECIFIED);
             super.onMeasure(widthMeasureSpec, unboundedHeight);
         }
+        @Override
+        protected void onSelectionChanged(int selStart, int selEnd) {
+            super.onSelectionChanged(selStart, selEnd);
+            if (editor == this) scheduleTrgConnectCursor();
+        }
         // Let the outer ScrollView own vertical gestures. EditText remains
         // responsible for cursor taps and text selection, but must not capture
         // a vertical drag and strand the outer scroller.
