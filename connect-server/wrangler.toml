@@ -9,3 +9,11 @@ class_name = "TrgConnectRoom"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TrgConnectRoom"]
+
+[[durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "TrgConnectDirectory"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["TrgConnectDirectory"]
