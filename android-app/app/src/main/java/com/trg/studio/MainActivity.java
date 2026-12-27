@@ -850,11 +850,6 @@ public final class MainActivity extends Activity {
                     0, MeasureSpec.UNSPECIFIED);
             super.onMeasure(widthMeasureSpec, unboundedHeight);
         }
-        @Override
-        protected void onSelectionChanged(int selStart, int selEnd) {
-            super.onSelectionChanged(selStart, selEnd);
-            if (editor == this) scheduleTrgConnectCursor();
-        }
         // Let the outer ScrollView own vertical gestures. EditText remains
         // responsible for cursor taps and text selection, but must not capture
         // a vertical drag and strand the outer scroller.
@@ -876,6 +871,7 @@ public final class MainActivity extends Activity {
         }
         @Override protected void onSelectionChanged(int selStart, int selEnd) {
             super.onSelectionChanged(selStart, selEnd);
+            if (editor == this) scheduleTrgConnectCursor();
             // Refresh completions when the caret moves or the user taps another line,
             // not only after characters are inserted.
             if (editor == this && hasFocus() && !formattingEditor) {
@@ -2958,6 +2954,71 @@ public final class MainActivity extends Activity {
         trgConnectHandler.postDelayed(trgConnectCursorRunnable, 70);
     }
 
+    // Keep the same document line at the top of the viewport when a remote
+    // edit inserts or removes lines above the collaborator's current view.
+    private int trgConnectMapOffset(String oldText, String newText, int offset) {
+        int oldLength = oldText.length(), newLength = newText.length();
+        int prefix = 0;
+        while (prefix < oldLength && prefix < newLength
+                && oldText.charAt(prefix) == newText.charAt(prefix)) prefix++;
+        int suffix = 0;
+        while (suffix < oldLength - prefix && suffix < newLength - prefix
+                && oldText.charAt(oldLength - 1 - suffix) == newText.charAt(newLength - 1 - suffix)) suffix++;
+        int oldChangedEnd = oldLength - suffix;
+        int newChangedEnd = newLength - suffix;
+        int mapped;
+        if (offset <= prefix) mapped = offset;
+        else if (offset >= oldChangedEnd) mapped = offset + (newChangedEnd - oldChangedEnd);
+        else mapped = prefix + Math.min(offset - prefix, newChangedEnd - prefix);
+        return Math.max(0, Math.min(newLength, mapped));
+    }
+
+    private void trgConnectApplyRemoteText(String text) {
+        if (editor == null) return;
+        String oldText = editor.getText().toString();
+        int oldSelection = Math.max(0, editor.getSelectionStart());
+        int mappedSelection = trgConnectMapOffset(oldText, text, oldSelection);
+        int oldScrollY = editorScrollView == null ? 0 : editorScrollView.getScrollY();
+        int mappedTopOffset = 0;
+        int offsetWithinTopLine = 0;
+        boolean hasViewportAnchor = false;
+        android.text.Layout oldLayout = editor.getLayout();
+        if (oldLayout != null && editorScrollView != null) {
+            int textY = Math.max(0, oldScrollY - editor.getTop() - editor.getTotalPaddingTop());
+            int topLine = oldLayout.getLineForVertical(textY);
+            mappedTopOffset = trgConnectMapOffset(oldText, text,
+                    oldLayout.getLineStart(topLine));
+            offsetWithinTopLine = oldScrollY - (editor.getTop()
+                    + editor.getTotalPaddingTop() + oldLayout.getLineTop(topLine));
+            hasViewportAnchor = true;
+        }
+
+        trgConnectRemoteApplying = true;
+        try {
+            editor.setText(text);
+            editor.setSelection(Math.min(mappedSelection, editor.length()));
+        } finally {
+            trgConnectRemoteApplying = false;
+        }
+        if (hasViewportAnchor && editorScrollView != null) {
+            final int anchorOffset = mappedTopOffset;
+            final int lineOffset = offsetWithinTopLine;
+            editor.post(() -> {
+                if (editor == null || editorScrollView == null) return;
+                android.text.Layout layout = editor.getLayout();
+                if (layout == null) return;
+                int safeOffset = Math.min(anchorOffset, editor.length());
+                int line = layout.getLineForOffset(safeOffset);
+                int targetY = editor.getTop() + editor.getTotalPaddingTop()
+                        + layout.getLineTop(line) + lineOffset;
+                editorScrollView.scrollTo(0, Math.max(0, targetY));
+                drawTrgConnectCursors();
+            });
+        } else if (editorScrollView != null) {
+            editor.post(() -> editorScrollView.scrollTo(0, oldScrollY));
+        }
+    }
+
     private void trgConnectHandleMessage(String raw) {
         try {
             JSONObject packet = new JSONObject(raw);
@@ -2977,11 +3038,8 @@ public final class MainActivity extends Activity {
                     JSONObject file = new JSONObject(); file.put("type", "file"); file.put("content", text);
                     trgConnectProject.put(path, file);
                     if (path.equals(currentDocumentName)) {
-                        int cursor = editor == null ? 0 : editor.getSelectionStart();
-                        trgConnectRemoteApplying = true;
-                        if (editor != null) { editor.setText(text); editor.setSelection(Math.min(cursor, editor.length())); }
+                        if (editor != null) trgConnectApplyRemoteText(text);
                         sourceText = text; openDocuments.put(currentDocumentName, text);
-                        trgConnectRemoteApplying = false;
                         drawTrgConnectCursors();
                     }
                 }
