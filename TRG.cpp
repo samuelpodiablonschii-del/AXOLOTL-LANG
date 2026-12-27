@@ -2401,14 +2401,14 @@ std::string lower(std::string s) {
 }
 
 
-std::string stripComment(const std::string& line) {
-    bool inQuotes = false;
-    for (std::size_t i = 0; i + 1 < line.size(); ++i) {
-        if (line[i] == '\\' && inQuotes) { ++i; continue; }
-        if (line[i] == '"') inQuotes = !inQuotes;
-        else if (!inQuotes && line[i] == '/' && line[i + 1] == '/') return line.substr(0, i);
-    }
-    return line;
+
+class TrgLexer {
+public:
+    // One lexical path handles comments for every interpreter subsystem.
+    static std::string stripComments(const std::string& source);
+    static std::vector<std::string> tokenize(const std::string& source);
+};
+
 }
 
 bool validName(const std::string& name) {
@@ -2479,7 +2479,7 @@ public:
                     continue;
                 }
                 if(ch=='"' || ch=='\'') { quote=ch; continue; }
-                if(ch=='/' && column+1<line.size() && line[column+1]=='/') break;
+                if (column + 1 < line.size() && TrgLexer::stripComments(line).size() == column) break;
                 if(ch=='(' || ch=='{') stack.push_back({ch=='('?')':'}',lineNumber,column});
                 else if((ch==')' || ch=='}') && !stack.empty() && ch==stack.back().closer) {
                     const Opening opening=stack.back();
@@ -2586,7 +2586,7 @@ bool findBlock(const std::vector<std::string>& program,std::size_t start,
                 continue;
             }
             if(ch=='"' || ch=='\'') { quote=ch; continue; }
-            if(ch=='/' && i+1<line.size() && line[i+1]=='/') break;
+            if (i + 1 < line.size() && TrgLexer::stripComments(line).size() == i) break;
             if(ch=='(' || ch=='{') {
                 if(!opened) { open=close; opened=true; }
                 expectedClosers.push_back(ch=='('?')':'}');
@@ -2603,37 +2603,48 @@ Defaults standardDefaults() {
     return {{"num", "0"}, {"word", "none"}, {"color", "#FFFFFFFF"}, {"toggle", "false"}, {"unit", "0"}};
 }
 
-std::vector<std::string> tokenize(const std::string& text) {
+
+std::string TrgLexer::stripComments(const std::string& source) {
+    char quote = '\0';
+    for (std::size_t i = 0; i + 1 < source.size(); ++i) {
+        const char c = source[i];
+        if (quote != '\0') {
+            if (c == '\\' && i + 1 < source.size()) { ++i; continue; }
+            if (c == quote) quote = '\0';
+            continue;
+        }
+        if (c == '"' || c == '\'') { quote = c; continue; }
+        if (c == '/' && source[i + 1] == '/') return source.substr(0, i);
+    }
+    return source;
+}
+
+std::vector<std::string> TrgLexer::tokenize(const std::string& source) {
+    const std::string text = stripComments(source);
     std::vector<std::string> result;
     result.reserve(text.size() / 2 + 1);
     std::string token;
     token.reserve(text.size());
-    bool quoted = false;
     char quote = '\0';
     for (std::size_t i = 0; i < text.size(); ++i) {
-        const char c = text[i];
-        if (quoted) {
-            if (c == '\\' && i + 1 < text.size()) {
-                token += text[++i];
-            } else if (c == quote) {
-                quoted = false;
-            } else {
-                token += c;
-            }
-        } else if (c == '"' || c == '\'') {
-            quoted = true;
-            quote = c;
-        } else if (std::isspace(static_cast<unsigned char>(c)) || c == ',') {
-            if (!token.empty()) {
-                result.push_back(token);
-                token.clear();
-            }
-        } else {
-            token += c;
-        }
+        const char ch = text[i];
+        if (quote != '\0') {
+            if (ch == '\\' && i + 1 < text.size()) token += text[++i];
+            else if (ch == quote) quote = '\0';
+            else token += ch;
+        } else if (ch == '"' || ch == '\'') quote = ch;
+        else if (std::isspace(static_cast<unsigned char>(ch)) || ch == ',') {
+            if (!token.empty()) { result.push_back(token); token.clear(); }
+        } else token += ch;
     }
     if (!token.empty()) result.push_back(token);
     return result;
+}
+
+std::vector<std::string> tokenize(const std::string& source) {
+    return TrgLexer::tokenize(source);
+}
+
 }
 
 std::string interpolateTemplate(const std::string& source, const Vars& variables) {
@@ -4828,7 +4839,7 @@ bool fileContainsProjectDirectives(const std::filesystem::path& path) {
 
     std::string rawLine;
     while (std::getline(input, rawLine)) {
-        const std::string line = trim(stripComment(rawLine));
+        const std::string line = trim(TrgLexer::stripComments(rawLine));
         if (line.empty()) continue;
 
         if (line.size() < 3 || lower(line.substr(0, 3)) != "add") continue;
@@ -8984,8 +8995,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             for (std::size_t row = open + 1; row < close; ++row) {
                 std::string memberLine = trim(program[row]);
                 if (memberLine.empty()) continue;
-                const std::size_t comment = memberLine.find("//");
-                if (comment != std::string::npos) memberLine = trim(memberLine.substr(0, comment));
+                memberLine = trim(TrgLexer::stripComments(memberLine));
                 if (memberLine.empty()) continue;
                 if (!memberLine.empty() && memberLine.back() == ',')
                     memberLine = trim(memberLine.substr(0, memberLine.size() - 1));
@@ -15525,7 +15535,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 std::size_t scheduled = 0;
                 while (child < close) {
                     const std::string childLine = trim(program[child]);
-                    if (childLine.empty() || childLine.rfind("//", 0) == 0) {
+                    if (childLine.empty() || tokenize(childLine).empty()) {
                         ++child;
                         continue;
                     }
@@ -15585,7 +15595,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 while (branchLine < close) {
                     while (branchLine < close) {
                         const std::string candidate = trim(program[branchLine]);
-                        if (candidate.empty() || candidate.rfind("//", 0) == 0) ++branchLine;
+                        if (candidate.empty() || tokenize(candidate).empty()) ++branchLine;
                         else break;
                     }
                     if (branchLine >= close) break;
@@ -17482,7 +17492,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (!headerHasBlock) {
                 for (std::size_t next = i + 1; next < end; ++next) {
                     const std::string candidate = trim(program[next]);
-                    if (candidate.empty() || candidate.rfind("//", 0) == 0) continue;
+                    if (candidate.empty() || tokenize(candidate).empty()) continue;
                     headerHasBlock = !candidate.empty() && (candidate[0] == '(' || candidate[0] == '{');
                     break;
                 }
@@ -21708,7 +21718,7 @@ std::vector<std::string> readProgram(std::istream& source) {
             static_cast<unsigned char>(line[2]) == 0xBF)
             line.erase(0, 3);
         firstLine = false;
-        rawLines.push_back(stripComment(line));
+        rawLines.push_back(TrgLexer::stripComments(line));
     }
 
     // Preserve source exactly as written. TRG never rewrites command names.
@@ -22522,7 +22532,7 @@ int runApplication(int argc, char** argv) {
         Defaults defaults = standardDefaults();
         Flow flow;
         while (std::getline(std::cin, line)) {
-            line = stripComment(line);
+            line = TrgLexer::stripComments(line);
             if (trim(line).empty()) continue;
             std::vector<std::string> interactiveProgram = {line};
             registerFunctions(interactiveProgram);
