@@ -6915,10 +6915,10 @@ public final class MainActivity extends Activity {
             }
             if ("curve".equals(shape)) {
                 float sx=(float)(block.optDouble("curve_x1")*getWidth()/100.0);
-                float sy=(float)((100.0-block.optDouble("curve_y1"))*getHeight()/100.0);
+                float sy=(float)(getHeight()-block.optDouble("curve_y1")*getWidth()/100.0);
                 float ex=(float)(block.optDouble("curve_x2")*getWidth()/100.0);
-                float ey=(float)((100.0-block.optDouble("curve_y2"))*getHeight()/100.0);
-                float bend=(float)(block.optDouble("bend")*getHeight()/100.0);
+                float ey=(float)(getHeight()-block.optDouble("curve_y2")*getWidth()/100.0);
+                float bend=(float)(block.optDouble("bend")*getWidth()/100.0);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(Math.max(dp(1),(float)block.optDouble("line_width",1)));
                 Path curve=new Path(); curve.moveTo(sx,sy);
@@ -7787,7 +7787,7 @@ public final class MainActivity extends Activity {
                 for (int pointer = 0; pointer < event.getPointerCount(); pointer++) {
                     nativeSetPointer(event.getPointerId(pointer),
                             getWidth() == 0 ? 0 : event.getX(pointer) * 100f / getWidth(),
-                            getHeight() == 0 ? 0 : 100f - event.getY(pointer) * 100f / getHeight(), true);
+                            getWidth() == 0 ? 0 : (getHeight() - event.getY(pointer)) * 100f / getWidth(), true);
                     updateJoystickTouch(event.getPointerId(pointer), event.getX(pointer), event.getY(pointer), true);
                 }
                 if (swipeDetected) return true;
@@ -7870,7 +7870,7 @@ public final class MainActivity extends Activity {
                 for (int pointer = 0; pointer < event.getPointerCount(); pointer++) {
                     nativeSetPointer(event.getPointerId(pointer),
                             getWidth() == 0 ? 0 : event.getX(pointer) * 100f / getWidth(),
-                            getHeight() == 0 ? 0 : 100f - event.getY(pointer) * 100f / getHeight(), false);
+                            getWidth() == 0 ? 0 : (getHeight() - event.getY(pointer)) * 100f / getWidth(), false);
                     updateJoystickTouch(event.getPointerId(pointer), event.getX(pointer), event.getY(pointer), false);
                 }
                 touchSequence++;
@@ -8214,7 +8214,7 @@ public final class MainActivity extends Activity {
                 float left = (float) (input.optDouble("x") * getWidth() / 100.0);
                 float top = screenTopPercent(input.optDouble("y"), input.optDouble("h", 8)) * getHeight() / 100f;
                 float right = left + (float) (input.optDouble("w", 30) * getWidth() / 100.0);
-                float bottom = top + (float) (input.optDouble("h", 8) * getHeight() / 100.0);
+                float bottom = top + (float) (input.optDouble("h", 8) * getWidth() / 100.0);
                 if (x >= left && x < right && y >= top && y < bottom) {
                     int inputZ = input.optInt("z", 300000);
                     JSONArray sprites = state.optJSONArray("sprites");
@@ -8225,7 +8225,7 @@ public final class MainActivity extends Activity {
                         float ol = (float) (overlay.optDouble("x") * getWidth() / 100.0);
                         float ot = screenTopPercent(overlay.optDouble("y"), overlay.optDouble("h")) * getHeight() / 100f;
                         float or = (float) ((overlay.optDouble("x") + overlay.optDouble("w")) * getWidth() / 100.0);
-                        float ob = ot + (float) (overlay.optDouble("h") * getHeight() / 100.0);
+                        float ob = ot + (float) (overlay.optDouble("h") * getWidth() / 100.0);
                         if (x >= ol && x < or && y >= ot && y < ob) return "";
                     }
                     JSONArray blocks = state.optJSONArray("blocks");
@@ -8236,7 +8236,7 @@ public final class MainActivity extends Activity {
                         float ol = (float) (overlay.optDouble("x") * getWidth() / 100.0);
                         float ot = screenTopPercent(overlay.optDouble("y"), overlay.optDouble("h")) * getHeight() / 100f;
                         float or = (float) ((overlay.optDouble("x") + overlay.optDouble("w")) * getWidth() / 100.0);
-                        float ob = ot + (float) (overlay.optDouble("h") * getHeight() / 100.0);
+                        float ob = ot + (float) (overlay.optDouble("h") * getWidth() / 100.0);
                         if (x >= ol && x < or && y >= ot && y < ob) return "";
                     }
                     return input.optString("name");
@@ -8263,7 +8263,7 @@ public final class MainActivity extends Activity {
                         float left = (float) (button.optDouble("x") * getWidth() / 100);
                         float top = screenTopPercent(button.optDouble("y"), button.optDouble("h")) * getHeight() / 100f;
                         float right = (float) ((button.optDouble("x") + button.optDouble("w")) * getWidth() / 100);
-                        float bottom = top + (float) (button.optDouble("h") * getHeight() / 100);
+                        float bottom = top + (float) (button.optDouble("h") * getWidth() / 100);
                         if (x >= left && x < right && y >= top && y < bottom)
                             return button.optInt("index", i);
                     }
@@ -8278,7 +8278,7 @@ public final class MainActivity extends Activity {
                 float left = (float) (button.optDouble("x") * getWidth() / 100);
                 float top = screenTopPercent(button.optDouble("y"), button.optDouble("h")) * getHeight() / 100f;
                 float right = (float) ((button.optDouble("x") + button.optDouble("w")) * getWidth() / 100);
-                float bottom = top + (float) (button.optDouble("h") * getHeight() / 100);
+                float bottom = top + (float) (button.optDouble("h") * getWidth() / 100);
                 if (x >= left && x < right && y >= top && y < bottom) return button.optInt("index", i);
             }
             return -1;
