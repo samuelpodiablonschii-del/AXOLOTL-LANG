@@ -889,7 +889,8 @@
                 const std::string key = lower(tokens[a]);
                 const std::string value = valueFor(tokens[a + 1], variables);
                 double number = 0;
-                if (key == "name") block.name = tokens[a + 1];
+                if (key == "name") block.name = value;
+                else if (key == "label") block.label = value;
                 else if (key == "color") block.color = value;
                 else if (key == "opacity") {
                     if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(i + 1, "block opacity must be between 0 and 1", value); block.name.clear(); break; }
