@@ -4842,15 +4842,17 @@ public final class MainActivity extends Activity {
             for (UnderlineSpan span : source.getSpans(0, source.length(), UnderlineSpan.class))
                 source.removeSpan(span);
 
-            final int COLOR_KEYWORD = Color.rgb(198, 155, 255);
-            final int COLOR_COMMAND = Color.rgb(130, 170, 255);
-            final int COLOR_TYPE = Color.rgb(86, 190, 190);
-            final int COLOR_VALUE = Color.rgb(229, 198, 112);
-            final int COLOR_STRING = Color.rgb(214, 173, 121);
-            final int COLOR_COMMENT = Color.rgb(133, 124, 151);
-            final int COLOR_PROPERTY = Color.rgb(120, 190, 220);
-            final int COLOR_IDENTIFIER = Color.rgb(220, 215, 235);
-            final int COLOR_OPERATOR = Color.rgb(190, 180, 210);
+            // Low-saturation editor palette: clear token separation without neon green.
+            final int COLOR_KEYWORD = Color.rgb(190, 164, 238);
+            final int COLOR_COMMAND = Color.rgb(139, 169, 230);
+            final int COLOR_TYPE = Color.rgb(151, 174, 218);
+            final int COLOR_VALUE = Color.rgb(224, 190, 133);
+            final int COLOR_STRING = Color.rgb(205, 174, 143);
+            final int COLOR_COMMENT = Color.rgb(112, 108, 132);
+            final int COLOR_PROPERTY = Color.rgb(157, 165, 194);
+            final int COLOR_IDENTIFIER = Color.rgb(204, 198, 222);
+            final int COLOR_OPERATOR = Color.rgb(157, 151, 178);
+            final int COLOR_DECLARED = Color.rgb(191, 181, 222);
 
             HashSet<String> keywords = new HashSet<>(Arrays.asList(
                     "if", "else", "while", "for", "every", "sync", "break", "continue",
@@ -4969,7 +4971,7 @@ public final class MainActivity extends Activity {
                     else if (keywords.contains(lowerToken)) color = COLOR_KEYWORD;
                     else if (properties.contains(lowerToken)) color = COLOR_PROPERTY;
                     else if (knownCommands.contains(lowerToken)) color = COLOR_COMMAND;
-                    else if (declaredNames.contains(lowerToken)) color = COLOR_IDENTIFIER;
+                    else if (declaredNames.contains(lowerToken)) color = COLOR_DECLARED;
                     source.setSpan(new ForegroundColorSpan(color), start, i,
                             Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     continue;
@@ -6747,36 +6749,63 @@ public final class MainActivity extends Activity {
             if ((blocks == null || blocks.length() == 0) && sprites.isEmpty() && pixelBuffers.isEmpty() && models.isEmpty()
                     && (buttons == null || buttons.length() == 0)
                     && (textItems == null || textItems.isEmpty())) {
-                // An empty visual preview is not itself an error. Show the real
-                // interpreter console here so syntax/runtime diagnostics are visible.
                 paint.setShader(null);
                 paint.clearShadowLayer();
-                canvas.drawColor(Color.rgb(13, 17, 23));
-                paint.setStyle(Paint.Style.FILL);
-                paint.setTextAlign(Paint.Align.LEFT);
-                paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
-                        android.graphics.Typeface.BOLD));
-                paint.setTextSize(dp(16));
-                paint.setColor(Color.rgb(229, 231, 235));
-                canvas.drawText("TRG CONSOLE", dp(18), dp(30), paint);
+                canvas.drawColor(Color.rgb(11, 10, 19));
 
+                JSONArray scheduledFrames = state.optJSONArray("every");
+                boolean waitingForFirstFrame = scheduledFrames != null && scheduledFrames.length() > 0;
+                float inset = dp(14);
+                RectF panel = new RectF(inset, inset, width - inset, height - inset);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Color.rgb(23, 20, 35));
+                canvas.drawRoundRect(panel, dp(15), dp(15), paint);
+                paint.setColor(Color.rgb(48, 40, 68));
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(1));
+                canvas.drawRoundRect(panel, dp(15), dp(15), paint);
+                paint.setStyle(Paint.Style.FILL);
+
+                paint.setTextAlign(Paint.Align.LEFT);
+                paint.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+                paint.setTextSize(dp(15));
+                paint.setColor(Color.rgb(220, 211, 245));
+                canvas.drawText(waitingForFirstFrame ? "TRG  /  STARTING PREVIEW" : "TRG  /  CONSOLE",
+                        inset + dp(16), inset + dp(29), paint);
+
+                paint.setColor(waitingForFirstFrame ? Color.rgb(230, 183, 115)
+                        : state.optInt("errors") > 0 ? Color.rgb(235, 119, 133)
+                        : Color.rgb(139, 190, 165));
+                canvas.drawCircle(width - inset - dp(20), inset + dp(23), dp(4), paint);
                 paint.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL));
-                paint.setTextSize(dp(12));
-                paint.setColor(Color.rgb(148, 163, 184));
-                canvas.drawText("No UI elements were created. Program output:", dp(18), dp(51), paint);
+                paint.setTextSize(dp(11));
+                paint.setColor(Color.rgb(145, 137, 166));
+                canvas.drawText(waitingForFirstFrame
+                        ? "Waiting for the first scheduled UI frame…"
+                        : "Program output", inset + dp(16), inset + dp(49), paint);
+
+                paint.setColor(Color.rgb(48, 40, 65));
+                canvas.drawLine(inset + dp(14), inset + dp(62), width - inset - dp(14),
+                        inset + dp(62), paint);
 
                 String consoleText = state.optString("output", "");
-                if (consoleText.trim().isEmpty() && state.optInt("errors") > 0)
-                    consoleText = "The interpreter reported " + state.optInt("errors") + " error(s), but returned no diagnostic text.";
-                if (consoleText.trim().isEmpty()) consoleText = "(Console is empty.)";
+                if (waitingForFirstFrame && consoleText.trim().isEmpty())
+                    consoleText = "The program is running. Its first UI frame has not been rendered yet.";
+                else if (consoleText.trim().isEmpty() && state.optInt("errors") > 0)
+                    consoleText = "Interpreter reported " + state.optInt("errors")
+                            + " error(s), but returned no diagnostic text.";
+                else if (consoleText.trim().isEmpty())
+                    consoleText = "Program finished without console output.";
 
-                float left = dp(18);
-                float y = dp(76);
+                float left = inset + dp(16);
+                float y = inset + dp(86);
                 float lineHeight = dp(19);
-                float maxWidth = Math.max(dp(40), width - dp(36));
-                int maxRows = Math.max(1, (int) ((height - y - dp(16)) / lineHeight));
+                float maxWidth = Math.max(dp(40), width - left - inset - dp(16));
+                int maxRows = Math.max(1, (int) ((height - y - inset - dp(18)) / lineHeight));
                 ArrayList<String> consoleRows = new ArrayList<>();
-                String[] sourceRows = consoleText.replace("\r", "").split("\n", -1);
+                String[] sourceRows = consoleText.replace("\\r", "").split("\\n", -1);
+                paint.setTypeface(android.graphics.Typeface.MONOSPACE);
+                paint.setTextSize(dp(12));
                 for (String sourceRow : sourceRows) {
                     if (sourceRow.isEmpty()) {
                         consoleRows.add("");
@@ -6796,19 +6825,18 @@ public final class MainActivity extends Activity {
                     }
                     if (wrapped.length() > 0) consoleRows.add(wrapped.toString());
                 }
-                paint.setTypeface(android.graphics.Typeface.MONOSPACE);
-                paint.setTextSize(dp(12));
                 int visibleRows = Math.min(maxRows, consoleRows.size());
                 for (int row = 0; row < visibleRows; row++) {
                     String value = consoleRows.get(row);
                     paint.setColor(value.trim().startsWith("ERROR")
-                            ? Color.rgb(248, 113, 113) : Color.rgb(226, 232, 240));
+                            ? Color.rgb(235, 119, 133) : Color.rgb(207, 201, 222));
                     canvas.drawText(value, left, y + row * lineHeight, paint);
                 }
                 if (consoleRows.size() > visibleRows) {
-                    paint.setColor(Color.rgb(148, 163, 184));
-                    canvas.drawText("… " + (consoleRows.size() - visibleRows) + " more console line(s)",
-                            left, height - dp(10), paint);
+                    paint.setColor(Color.rgb(145, 137, 166));
+                    paint.setTextSize(dp(10));
+                    canvas.drawText("… " + (consoleRows.size() - visibleRows) + " more lines",
+                            left, height - inset - dp(8), paint);
                 }
             }
             canvas.restore();
