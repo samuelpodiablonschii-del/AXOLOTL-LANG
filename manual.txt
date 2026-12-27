@@ -357,6 +357,25 @@ Animation fields: from, to, duration, delay, repeat, indefinite, alternate,
 easing (linear, ease-in, ease-out, ease-in-out). Colours use #RRGGBB/#RRGGBBAA.
 Scene::update(SECONDS) advances all active tracks and group-child transforms.
 
+PHYSICS — STANDALONE WORLD SIMULATION
+Enable with add (physics). This library does not require add (ui), add (collision),
+add (game), or add (easy). Physics bodies own their position, dimensions, velocity,
+collision geometry, and material response. A matching UI object is optional and
+is synchronized for display only; the solver never reads UI state back.
+
+  physics body NAME [X Y [WIDTH HEIGHT]]   Dynamic body
+  physics solid NAME [X Y [WIDTH HEIGHT]]  Static solid collider
+  physics trigger NAME [X Y [WIDTH HEIGHT]] Non-solid trigger body
+  physics velocity BODY VX VY
+  physics position BODY X Y
+  physics gravity BODY VALUE
+  physics drag BODY VALUE                  Exponential velocity damping
+  physics bounce BODY VALUE                Restitution; 0 stops, 1 fully bounces
+  physics freeze|unfreeze BODY
+  physics reset BODY
+  physics remove BODY
+  physics step SECONDS                     Manual simulation step, max 0.1s
+
 PHYSICS CONSTRAINTS
   physics joint NAME BODY_A BODY_B [LENGTH]
       Keeps two registered bodies at a fixed centre-to-centre distance.
@@ -366,8 +385,10 @@ PHYSICS CONSTRAINTS
   physics spring NAME BODY_A BODY_B LENGTH STIFFNESS DAMPING
       Adds a damped Hooke spring. STIFFNESS is 0..5000; DAMPING is 0..100.
   physics constraint_remove NAME
-Constraints are solved during physics updates. Removing a body also removes
-its attached constraints. A constraint requires two registered physics bodies.
+Constraints work with physics-only bodies. Removing a body also removes its
+attached constraints. Dynamic bodies are stepped automatically at about 60 Hz
+when no explicit physics step task is declared; otherwise call physics step.
+
 
 AUDIO AND MUSIC
   add (audio)
