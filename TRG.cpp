@@ -21902,7 +21902,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 RECT inputArea = {
                     x, static_cast<LONG>(layout.headerHeight + textY * canvasHeight / 100.0),
                     x + static_cast<LONG>(text.width * canvasWidth / 100.0),
-                    static_cast<LONG>(layout.headerHeight + textY * canvasHeight / 100.0 + fontHeight)
+                    static_cast<LONG>(layout.headerHeight + (textY + text.height) * canvasHeight / 100.0)
                 };
                 HBRUSH inputBrush = CreateSolidBrush(RGB(br, bg, bb));
                 FillRect(dc, &inputArea, inputBrush);
