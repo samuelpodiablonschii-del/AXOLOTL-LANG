@@ -2409,6 +2409,8 @@ public:
     static std::vector<std::string> tokenize(const std::string& source);
 };
 
+}
+
 bool validName(const std::string& name) {
     if (name.empty()) return false;
     if (!(std::isalpha(static_cast<unsigned char>(name[0])) || name[0] == '_')) return false;
@@ -2461,22 +2463,23 @@ public:
         trimmedLines.reserve(program.size());
         tokenizedLines.reserve(program.size());
         for (const std::string& sourceLine : program) {
-            trimmedLines.push_back(trim(TrgLexer::stripComments(sourceLine)));
+            trimmedLines.push_back(trim(sourceLine));
             tokenizedLines.push_back(tokenize(trimmedLines.back()));
         }
         struct Opening { char closer; std::size_t line; std::size_t column; };
         std::vector<Opening> stack;
         for(std::size_t lineNumber=0;lineNumber<program.size();++lineNumber) {
-            const std::string codeLine = TrgLexer::stripComments(program[lineNumber]);
+            const std::string& line=program[lineNumber];
             char quote='\0';
-            for(std::size_t column=0;column<codeLine.size();++column) {
-                const char ch=codeLine[column];
+            for(std::size_t column=0;column<line.size();++column) {
+                const char ch=line[column];
                 if(quote!='\0') {
-                    if(ch=='\\' && column+1<codeLine.size()) ++column;
+                    if(ch=='\\' && column+1<line.size()) ++column;
                     else if(ch==quote) quote='\0';
                     continue;
                 }
                 if(ch=='"' || ch=='\'') { quote=ch; continue; }
+                if (column + 1 < line.size() && TrgLexer::stripComments(line).size() == column) break;
                 if(ch=='(' || ch=='{') stack.push_back({ch=='('?')':'}',lineNumber,column});
                 else if((ch==')' || ch=='}') && !stack.empty() && ch==stack.back().closer) {
                     const Opening opening=stack.back();
@@ -2548,8 +2551,7 @@ bool findBlock(const std::vector<std::string>& program,std::size_t start,
     open=std::string::npos;
     bool opened=false;
     for(close=start;close<end;++close) {
-        const std::string line = TrgLexer::stripComments(program[close]);
-        const std::string& codeLine = line;
+        const std::string& line=program[close];
         std::size_t firstCharacter=0;
         if(close==start) {
             std::size_t lastCharacter=line.size();
@@ -2576,14 +2578,15 @@ bool findBlock(const std::vector<std::string>& program,std::size_t start,
             }
         }
         char quote='\0';
-        for(std::size_t i=firstCharacter;i<codeLine.size();++i) {
-            const char ch=codeLine[i];
+        for(std::size_t i=firstCharacter;i<line.size();++i) {
+            const char ch=line[i];
             if(quote!='\0') {
-                if(ch=='\\' && i+1<codeLine.size()) ++i;
+                if(ch=='\\' && i+1<line.size()) ++i;
                 else if(ch==quote) quote='\0';
                 continue;
             }
             if(ch=='"' || ch=='\'') { quote=ch; continue; }
+            if (i + 1 < line.size() && TrgLexer::stripComments(line).size() == i) break;
             if(ch=='(' || ch=='{') {
                 if(!opened) { open=close; opened=true; }
                 expectedClosers.push_back(ch=='('?')':'}');
@@ -2640,6 +2643,8 @@ std::vector<std::string> TrgLexer::tokenize(const std::string& source) {
 
 std::vector<std::string> tokenize(const std::string& source) {
     return TrgLexer::tokenize(source);
+}
+
 }
 
 std::string interpolateTemplate(const std::string& source, const Vars& variables) {
