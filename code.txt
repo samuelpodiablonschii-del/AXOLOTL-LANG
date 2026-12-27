@@ -1,6 +1,6 @@
 TRG INTERPRETER — COMPLETE LOCAL SOURCE BUNDLE
-Generated from the local-file include dependency graph of TRG.cpp.
-Every repository file directly or transitively included by TRG.cpp is reproduced below.
+Generated from the TRG-code repository source files.
+This bundle contains the interpreter source, its local include dependencies, and every repository C/C++ header discovered for the project.
 System/SDK headers (for example <iostream>, SDL.h, windows.h, jni.h) are external toolchain dependencies and are not copied.
 Each section is the exact file content from the matching repository path on main.
 
@@ -26986,3 +26986,539 @@ void trg_engine_close_window(trg_engine *e){
 #endif
 }
 }
+
+
+// ============================================================================
+// FILE: TRG-VM.h
+// ============================================================================
+
+#pragma once
+#include <stddef.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef int (*trgvm_input_callback)(const char* prompt, char* answer, size_t answer_capacity, void* context);
+typedef void (*trgvm_output_callback)(const char* text, size_t text_length, void* context);
+
+void trgvm_set_input_callback(trgvm_input_callback callback, void* context);
+void trgvm_set_output_callback(trgvm_output_callback callback, void* context);
+int trgvm_compile_file(const char* source_path, const char* bytecode_path, char* error, size_t error_capacity);
+int trgvm_run_file(const char* bytecode_path, char* output, size_t output_capacity, char* error, size_t error_capacity);
+
+#ifdef __cplusplus
+}
+#endif
+
+
+// ============================================================================
+// FILE: TRG-Memory-Objects.h
+// ============================================================================
+
+#ifndef TRG_MEMORY_OBJECTS_H
+#define TRG_MEMORY_OBJECTS_H
+
+// Ergonomic, type-safe C++ containers for TRG's memory library.
+// C++17; include after TRG-Memory.h. These are owning values, not raw pointers.
+#include "TRG-Memory.h"
+#include <any>
+#include <optional>
+#include <unordered_map>
+#include <memory>
+#include <variant>
+#include <functional>
+
+namespace trg::memory {
+
+template<class T> class Vector {
+    std::vector<T> values_;
+public:
+    using value_type = T;
+    std::size_t size() const noexcept { return values_.size(); }
+    bool empty() const noexcept { return values_.empty(); }
+    void reserve(std::size_t n) { values_.reserve(n); }
+    void push(T value) { values_.push_back(std::move(value)); }
+    template<class... A> T& emplace(A&&... args) { return values_.emplace_back(std::forward<A>(args)...); }
+    bool insert(std::size_t at, T value) { if (at > size()) return false; values_.insert(values_.begin()+static_cast<std::ptrdiff_t>(at),std::move(value)); return true; }
+    bool erase(std::size_t at) { if (at >= size()) return false; values_.erase(values_.begin()+static_cast<std::ptrdiff_t>(at)); return true; }
+    T* get(std::size_t at) noexcept { return at < size() ? &values_[at] : nullptr; }
+    const T* get(std::size_t at) const noexcept { return at < size() ? &values_[at] : nullptr; }
+    T& at(std::size_t at) { return values_.at(at); }
+    const T& at(std::size_t at) const { return values_.at(at); }
+    void clear() noexcept { values_.clear(); }
+    void sort() { std::sort(values_.begin(),values_.end()); }
+    auto begin() noexcept { return values_.begin(); }
+    auto end() noexcept { return values_.end(); }
+    auto begin() const noexcept { return values_.begin(); }
+    auto end() const noexcept { return values_.end(); }
+};
+
+template<class K,class V,class Hash=std::hash<K>> class Map {
+    std::unordered_map<K,V,Hash> values_;
+public:
+    std::size_t size() const noexcept { return values_.size(); }
+    bool empty() const noexcept { return values_.empty(); }
+    bool contains(const K& key) const { return values_.find(key)!=values_.end(); }
+    void set(K key,V value) { values_.insert_or_assign(std::move(key),std::move(value)); }
+    V* get(const K& key) noexcept { auto i=values_.find(key); return i==values_.end()?nullptr:&i->second; }
+    const V* get(const K& key) const noexcept { auto i=values_.find(key); return i==values_.end()?nullptr:&i->second; }
+    bool erase(const K& key) { return values_.erase(key)!=0; }
+    void clear() noexcept { values_.clear(); }
+    auto begin() noexcept { return values_.begin(); }
+    auto end() noexcept { return values_.end(); }
+    auto begin() const noexcept { return values_.begin(); }
+    auto end() const noexcept { return values_.end(); }
+};
+
+// Heterogeneous records: fields retain their C++ type and get<T> checks it.
+class Object {
+    std::unordered_map<std::string,std::any> fields_;
+public:
+    template<class T> void set(std::string name,T value) { fields_.insert_or_assign(std::move(name),std::any(std::move(value))); }
+    template<class T> T* get(const std::string& name) noexcept {
+        auto i=fields_.find(name); return i==fields_.end()?nullptr:std::any_cast<T>(&i->second);
+    }
+    template<class T> const T* get(const std::string& name) const noexcept {
+        auto i=fields_.find(name); return i==fields_.end()?nullptr:std::any_cast<T>(&i->second);
+    }
+    bool has(const std::string& name) const { return fields_.find(name)!=fields_.end(); }
+    bool erase(const std::string& name) { return fields_.erase(name)!=0; }
+    std::size_t size() const noexcept { return fields_.size(); }
+};
+
+template<class T> using Optional = std::optional<T>;
+template<class T> using Box = std::unique_ptr<T>;
+template<class T> using Shared = std::shared_ptr<T>;
+
+template<class T> class Result {
+    struct Error { std::string message; };
+    std::variant<T,Error> data_;
+    explicit Result(T value):data_(std::in_place_index<0>,std::move(value)){}
+    explicit Result(Error error):data_(std::in_place_index<1>,std::move(error)){}
+public:
+    static Result success(T value) { return Result(std::move(value)); }
+    static Result failure(std::string error) { return Result(Error{std::move(error)}); }
+    bool ok() const noexcept { return data_.index()==0; }
+    T* value() noexcept { return std::get_if<0>(&data_); }
+    const T* value() const noexcept { return std::get_if<0>(&data_); }
+    const std::string* error() const noexcept {
+        const auto* e=std::get_if<1>(&data_); return e?&e->message:nullptr;
+    }
+};
+
+class Allocation {
+    std::string handle_;
+public:
+    Allocation() = default;
+    explicit Allocation(std::size_t bytes) {
+        std::string error;
+        if (!allocate(bytes,handle_,error)) throw std::runtime_error(error);
+    }
+    Allocation(const Allocation&)=delete;
+    Allocation& operator=(const Allocation&)=delete;
+    Allocation(Allocation&& other) noexcept : handle_(std::move(other.handle_)) { other.handle_.clear(); }
+    Allocation& operator=(Allocation&& other) noexcept {
+        if(this!=&other){ releaseNow(); handle_=std::move(other.handle_); other.handle_.clear(); } return *this;
+    }
+    ~Allocation(){ releaseNow(); }
+    bool valid() const noexcept { return !handle_.empty(); }
+    const std::string& handle() const noexcept { return handle_; }
+    bool resize(std::size_t bytes,std::string& error) {
+        if(!valid()){error="allocation is empty";return false;}
+        std::string next; if(!trg::memory::resize(handle_,bytes,next,error))return false;
+        handle_=std::move(next); return true;
+    }
+    bool read(const std::string& type,std::string& value,std::string& error) const {
+        if(!valid()){error="allocation is empty";return false;}
+        return trg::memory::read(handle_,type,value,error);
+    }
+    bool write(const std::string& type,const std::string& value,std::string& error) {
+        if(!valid()){error="allocation is empty";return false;}
+        return trg::memory::write(handle_,type,value,error);
+    }
+    bool releaseNow() noexcept {
+        if(handle_.empty())return true;
+        std::string error; const bool ok=trg::memory::release(handle_,error);
+        if(ok)handle_.clear(); return ok;
+    }
+};
+
+} // namespace trg::memory
+#endif
+
+
+// ============================================================================
+// FILE: trg-c/runtime/include/trg_vm.h
+// ============================================================================
+
+#ifndef TRG_VM_H
+#define TRG_VM_H
+#include "trg_frontend.h"
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct trg_vm_program trg_vm_program;
+typedef struct trg_vm_database trg_vm_database;
+typedef struct trg_vm_network_state trg_vm_network_state;
+typedef void (*trg_vm_output_fn)(void *context, const char *text, size_t length);
+typedef bool (*trg_vm_input_fn)(void *context, const char *prompt, size_t prompt_length,
+                                char *buffer, size_t buffer_capacity, size_t *written);
+typedef bool (*trg_vm_module_fn)(void *context, const char *module_name, size_t name_length);
+typedef enum trg_vm_host_value_kind { TRG_VM_HOST_NIL, TRG_VM_HOST_NUMBER, TRG_VM_HOST_WORD, TRG_VM_HOST_BOOL } trg_vm_host_value_kind;
+/* A WORD value's text pointer is borrowed from the VM and valid only during the callback. */
+typedef struct trg_vm_host_value { trg_vm_host_value_kind kind; double number; const char *text; size_t text_length; bool boolean; } trg_vm_host_value;
+typedef bool (*trg_vm_host_get_fn)(void *context, const char *name, size_t name_length, trg_vm_host_value *value);
+typedef bool (*trg_vm_host_set_fn)(void *context, const char *name, size_t name_length, const trg_vm_host_value *value);
+/* Host variable access is synchronous and scoped to the currently executing function plus globals. */
+typedef struct trg_vm_host_api { void *context; trg_vm_host_get_fn get; trg_vm_host_set_fn set; } trg_vm_host_api;
+typedef bool (*trg_vm_command_fn)(void *context, const char *source, size_t source_length, const trg_vm_host_api *host);
+/* Optional renderer callback for the portable pixel-buffer UI core. Pixel memory is borrowed for the callback only. */
+typedef void (*trg_vm_pixel_present_fn)(void *context, const char *name, size_t width, size_t height, const uint32_t *pixels, bool visible);
+typedef struct trg_vm_io {
+    trg_vm_output_fn output;
+    trg_vm_input_fn input;
+    void *context;
+    /* Optional host integration for add(...) imports and extension commands. */
+    trg_vm_module_fn load_module;
+    trg_vm_command_fn execute_command;
+    trg_vm_pixel_present_fn present_pixel_buffer;
+    /* Zero keeps the safe 10-million-instruction default; UINT64_MAX disables the cap for host-managed game loops. */
+    uint64_t instruction_budget;
+    bool (*should_stop)(void *context);
+} trg_vm_io;
+
+/* Compiles the portable core subset of TRG to architecture-neutral bytecode.
+   Unsupported statements fail explicitly; they are never silently ignored. */
+bool trg_vm_compile(const char *source, size_t source_length, const char *source_name,
+                    trg_vm_program **program, trg_diagnostic *diagnostic);
+void trg_vm_program_destroy(trg_vm_program *program);
+bool trg_vm_program_write(const trg_vm_program *program, const char *path, trg_diagnostic *diagnostic);
+bool trg_vm_program_read(const char *path, trg_vm_program **program, trg_diagnostic *diagnostic);
+bool trg_vm_run(const trg_vm_program *program, const trg_vm_io *io,
+                trg_diagnostic *diagnostic);
+size_t trg_vm_instruction_count(const trg_vm_program *program);
+/* Built-in portable regular-expression command handler used by the VM. */
+bool trg_vm_regex_command(const char *source, const trg_vm_host_api *host);
+char *trg_vm_resolve_project_path(const char *path);
+bool trg_vm_database_command(trg_vm_database **state, const char *source, const trg_vm_host_api *host);
+void trg_vm_database_destroy(trg_vm_database **state);
+int trg_vm_network_command(trg_vm_network_state **state, const char *source, const trg_vm_host_api *host);
+void trg_vm_network_destroy(trg_vm_network_state **state);
+#ifdef __cplusplus
+}
+#endif
+#endif
+
+
+// ============================================================================
+// FILE: trg-c/runtime/include/trg_safety.h
+// ============================================================================
+
+#ifndef TRG_SAFETY_H
+#define TRG_SAFETY_H
+#include "trg_frontend.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+/* Opt-in strict-profile primitive type analysis. Does not claim ownership/borrow safety. */
+bool trg_safety_check(const char *source, const trg_token *tokens, size_t token_count,
+                      const char *source_name, trg_diagnostic *diagnostic);
+#ifdef __cplusplus
+}
+#endif
+#endif
+
+
+// ============================================================================
+// FILE: trg-c/runtime/include/trg_runtime.h
+// ============================================================================
+
+#ifndef TRG_RUNTIME_H
+#define TRG_RUNTIME_H
+
+/*
+ * Public TRG C runtime foundation API.
+ *
+ * The API is C11 and has C linkage when included from C++. Allocator
+ * descriptors are copied by runtime objects; their callback context must
+ * remain alive until every object using that allocator has been destroyed.
+ */
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef void *(*trg_alloc_fn)(void *context, size_t size);
+typedef void *(*trg_realloc_fn)(void *context, void *memory, size_t size);
+typedef void (*trg_free_fn)(void *context, void *memory);
+
+typedef struct trg_allocator {
+    trg_alloc_fn allocate;
+    trg_realloc_fn reallocate; /* Optional. NULL means allocate-copy-free. */
+    trg_free_fn deallocate;
+    void *context;
+} trg_allocator;
+
+const trg_allocator *trg_default_allocator(void);
+void *trg_alloc(const trg_allocator *allocator, size_t size);
+/* If reallocate is absent, a non-NULL memory pointer cannot be resized. */
+void *trg_realloc(const trg_allocator *allocator, void *memory, size_t size);
+void trg_free(const trg_allocator *allocator, void *memory);
+bool trg_size_add(size_t left, size_t right, size_t *result);
+bool trg_size_multiply(size_t left, size_t right, size_t *result);
+
+typedef struct trg_arena_block trg_arena_block;
+typedef struct trg_arena {
+    trg_allocator allocator;
+    trg_arena_block *first;
+    size_t default_block_size;
+    size_t bytes_reserved;
+    size_t bytes_used;
+} trg_arena;
+
+/* Alignment must be zero (treated as one) or a power of two. */
+bool trg_arena_init(trg_arena *arena, size_t block_size,
+                    const trg_allocator *allocator);
+void *trg_arena_alloc(trg_arena *arena, size_t size, size_t alignment);
+/* Reset retains allocated blocks for reuse; destroy releases all blocks. */
+void trg_arena_reset(trg_arena *arena);
+void trg_arena_destroy(trg_arena *arena);
+
+typedef struct trg_string {
+    char *data;
+    size_t length;   /* Byte count; embedded zero bytes are permitted. */
+    size_t capacity; /* Excludes the trailing NUL byte. */
+    trg_allocator allocator;
+} trg_string;
+
+bool trg_string_init(trg_string *string, const trg_allocator *allocator);
+bool trg_string_from_cstr(trg_string *string, const char *text,
+                          const trg_allocator *allocator);
+bool trg_string_clone(trg_string *destination, const trg_string *source);
+bool trg_string_reserve(trg_string *string, size_t capacity);
+/* Appending a slice of the same string is supported, including on growth. */
+bool trg_string_append_n(trg_string *string, const char *text, size_t length);
+bool trg_string_append(trg_string *string, const char *text);
+void trg_string_clear(trg_string *string);
+void trg_string_destroy(trg_string *string);
+bool trg_string_equals_cstr(const trg_string *string, const char *text);
+
+typedef enum trg_value_type {
+    TRG_VALUE_NIL = 0,
+    TRG_VALUE_BOOLEAN,
+    TRG_VALUE_NUMBER,
+    TRG_VALUE_STRING,
+    TRG_VALUE_COLOR
+} trg_value_type;
+
+typedef struct trg_value {
+    trg_value_type type;
+    union {
+        bool boolean;
+        double number;
+        trg_string string;
+        uint32_t color; /* RGBA packed as 0xRRGGBBAA. */
+    } as;
+} trg_value;
+
+trg_value trg_value_nil(void);
+trg_value trg_value_boolean(bool value);
+trg_value trg_value_number(double value);
+trg_value trg_value_color(uint32_t rgba);
+bool trg_value_make_string(trg_value *value, const char *text,
+                           const trg_allocator *allocator);
+/* Destination must be uninitialized or already destroyed before copying. */
+bool trg_value_copy(trg_value *destination, const trg_value *source);
+void trg_value_destroy(trg_value *value);
+const char *trg_value_type_name(trg_value_type type);
+
+typedef enum trg_error_code {
+    TRG_ERROR_NONE = 0,
+    TRG_ERROR_OUT_OF_MEMORY,
+    TRG_ERROR_IO,
+    TRG_ERROR_INVALID_ARGUMENT,
+    TRG_ERROR_OVERFLOW,
+    TRG_ERROR_SYNTAX,
+    TRG_ERROR_TYPE,
+    TRG_ERROR_RUNTIME,
+    TRG_ERROR_UNSUPPORTED
+} trg_error_code;
+
+typedef struct trg_diagnostic {
+    trg_error_code code;
+    size_t line;
+    size_t column;
+    char source[256];
+    char message[512];
+} trg_diagnostic;
+
+void trg_diagnostic_clear(trg_diagnostic *diagnostic);
+void trg_diagnostic_set(trg_diagnostic *diagnostic, trg_error_code code,
+                        const char *source, size_t line, size_t column,
+                        const char *message);
+const char *trg_error_code_name(trg_error_code code);
+
+/* File helpers operate on bytes; read_file initializes output on success. */
+bool trg_platform_read_file(const char *path, trg_string *output,
+                            const trg_allocator *allocator,
+                            trg_diagnostic *diagnostic);
+bool trg_platform_write_file(const char *path, const void *bytes, size_t length,
+                             trg_diagnostic *diagnostic);
+char trg_platform_path_separator(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
+
+
+// ============================================================================
+// FILE: trg-c/runtime/include/trg_frontend.h
+// ============================================================================
+
+#ifndef TRG_FRONTEND_H
+#define TRG_FRONTEND_H
+
+#include "trg_runtime.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum trg_token_kind {
+    TRG_TOKEN_EOF = 0,
+    TRG_TOKEN_NEWLINE,
+    TRG_TOKEN_IDENTIFIER,
+    TRG_TOKEN_NUMBER,
+    TRG_TOKEN_STRING,
+    TRG_TOKEN_LEFT_PAREN, TRG_TOKEN_RIGHT_PAREN,
+    TRG_TOKEN_COMMA, TRG_TOKEN_DOT, TRG_TOKEN_COLON, TRG_TOKEN_SEMICOLON,
+    TRG_TOKEN_PLUS, TRG_TOKEN_MINUS, TRG_TOKEN_STAR,
+    TRG_TOKEN_SLASH, TRG_TOKEN_PERCENT, TRG_TOKEN_CARET,
+    TRG_TOKEN_EQUAL, TRG_TOKEN_EQUAL_EQUAL, TRG_TOKEN_BANG,
+    TRG_TOKEN_BANG_EQUAL, TRG_TOKEN_LESS, TRG_TOKEN_LESS_EQUAL,
+    TRG_TOKEN_GREATER, TRG_TOKEN_GREATER_EQUAL,
+    TRG_TOKEN_AND, TRG_TOKEN_OR, TRG_TOKEN_ARROW
+} trg_token_kind;
+
+typedef struct trg_token {
+    trg_token_kind kind;
+    size_t offset;
+    size_t length;
+    size_t line;
+    size_t column;
+} trg_token;
+
+/*
+ * Lexes a UTF-8 source buffer without copying token text. Tokens refer to
+ * byte ranges in UTF-8 source (line/column positions count bytes). Newlines are retained; comments beginning with //
+ * are skipped. The caller supplies token storage and capacity. On success,
+ * token_count includes the final EOF token. On failure, diagnostic is set.
+ */
+bool trg_lex(const char *source, size_t source_length,
+             trg_token *tokens, size_t token_capacity, size_t *token_count,
+             const char *source_name, trg_diagnostic *diagnostic);
+
+const char *trg_token_kind_name(trg_token_kind kind);
+bool trg_token_text_equals(const char *source, const trg_token *token,
+                           const char *text);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
+
+
+// ============================================================================
+// FILE: trg-c/runtime/include/trg_parser.h
+// ============================================================================
+
+#ifndef TRG_PARSER_H
+#define TRG_PARSER_H
+#include "trg_frontend.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum trg_expr_kind {
+    TRG_EXPR_NUMBER, TRG_EXPR_STRING, TRG_EXPR_IDENTIFIER,
+    TRG_EXPR_UNARY, TRG_EXPR_BINARY, TRG_EXPR_GROUP,
+    TRG_EXPR_CALL, TRG_EXPR_MEMBER, TRG_EXPR_SEQUENCE
+} trg_expr_kind;
+
+typedef struct trg_expr trg_expr;
+struct trg_expr {
+    trg_expr_kind kind;
+    trg_token_kind operation;
+    trg_token token;
+    trg_expr *left;
+    trg_expr *right;
+    trg_expr **arguments;
+    size_t argument_count;
+};
+
+typedef enum trg_stmt_kind {
+    TRG_STMT_GENERIC, TRG_STMT_DECLARATION, TRG_STMT_ASSIGNMENT,
+    TRG_STMT_COMMAND, TRG_STMT_IF, TRG_STMT_LOOP, TRG_STMT_FUNCTION,
+    TRG_STMT_RETURN, TRG_STMT_IMPORT, TRG_STMT_TRY, TRG_STMT_CATCH,
+    TRG_STMT_BLOCK
+} trg_stmt_kind;
+
+typedef struct trg_stmt trg_stmt;
+struct trg_stmt {
+    trg_stmt_kind kind;
+    size_t first_token;
+    size_t token_count;
+    trg_token keyword;
+    trg_expr *expression; /* Parsed condition/value where the statement has one. */
+    trg_stmt *body;
+    trg_stmt *alternate;
+    trg_stmt *next;
+    bool has_body;
+};
+
+typedef struct trg_parser {
+    const char *source;
+    const trg_token *tokens;
+    size_t token_count;
+    size_t current;
+    trg_arena *arena;
+    const char *source_name;
+    trg_diagnostic *diagnostic;
+} trg_parser;
+
+bool trg_parser_init(trg_parser *parser, const char *source,
+                     const trg_token *tokens, size_t token_count,
+                     trg_arena *arena, const char *source_name,
+                     trg_diagnostic *diagnostic);
+bool trg_parse_expression(trg_parser *parser, trg_expr **expression);
+/* Parses all statements into arena-owned nodes. Header token spans are retained
+   verbatim for generic commands; recognized declarations, assignments, returns,
+   and control conditions also receive expression ASTs. Parenthesized blocks may
+   open on the header line or the following line. Else-if/else and catch clauses
+   attach to the preceding if/try node. */
+bool trg_parse_program(trg_parser *parser, trg_stmt **statements);
+/* Error-tolerant parse. Returns true when input was scanned to EOF;
+   diagnostics receives recoverable syntax errors up to its capacity. Nested
+   blocks are skipped as balanced units after a syntax error. diagnostic_count
+   reports the total number of errors, which may exceed diagnostic_capacity. */
+bool trg_parse_program_recover(trg_parser *parser, trg_stmt **statements,
+                               trg_diagnostic *diagnostics,
+                               size_t diagnostic_capacity,
+                               size_t *diagnostic_count);
+const char *trg_expr_kind_name(trg_expr_kind kind);
+const char *trg_stmt_kind_name(trg_stmt_kind kind);
+const char *trg_stmt_keyword(const trg_parser *parser, const trg_stmt *statement,
+                             char *buffer, size_t buffer_size);
+#ifdef __cplusplus
+}
+#endif
+#endif
