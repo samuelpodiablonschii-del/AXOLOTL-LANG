@@ -1,4 +1,4 @@
-name: TRG Android app builds
+name: TRG Studio APK updates
 
 on:
   workflow_dispatch:
@@ -6,34 +6,31 @@ on:
     branches: [main]
     paths:
       - "android-app/**"
-      - "apps/photo-editor/android/**"
-      - "apps/font-maker/android/**"
-      - "build-apk.bat"
-      - "TRG.cpp"
+      - "**/*.h"
+      - "**/*.cpp"
       - "EditorSources.h"
       - ".github/workflows/build.yml"
   pull_request:
     branches: [main]
     paths:
       - "android-app/**"
-      - "apps/photo-editor/android/**"
-      - "apps/font-maker/android/**"
-      - "build-apk.bat"
-      - "TRG.cpp"
+      - "**/*.h"
+      - "**/*.cpp"
+      - "EditorSources.h"
       - ".github/workflows/build.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: trg-apk-${{ github.ref }}
+  group: trg-studio-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   android:
-    name: Build TRG Android applications
-    runs-on: windows-latest
-    timeout-minutes: 60
+    name: Build TRG Studio APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -46,35 +43,77 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
 
       - name: Install Android build components
-        shell: pwsh
         run: |
+          yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platforms;android-35" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Configure the same signing key used by the installed app
+        id: signing
+        shell: bash
+        env:
+          TRG_DEBUG_KEYSTORE_BASE64: ${{ secrets.TRG_DEBUG_KEYSTORE_BASE64 }}
+          TRG_DEBUG_STORE_PASSWORD: ${{ secrets.TRG_DEBUG_STORE_PASSWORD }}
+          TRG_DEBUG_KEY_ALIAS: ${{ secrets.TRG_DEBUG_KEY_ALIAS }}
+          TRG_DEBUG_KEY_PASSWORD: ${{ secrets.TRG_DEBUG_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$TRG_DEBUG_KEYSTORE_BASE64" || -z "$TRG_DEBUG_STORE_PASSWORD" || -z "$TRG_DEBUG_KEY_ALIAS" || -z "$TRG_DEBUG_KEY_PASSWORD" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::APK will be built as an artifact only. Add the four TRG_DEBUG_* repository secrets to enable signed automatic updates."
+            exit 0
+          fi
+          KEYSTORE="$RUNNER_TEMP/trg-studio-debug.keystore"
+          printf '%s' "$TRG_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          echo "TRG_UPDATE_KEYSTORE=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "TRG_UPDATE_STORE_PASSWORD=$TRG_DEBUG_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "TRG_UPDATE_KEY_ALIAS=$TRG_DEBUG_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "TRG_UPDATE_KEY_PASSWORD=$TRG_DEBUG_KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
 
-      - name: Build APK
-        shell: pwsh
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+        working-directory: android-app
+
+      - name: Build TRG Studio APK
+        run: |
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug \
+            "-PTRG_VERSION_CODE=${{ 10000 + github.run_number }}" \
+            "-PTRG_VERSION_NAME=1.0.${{ github.run_number }}"
+        working-directory: android-app
         env:
           CI: "true"
-          TRG_NO_PAUSE: "1"
-        run: |
-          .\build-apk.bat
-          if ($LASTEXITCODE -ne 0) {
-            throw "The Android APK build failed."
-          }
 
-      - name: Upload APK
+      - name: Prepare update package and checksum
+        run: |
+          mkdir -p dist
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk dist/TRG-Studio.apk
+          sha256sum dist/TRG-Studio.apk > dist/TRG-Studio.apk.sha256
+          test -s dist/TRG-Studio.apk
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TRG-Android-Apps
+          name: TRG-Studio-APK
           path: |
-            android-app/app/build/outputs/apk/debug/app-debug.apk
-            apps/photo-editor/android/build/outputs/apk/debug/*.apk
-            apps/font-maker/android/build/outputs/apk/debug/*.apk
+            dist/TRG-Studio.apk
+            dist/TRG-Studio.apk.sha256
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+
+      - name: Publish APK as the latest in-app update
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing.outputs.ready == 'true' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: trg-studio-ci-${{ github.run_number }}
+          name: TRG Studio update ${{ github.run_number }}
+          body: |
+            Automatically built TRG Studio APK from commit ${{ github.sha }}.
+
+            Install through TRG Studio's **Check for interpreter updates** action.
+          files: |
+            dist/TRG-Studio.apk
+            dist/TRG-Studio.apk.sha256
+          make_latest: true
+          fail_on_unmatched_files: true
