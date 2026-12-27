@@ -22,4 +22,14 @@ test begin "repeat and increment"
 test equal score 3
 test equal repetitions 10
 test equal nested 6
+num remaining = 5
+num variable_runs = 0
+repeat remaining (
+    say remaining
+    variable_runs += 1
+)
+
+test equal remaining 0
+test equal variable_runs 5
+say "TRG_REPEAT_INCREMENT_PASSED"
 test summary
