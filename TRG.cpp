@@ -18276,7 +18276,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         }
 
         if (cmd == "block" || cmd == "background") {
-            if (!uiMode) { reportError(propertyLine + 1, cmd + " needs add (ui)"); continue; }
+            if (!uiMode) { reportError(i + 1, cmd + " needs add (ui)"); continue; }
             const bool isBackground = cmd == "background";
             // Accept property pairs on indented continuation lines as well as
             // on the block declaration itself.
@@ -18304,7 +18304,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 ++lastBlockPropertyLine;
             }
             if (blockTokens.size() % 2 == 0) {
-                reportError(propertyLine + 1,
+                reportError(lastBlockPropertyLine + 1,
                     "block properties must be complete key/value pairs",
                     blockTokens.empty() ? std::string() : blockTokens.back());
                 i = lastBlockPropertyLine;
@@ -18374,8 +18374,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 } else if (key == "glow") {
                     // glow COLOR INTENSITY
                     block.glowColor = value;
-                    if (a + 3 < tokens.size()) {
-                        if (!parseNumber(tokens[a + 3], number)) { reportError(propertyLine + 1, "glow needs intensity number", tokens[a + 3]); validBlock = false; break; }
+                    if (a + 3 < blockTokens.size()) {
+                        if (!parseNumber(blockTokens[a + 3], number)) { reportError(blockTokenLines[a + 3] + 1, "glow needs intensity number", blockTokens[a + 3]); validBlock = false; break; }
                         block.glowIntensity = number;
                         a += 2; // skip intensity value
                     } else {
