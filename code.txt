@@ -8,7 +8,6 @@ Each section below is the exact current content of its repository file.
 // ============================================================================
 // FILE: TRG.cpp
 // ============================================================================
-
 // Canonical interpreter source shared by desktop, Android Studio, and WebAssembly.
 // Browser WebAssembly compiles this exact C++ interpreter through web-runtime/trg_web.cpp. Keep dictionary.txt and the mobile editor vocabulary synchronized with the handlers below.
 #if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
@@ -471,6 +470,11 @@ struct CollisionWatch { std::string first; std::string second; std::string resul
 
 struct PhysicsBody {
     std::string name;
+    // World-space bounds are owned by physics, not by the optional UI layer.
+    double x = 0;
+    double y = 0;
+    double width = 10;
+    double height = 10;
     double vx = 0;
     double vy = 0;
     double gravity = 0;
@@ -486,7 +490,8 @@ struct PhysicsBody {
     double launchSpeedLimit = 70.0;
     double dragStartX = 0;
     double dragStartY = 0;
-    std::string gravityDirection = "none";
+    // Screen-space Y grows downward, so the default gravity direction is down.
+    std::string gravityDirection = "top";
     double speedMultiplier = 1.0;
     bool midAirLaunch = false;
     double angle = 0;
@@ -494,6 +499,9 @@ struct PhysicsBody {
     bool noClip = false;
     bool isFlipped = false;
     bool isCircle = false;
+    // Physics owns collision geometry; UI may optionally mirror these values.
+    std::string shape = "square";
+    double rotation = 0.0;
     bool squishy = false;
     double squishStrength = 0.5;
     double squishSpeed = 8.0;
@@ -1178,9 +1186,11 @@ std::atomic<double> trgCurrentFps{0.0};
 std::chrono::steady_clock::time_point trgLastPaintAt{};
 std::mt19937 trgRandomEngine(std::random_device{}());
 bool uiEntityBounds(const std::string& name, double& x, double& y, double& width, double& height);
+bool physicsBodyBounds(const std::string& name, double& x, double& y, double& width, double& height);
 void refreshCollisionWatches(Vars& variables, Types& types);
 void physicsStep(double seconds, Vars& variables, Types& types);
 bool setUiEntityPosition(const std::string& name, double x, double y);
+bool setPhysicsBodyPosition(const std::string& name, double x, double y);
 
 // ---------------------------------------------------------
 // New features: particles, viewport, network, shapes, glows
@@ -2151,7 +2161,7 @@ void showDesktopDictionary(HWND owner) {
         L"  web_page TITLE | web_heading TEXT | web_text TEXT | web_color COLOR\r\n"
         L"  web_button LABEL [MESSAGE] | web_image FILE | web_show\r\n\r\n"
         L"PHYSICS AND COLLISION\r\n"
-        L"  add (physics) and add (ui) to register UI objects as bodies\r\n"
+        L"  add (physics) works standalone; UI objects are optional visuals\r\n"
         L"  physics body|solid|trigger OBJECT\r\n"
         L"  physics velocity BODY VX VY | physics position BODY X Y\r\n"
         L"  physics gravity BODY VALUE | physics drag BODY VALUE | physics bounce BODY VALUE\r\n"
@@ -13835,13 +13845,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (tokens.size() < 2) { reportError(i + 1, "use physics body|solid|trigger|velocity|gravity|drag|bounce|position|drag_launch|joint|rope|spring|constraint_remove|reset|freeze|unfreeze|remove|step"); continue; }
             const std::string action = lower(tokens[1]);
             if (action == "body" || action == "solid" || action == "trigger") {
-                if (tokens.size() != 3 || !validName(tokens[2])) {
-                    reportError(i + 1, "use physics body|solid|trigger OBJECT");
-                    continue;
-                }
-                double x = 0, y = 0, w = 0, h = 0;
-                if (!uiEntityBounds(tokens[2], x, y, w, h)) {
-                    reportError(i + 1, "physics needs an existing named UI block, button, or sprite", tokens[2]);
+                if ((tokens.size() != 3 && tokens.size() != 5 && tokens.size() != 7) ||
+                    !validName(tokens[2])) {
+                    reportError(i + 1, "use physics body|solid|trigger NAME [X Y [WIDTH HEIGHT]]");
                     continue;
                 }
                 PhysicsBody body;
@@ -13849,7 +13855,36 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 body.dynamic = action == "body";
                 body.solid = action == "solid" || action == "body";
                 body.trigger = action == "trigger";
+                // Adopt an existing visual if present; otherwise create a
+                // standalone 10x10 world-space body at the origin.
+                double uiX = 0, uiY = 0, uiW = 0, uiH = 0;
+                if (uiEntityBounds(body.name, uiX, uiY, uiW, uiH)) {
+                    body.x = uiX; body.y = uiY;
+                    body.width = std::max(0.01, uiW);
+                    body.height = std::max(0.01, uiH);
+                    for (const UiBlock& visual : uiBlocks) if (visual.name == body.name) {
+                        body.shape = lower(visual.shape);
+                        body.rotation = visual.angle;
+                        body.isCircle = body.shape == "circle";
+                        break;
+                    }
+                }
+                if (tokens.size() >= 5 &&
+                    (!evaluateExpression(tokens[3], variables, body.x) ||
+                     !evaluateExpression(tokens[4], variables, body.y))) {
+                    reportError(i + 1, "physics body position needs numeric X and Y");
+                    continue;
+                }
+                if (tokens.size() == 7 &&
+                    (!evaluateExpression(tokens[5], variables, body.width) ||
+                     !evaluateExpression(tokens[6], variables, body.height) ||
+                     !std::isfinite(body.width) || !std::isfinite(body.height) ||
+                     body.width <= 0 || body.height <= 0)) {
+                    reportError(i + 1, "physics body width and height must be positive numbers");
+                    continue;
+                }
                 physicsBodies[body.name] = body;
+                setUiEntityPosition(body.name, body.x, body.y);
                 continue;
             }
 
@@ -13865,9 +13900,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     continue;
                 }
                 double ax=0, ay=0, aw=0, ah=0, bx=0, by=0, bw=0, bh=0;
-                if (!uiEntityBounds(tokens[3], ax, ay, aw, ah) ||
-                    !uiEntityBounds(tokens[4], bx, by, bw, bh)) {
-                    reportError(i + 1, "physics constraints need two existing UI bodies");
+                if (!physicsBodyBounds(tokens[3], ax, ay, aw, ah) ||
+                    !physicsBodyBounds(tokens[4], bx, by, bw, bh)) {
+                    reportError(i + 1, "physics constraints need two registered physics bodies");
                     continue;
                 }
                 const double currentLength = std::hypot((bx+bw*0.5)-(ax+aw*0.5),
@@ -13962,8 +13997,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 double x = 0, y = 0;
                 if (!evaluateExpression(tokens[3], variables, x) || !evaluateExpression(tokens[4], variables, y) ||
-                    !setUiEntityPosition(tokens[2], x, y)) {
-                    reportError(i + 1, "physics position needs a registered UI body and numeric coordinates");
+                    !setPhysicsBodyPosition(tokens[2], x, y)) {
+                    reportError(i + 1, "physics position needs a registered physics body and numeric coordinates");
                     continue;
                 }
                 refreshCollisionWatches(variables, types);
@@ -15607,8 +15642,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
             if (cmd == "sync") {
                 if (trgSyncTickMode) {
-                    // Inside a scheduled tick, sync is a parallel/cooperative
-                    // group: execute every child once, including nested branches.
+                    // A nested sync runs its children in this tick. The outer
+                    // sync already owns the persistent scheduling slots.
                     Flow syncFlow;
                     executeBlock(program, open + 1, close, variables, types, defaults,
                                  syncFlow, manualMode, uiMode, blockIndex);
@@ -15621,17 +15656,78 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     if (syncFlow.broke) { flow.broke = true; return; }
                     if (syncFlow.continued) { flow.continued = true; return; }
                 } else {
-                    // A standalone sync is one scheduler task containing the
-                    // entire group, not a fresh set of child tasks per frame.
-                    EveryTask task;
-                    task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(open + 1),
-                                     program.begin() + static_cast<std::ptrdiff_t>(close));
-                    task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
-                    task.interval = std::chrono::milliseconds(16);
-                    task.nextRun = std::chrono::steady_clock::now();
-                    task.manualMode = manualMode;
-                    task.uiMode = uiMode;
-                    everyTasks.push_back(std::move(task));
+                    // Each direct block child gets its own persistent scheduler
+                    // task. This is the important distinction from scheduling
+                    // the whole sync body as one task: a blocking/cooperative
+                    // while must never prevent its sibling from getting a tick.
+                    std::size_t child = open + 1;
+                    while (child < close) {
+                        const std::string childLine = trim(program[child]);
+                        if (childLine.empty() || childLine.rfind("//", 0) == 0) {
+                            ++child;
+                            continue;
+                        }
+
+                        const std::vector<std::string> childTokens = tokenize(childLine);
+                        if (childTokens.empty()) {
+                            ++child;
+                            continue;
+                        }
+
+                        const std::string childCommand = lower(childTokens[0]);
+                        const bool hasChildBlock =
+                            childLine.back() == '(' || childLine.back() == '{' ||
+                            childCommand == "if" || childCommand == "else" ||
+                            childCommand == "while" || childCommand == "every" ||
+                            childCommand == "repeat" || childCommand == "for" ||
+                            childCommand == "loop" || childCommand == "at" ||
+                            childCommand == "sync" || childCommand == "try" ||
+                            childCommand == "group" || childCommand == "switch" ||
+                            childCommand == "choose";
+
+                        if (hasChildBlock) {
+                            std::size_t childOpen = 0, childClose = 0;
+                            if (!findBlock(program, child, close, childOpen, childClose, blockIndex) ||
+                                childClose >= close) {
+                                reportError(child + 1, "sync child is missing its closing ')'");
+                                break;
+                            }
+
+                            EveryTask task;
+                            task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(child),
+                                             program.begin() + static_cast<std::ptrdiff_t>(childClose + 1));
+                            task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
+                            task.interval = std::chrono::milliseconds(16);
+                            task.nextRun = std::chrono::steady_clock::now();
+                            task.manualMode = manualMode;
+                            task.uiMode = uiMode;
+                            if (childCommand == "while") {
+                                const std::size_t conditionStart = childLine.find_first_of(" \t");
+                                task.condition = conditionStart == std::string::npos
+                                    ? "" : trim(childLine.substr(conditionStart + 1));
+                                if (!task.condition.empty() &&
+                                    (task.condition.back() == '(' || task.condition.back() == '{'))
+                                    task.condition = trim(task.condition.substr(0, task.condition.size() - 1));
+                            }
+                            everyTasks.push_back(std::move(task));
+                            child = childClose + 1;
+                        } else {
+                            // Declarations and setup statements execute once,
+                            // before the scheduled children begin sharing state.
+                            Flow setupFlow;
+                            executeBlock(program, child, child + 1, variables, types, defaults,
+                                         setupFlow, manualMode, uiMode, blockIndex);
+                            if (setupFlow.stopped) { flow.stopped = true; return; }
+                            if (setupFlow.returned) {
+                                flow.returned = true;
+                                flow.returnValue = setupFlow.returnValue;
+                                return;
+                            }
+                            if (setupFlow.broke) { flow.broke = true; return; }
+                            if (setupFlow.continued) { flow.continued = true; return; }
+                            ++child;
+                        }
+                    }
                 }
                 i = close;
                 continue;
@@ -17693,7 +17789,43 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (!uiMode) { reportError(i + 1, "button needs add (ui)"); continue; }
             std::size_t open = i, close = i;
             bool headerHasBlock = false;
-            const std::string buttonHeader = trim(program[i]);
+            std::vector<std::string> buttonTokens = tokens;
+            std::size_t lastButtonPropertyLine = i;
+            const auto isButtonProperty = [](const std::string& rawKey) {
+                const std::string key = lower(rawKey);
+                return key == "name" || key == "label" || key == "style" ||
+                    key == "color" || key == "background" || key == "text_color" ||
+                    key == "font_color" || key == "font-color" || key == "text_size" ||
+                    key == "font_size" || key == "font-size" || key == "bold" ||
+                    key == "text-bold" || key == "text_bold" || key == "opacity" ||
+                    key == "edges" || key == "shape" || key == "radius" ||
+                    key == "gradient" || key == "gradient_angle" || key == "shadow" ||
+                    key == "shadow_blur" || key == "shadow_x" || key == "shadow_y" ||
+                    key == "font" || key == "parent" || key == "noclip" ||
+                    key == "no_clip" || key == "anchor_left" || key == "anchor_right" ||
+                    key == "anchor_top" || key == "anchor_bottom" ||
+                    key == "x" || key == "y" || key == "w" || key == "h";
+            };
+            while (lastButtonPropertyLine + 1 < end) {
+                const std::vector<std::string> continuation =
+                    tokenize(trim(program[lastButtonPropertyLine + 1]));
+                if (continuation.empty() || trim(program[lastButtonPropertyLine + 1]).rfind("//", 0) == 0) {
+                    ++lastButtonPropertyLine;
+                    continue;
+                }
+                if (!isButtonProperty(continuation.front())) break;
+                // Do not consume a typed variable declaration as a button property.
+                if ((continuation.size() >= 3 && continuation[2] == "=") ||
+                    (continuation.size() >= 2 && continuation[1] == "=")) break;
+                buttonTokens.insert(buttonTokens.end(), continuation.begin(), continuation.end());
+                ++lastButtonPropertyLine;
+            }
+            std::string buttonHeader = trim(program[i]);
+            for (std::size_t line = i + 1; line <= lastButtonPropertyLine; ++line) {
+                const std::string continuation = trim(program[line]);
+                if (!continuation.empty() && continuation.rfind("//", 0) != 0)
+                    buttonHeader += " " + continuation;
+            }
             if (!buttonHeader.empty() && (buttonHeader.back() == '(' || buttonHeader.back() == '{')) headerHasBlock = true;
             if (!headerHasBlock) {
                 for (std::size_t next = i + 1; next < end; ++next) {
@@ -17721,8 +17853,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             // The opening parenthesis belongs to the block syntax, not to
             // the button's key/value property list.
             const std::size_t buttonHeaderEnd =
-                !tokens.empty() && (tokens.back() == "(" || tokens.back() == "{")
-                    ? tokens.size() - 1 : tokens.size();
+                !buttonTokens.empty() && (buttonTokens.back() == "(" || buttonTokens.back() == "{")
+                    ? buttonTokens.size() - 1 : buttonTokens.size();
             // A quoted first argument is the visible label shorthand:
             // button "Play" [x 10 y 5 ...]. An unquoted word is never a
             // positional name or label; names are only supplied with name NAME.
@@ -17731,12 +17863,12 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             const bool firstArgumentQuoted = firstArgument != std::string::npos &&
                 buttonHeader[firstArgument] == '"';
             if (buttonHeaderEnd > 1 && firstArgumentQuoted) {
-                button.label = valueFor(tokens[1], variables);
+                button.label = valueFor(buttonTokens[1], variables);
                 propertyStart = 2;
             }
             std::string referencedStyle;
             for (std::size_t a = propertyStart; a + 1 < buttonHeaderEnd; ++a)
-                if (lower(tokens[a]) == "style") { referencedStyle = lower(tokens[a + 1]); break; }
+                if (lower(buttonTokens[a]) == "style") { referencedStyle = lower(buttonTokens[a + 1]); break; }
             bool validButton = true, hasX = false, hasY = false;
             if (!referencedStyle.empty()) {
                 const auto styleIt = uiStyles.find(referencedStyle);
@@ -17766,12 +17898,12 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 }
             }
             for (std::size_t a = propertyStart; validButton && a < buttonHeaderEnd;) {
-                const std::string key = lower(tokens[a]);
+                const std::string key = lower(buttonTokens[a]);
                 if (key == "style") { a += 2; continue; }
                 if (a + 1 >= buttonHeaderEnd) { reportError(i + 1, "button properties need a value", key); validButton = false; break; }
                 std::size_t valueIndex = a + 1;
-                if (tokens[valueIndex] == "=" && valueIndex + 1 < buttonHeaderEnd) ++valueIndex;
-                const std::string property = valueFor(tokens[valueIndex], variables);
+                if (buttonTokens[valueIndex] == "=" && valueIndex + 1 < buttonHeaderEnd) ++valueIndex;
+                const std::string property = valueFor(buttonTokens[valueIndex], variables);
                 std::string k = key;
                 if (k == "background") k = "color";
                 if (k == "font_color" || k == "font-color") k = "text_color";
@@ -17853,7 +17985,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         if (!(k == "x" ? parseUiMeasurement(property, 0, number) :
                               k == "y" ? parseUiMeasurement(property, 1, number) :
                               parseUiMeasurement(property, k == "w" ? 0 : 1, number))) {
-                            reportError(i + 1, "invalid button coordinate or measurement", tokens[a + 1]); validButton = false;
+                            reportError(i + 1, "invalid button coordinate or measurement", buttonTokens[a + 1]); validButton = false;
                         } else if (k == "x") { button.x = number; hasX = true; }
                         else if (k == "y") { button.y = number; hasY = true; }
                         else if (k == "w") button.width = number;
@@ -17879,11 +18011,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (button.width <= 0 || button.height <= 0 || button.opacity < 0 || button.opacity > 1) {
                 reportError(i + 1, "button size and opacity are outside their valid range", button.name); validButton = false;
             }
-            if (!validButton) { if (hasBody) i = close; continue; }
+            if (!validButton) { i = hasBody ? close : lastButtonPropertyLine; continue; }
             const std::size_t flowIndex = static_cast<std::size_t>(std::count_if(
                 uiButtons.begin(), uiButtons.end(), [](const UiButton& item) { return item.autoLayout; }));
             if (!hasX) button.x = 5.0 + static_cast<double>(flowIndex % 4) * 23.0;
-            if (!hasY) button.y = 100.0 - (5.0 + static_cast<double>(flowIndex / 4) * 13.0) - button.height;
+            if (!hasY) button.y = 5.0 + static_cast<double>(flowIndex / 4) * 13.0;
             button.autoLayout = !(hasX || hasY);
             if (std::any_of(uiButtons.begin(), uiButtons.end(),
                 [&](const UiButton& item) {
@@ -17891,7 +18023,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         (existingSourceButton == uiButtons.end() || &item != &*existingSourceButton);
                 })) {
                 reportError(i + 1, "duplicate button name", button.name);
-                if (hasBody) i = close;
+                i = hasBody ? close : lastButtonPropertyLine;
                 continue;
             }
             if (hasBody) {
@@ -17903,7 +18035,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             } else {
                 uiButtons.push_back(std::move(button));
             }
-            if (hasBody) i = close;
+            i = hasBody ? close : lastButtonPropertyLine;
             continue;
         }
         
@@ -19166,6 +19298,28 @@ bool setUiEntityPosition(const std::string& name, double x, double y) {
     return false;
 }
 
+// Physics owns all simulation bounds. Visual objects are never read back into
+// the solver: rendering is a one-way optional synchronization layer.
+bool physicsBodyBounds(const std::string& name, double& x, double& y,
+                       double& width, double& height) {
+    auto body = physicsBodies.find(name);
+    if (body == physicsBodies.end()) return false;
+    x = body->second.x;
+    y = body->second.y;
+    width = body->second.width;
+    height = body->second.height;
+    return true;
+}
+
+bool setPhysicsBodyPosition(const std::string& name, double x, double y) {
+    auto body = physicsBodies.find(name);
+    if (body == physicsBodies.end()) return false;
+    body->second.x = x;
+    body->second.y = y;
+    setUiEntityPosition(name, x, y); // Optional visual synchronization.
+    return true;
+}
+
 void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
 #ifdef __ANDROID__
     {
@@ -19208,7 +19362,7 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         if (candidate.dynamic) dynamicNames.push_back(entry.first);
         if (!candidate.solid || candidate.trigger) continue;
         double x = 0, y = 0, width = 0, height = 0;
-        if (!uiEntityBounds(entry.first, x, y, width, height)) continue;
+        if (!physicsBodyBounds(entry.first, x, y, width, height)) continue;
         colliders.push_back({&entry.first, &candidate, x, y, width, height});
         maxColliderWidth = std::max(maxColliderWidth, width);
     }
@@ -19235,7 +19389,7 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         if (found == physicsBodies.end()) continue;
         PhysicsBody& body = found->second;
         double x = 0, y = 0, width = 0, height = 0;
-        if (!uiEntityBounds(name, x, y, width, height)) continue;
+        if (!physicsBodyBounds(name, x, y, width, height)) continue;
 
         if (body.squishy) {
             const double omega = std::clamp(body.squishSpeed, 0.1, 40.0);
@@ -19306,15 +19460,8 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
                 const auto visualVertices = [&](const std::string& objectName,
                                                 double px, double py, double pw, double ph,
                                                 const PhysicsBody* physicsBody) {
-                    std::string shape = physicsBody && physicsBody->isCircle ? "circle" : "square";
-                    double rotation = 0.0;
-                    for (const UiBlock& visual : uiBlocks) {
-                        if (visual.name == objectName) {
-                            shape = visual.shape;
-                            rotation = visual.angle;
-                            break;
-                        }
-                    }
+                    const std::string shape = physicsBody ? physicsBody->shape : "square";
+                    const double rotation = physicsBody ? physicsBody->rotation : 0.0;
                     std::vector<std::pair<double,double>> points;
                     const double cx = px + pw * 0.5, cy = py + ph * 0.5;
                     if (shape == "circle") {
@@ -19428,10 +19575,10 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
 
         const double nextX = x + body.vx * body.speedMultiplier * dt;
         std::string hitX;
-        if (setUiEntityPosition(name, nextX, y)) {
+        if (setPhysicsBodyPosition(name, nextX, y)) {
             if (overlapsSolid(nextX, y, hitX)) {
                 contactPairs.insert(name + "\n" + hitX);
-                setUiEntityPosition(name, x, y);
+                setPhysicsBodyPosition(name, x, y);
                 updateCollider(name, x, y, true);
                 applySquishImpact(true, std::abs(body.vx * body.speedMultiplier));
                 body.vx = -body.vx * body.restitution;
@@ -19441,13 +19588,13 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         }
 
         double currentX = 0, currentY = 0, currentW = 0, currentH = 0;
-        if (!uiEntityBounds(name, currentX, currentY, currentW, currentH)) continue;
+        if (!physicsBodyBounds(name, currentX, currentY, currentW, currentH)) continue;
         const double nextY = currentY + body.vy * body.speedMultiplier * dt;
         std::string hitY;
-        if (setUiEntityPosition(name, currentX, nextY)) {
+        if (setPhysicsBodyPosition(name, currentX, nextY)) {
             if (overlapsSolid(currentX, nextY, hitY)) {
                 contactPairs.insert(name + "\n" + hitY);
-                setUiEntityPosition(name, currentX, currentY);
+                setPhysicsBodyPosition(name, currentX, currentY);
                 updateCollider(name, currentX, currentY, false);
                 applySquishImpact(false, std::abs(body.vy * body.speedMultiplier));
                 body.vy = -body.vy * body.restitution;
@@ -19465,8 +19612,8 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         auto second = physicsBodies.find(constraint.second);
         if (first == physicsBodies.end() || second == physicsBodies.end()) continue;
         double ax=0, ay=0, aw=0, ah=0, bx=0, by=0, bw=0, bh=0;
-        if (!uiEntityBounds(constraint.first, ax, ay, aw, ah) ||
-            !uiEntityBounds(constraint.second, bx, by, bw, bh)) continue;
+        if (!physicsBodyBounds(constraint.first, ax, ay, aw, ah) ||
+            !physicsBodyBounds(constraint.second, bx, by, bw, bh)) continue;
         const double acx=ax+aw*0.5, acy=ay+ah*0.5;
         const double bcx=bx+bw*0.5, bcy=by+bh*0.5;
         const double dx=bcx-acx, dy=bcy-acy, distance=std::hypot(dx,dy);
@@ -19491,9 +19638,9 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         if ((constraint.kind == PhysicsConstraintKind::Rope && error <= 0) ||
             invTotal <= 0) continue;
         const double correction=std::clamp(error, -distance, distance);
-        if (moveA) setUiEntityPosition(constraint.first,
+        if (moveA) setPhysicsBodyPosition(constraint.first,
             ax+nx*correction*invA/invTotal, ay+ny*correction*invA/invTotal);
-        if (moveB) setUiEntityPosition(constraint.second,
+        if (moveB) setPhysicsBodyPosition(constraint.second,
             bx-nx*correction*invB/invTotal, by-ny*correction*invB/invTotal);
     }
     refreshCollisionWatches(variables, currentTypes);
@@ -20478,7 +20625,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const double canvasHeight = static_cast<double>(std::max<LONG>(1, layout.canvasHeight));
             const LONG x = static_cast<LONG>((focused->x + focused->width * 0.5 - viewportX) * canvasWidth / 100.0);
             const LONG y = static_cast<LONG>(layout.headerHeight +
-                (100.0 - (focused->y + focused->height * 0.5 - viewportY)) * canvasHeight / 100.0);
+                (focused->y + focused->height * 0.5 - viewportY) * canvasHeight / 100.0);
             SendMessageW(window, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
             return 0;
         }
@@ -20962,7 +21109,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const double previousPointerX = std::atof(valueFor("pointer_x", uiVariables).c_str());
         const double previousPointerY = std::atof(valueFor("pointer_y", uiVariables).c_str());
         const double nextPointerX = mouseX * 100.0 / canvasWidth + viewportX;
-        const double nextPointerY = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
+        const double nextPointerY = (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
         uiVariables["pointer_delta_x"] = nextPointerX - previousPointerX;
         uiVariables["pointer_delta_y"] = nextPointerY - previousPointerY;
         uiVariables["pointer_moved"] = (message == WM_MOUSEMOVE && (nextPointerX != previousPointerX || nextPointerY != previousPointerY)) ? "press" : "released";
@@ -20992,7 +21139,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const double mouseX = static_cast<double>(static_cast<short>(LOWORD(lParam)));
         const double mouseY = static_cast<double>(static_cast<short>(HIWORD(lParam)));
         const double logicalX = mouseX * 100.0 / canvasWidth + viewportX;
-        const double logicalY = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
+        const double logicalY = (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
         const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
         const trg::ui::Widget* hit = sharedUi.hitTest(logicalX, logicalY);
         if (hit && hit->type == trg::ui::WidgetType::TextField) {
@@ -21247,9 +21394,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             double by = position.second - viewportY - (visualHeight - block->height) * 0.5;
             RECT area = {
                 static_cast<LONG>(bx * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + (100.0 - by - visualHeight) * canvasHeight / 100.0),
+                static_cast<LONG>(layout.headerHeight + by * canvasHeight / 100.0),
                 static_cast<LONG>((bx + visualWidth) * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + (100.0 - by) * canvasHeight / 100.0)
+                static_cast<LONG>(layout.headerHeight + (by + visualHeight) * canvasHeight / 100.0)
             };
             if (block->glowIntensity > 0 && !block->glowColor.empty()) {
                 unsigned gr = 0, gg = 0, gb = 0;
@@ -21288,9 +21435,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 HPEN curvePen = CreatePen(PS_SOLID, std::max(1, static_cast<int>(block->lineWidth * std::min(canvasWidth, canvasHeight) / 100.0)), RGB(red, green, blue));
                 HGDIOBJ oldCurvePen = SelectObject(dc, curvePen);
                 const double sx = (block->curveStartX - viewportX) * canvasWidth / 100.0;
-                const double sy = layout.headerHeight + (100.0 - (block->curveStartY - viewportY)) * canvasHeight / 100.0;
+                const double sy = layout.headerHeight + (block->curveStartY - viewportY) * canvasHeight / 100.0;
                 const double ex = (block->curveEndX - viewportX) * canvasWidth / 100.0;
-                const double ey = layout.headerHeight + (100.0 - (block->curveEndY - viewportY)) * canvasHeight / 100.0;
+                const double ey = layout.headerHeight + (block->curveEndY - viewportY) * canvasHeight / 100.0;
                 POINT points[33];
                 for (int k = 0; k <= 32; ++k) {
                     const double t=k/32.0,u=1.0-t;
@@ -21367,7 +21514,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 double py = p.y - viewportY;
                 Gdiplus::RectF rect(
                     static_cast<Gdiplus::REAL>(px * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight + (100.0 - py - p.size) * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight + py * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(p.size * canvasWidth / 100.0),
                     static_cast<Gdiplus::REAL>(p.size * canvasHeight / 100.0));
                 graphics.FillEllipse(&brush, rect);
@@ -21411,8 +21558,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 applyUiAnimationPosition(sprite.name, spriteX, spriteY);
                 const Gdiplus::RectF destination(
                     static_cast<Gdiplus::REAL>(spriteX * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight +
-                        (100.0 - spriteY - drawHeight * 100.0 / canvasHeight) * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight + spriteY * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(drawWidth),
                     static_cast<Gdiplus::REAL>(drawHeight));
                 graphics.DrawImage(image.get(), destination);
@@ -21434,8 +21580,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 if (bitmap.GetLastStatus() != Gdiplus::Ok) continue;
                 const Gdiplus::RectF destination(
                     static_cast<Gdiplus::REAL>(pixelBuffer.x * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight +
-                        (100.0 - pixelBuffer.y - pixelBuffer.displayHeight) * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight + pixelBuffer.y * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(pixelBuffer.displayWidth * canvasWidth / 100.0),
                     static_cast<Gdiplus::REAL>(pixelBuffer.displayHeight * canvasHeight / 100.0));
                 graphics.DrawImage(&bitmap, destination, 0, 0, pixelBuffer.width,
@@ -21703,10 +21848,10 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             buttonY -= viewportY;
             RECT area = {
                 static_cast<LONG>(buttonX * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + (100.0 - buttonY - button.height) * canvasHeight / 100.0),
+                static_cast<LONG>(layout.headerHeight + buttonY * canvasHeight / 100.0),
                 static_cast<LONG>((buttonX + button.width) * canvasWidth / 100.0),
                 static_cast<LONG>(layout.headerHeight +
-                    (100.0 - buttonY) * canvasHeight / 100.0)
+                    (buttonY + button.height) * canvasHeight / 100.0)
             };
             unsigned red = 0, green = 0, blue = 0;
             parseColor(button.color, red, green, blue);
@@ -21755,15 +21900,15 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             applyUiAnimationPosition(text.name, textX, textY);
             const LONG x = static_cast<LONG>(textX * canvasWidth / 100.0);
             const LONG baseline = static_cast<LONG>(
-                layout.headerHeight + (100.0 - textY) * canvasHeight / 100.0);
+                layout.headerHeight + textY * canvasHeight / 100.0 + fontHeight);
             RECT area = {x, baseline - fontHeight, client.right, baseline + fontHeight / 4};
             if (text.isInput) {
                 unsigned br = 255, bg = 255, bb = 255;
                 parseColor(text.background, br, bg, bb);
                 RECT inputArea = {
-                    x, static_cast<LONG>(layout.headerHeight + (100.0 - textY - text.height) * canvasHeight / 100.0),
+                    x, static_cast<LONG>(layout.headerHeight + textY * canvasHeight / 100.0),
                     x + static_cast<LONG>(text.width * canvasWidth / 100.0),
-                    static_cast<LONG>(layout.headerHeight + (100.0 - textY) * canvasHeight / 100.0)
+                    static_cast<LONG>(layout.headerHeight + (textY + text.height) * canvasHeight / 100.0)
                 };
                 HBRUSH inputBrush = CreateSolidBrush(RGB(br, bg, bb));
                 FillRect(dc, &inputArea, inputBrush);
@@ -22189,7 +22334,7 @@ void executeProgram(const std::vector<std::string>& program) {
         ++errorCount;
         appendOutput("ERROR " + std::string(error.what()) + "\r\n");
     }
-    if (libraries.game && !flow.stopped) {
+    if (libraries.physics && !flow.stopped) {
         const bool hasDynamicBody = std::any_of(physicsBodies.begin(), physicsBodies.end(),
             [](const auto& entry) { return entry.second.dynamic; });
         const bool hasExplicitPhysicsTask = std::any_of(everyTasks.begin(), everyTasks.end(),
@@ -22206,7 +22351,7 @@ void executeProgram(const std::vector<std::string>& program) {
             task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
             task.interval = std::chrono::milliseconds(16);
             task.nextRun = std::chrono::steady_clock::now() + task.interval;
-            task.uiMode = true;
+            task.uiMode = false;
             everyTasks.push_back(std::move(task));
         }
     }
