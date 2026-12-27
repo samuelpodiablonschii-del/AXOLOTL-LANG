@@ -1689,6 +1689,7 @@ public final class MainActivity extends Activity {
         editorScrollView.addView(editorDocument, new FrameLayout.LayoutParams(-1, -2));
         editorScrollView.setOnScrollChangeListener((View view, int x, int y, int oldX, int oldY) -> {
             if (lineNumbers != null) lineNumbers.invalidate();
+            drawTrgConnectCursors();
         });
         editorScreen.addView(editorScrollView, new LinearLayout.LayoutParams(-1, 0, 1));
         editorSurface = new FrameLayout(this);
