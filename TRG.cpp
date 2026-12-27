@@ -480,7 +480,8 @@ struct PhysicsBody {
     double launchSpeedLimit = 70.0;
     double dragStartX = 0;
     double dragStartY = 0;
-    std::string gravityDirection = "none";
+    // Screen-space Y grows downward, so the default gravity direction is down.
+    std::string gravityDirection = "top";
     double speedMultiplier = 1.0;
     bool midAirLaunch = false;
     double angle = 0;
