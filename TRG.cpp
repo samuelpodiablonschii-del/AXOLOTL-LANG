@@ -2474,7 +2474,7 @@ public:
             for(std::size_t column=0;column<codeLine.size();++column) {
                 const char ch=codeLine[column];
                 if(quote!='\0') {
-                    if(ch=='\\' && column+1<line.size()) ++column;
+                    if(ch=='\\' && column+1<codeLine.size()) ++column;
                     else if(ch==quote) quote='\0';
                     continue;
                 }
