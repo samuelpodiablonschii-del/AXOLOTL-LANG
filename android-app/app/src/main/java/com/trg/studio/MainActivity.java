@@ -1555,21 +1555,42 @@ public final class MainActivity extends Activity {
         editorScreen.setOrientation(LinearLayout.VERTICAL);
         editorScreen.setBackgroundColor(Color.TRANSPARENT);
 
-        // Original single-row Studio toolbar. Native controls stay available
-        // even when a preview asset or interpreter session fails to load.
+        // Two-row native toolbar matching the compact Studio layout. Keeping
+        // these controls native prevents the editor chrome disappearing when
+        // a preview asset or interpreter session fails.
+        studioChromeRows = new LinearLayout(this);
+        studioChromeRows.setOrientation(LinearLayout.VERTICAL);
+        studioChromeRows.setBackgroundColor(Color.rgb(14, 12, 23));
+
         studioChromeTopScroller = new HorizontalScrollView(this);
         studioChromeTopScroller.setHorizontalScrollBarEnabled(false);
-        studioChromeTopScroller.setFillViewport(false);
+        studioChromeTopScroller.setFillViewport(true);
         studioChromeTopScroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
         studioChromeTopScroller.setBackgroundColor(Color.rgb(14, 12, 23));
         studioChromeTopView = new LinearLayout(this);
         studioChromeTopView.setOrientation(LinearLayout.HORIZONTAL);
         studioChromeTopView.setGravity(Gravity.CENTER_VERTICAL);
-        studioChromeTopView.setPadding(dp(6), dp(3), dp(6), dp(3));
+        studioChromeTopView.setPadding(dp(8), dp(4), dp(8), dp(4));
         studioChromeTopScroller.addView(studioChromeTopView,
-                new HorizontalScrollView.LayoutParams(-2, -1));
-        editorScreen.addView(studioChromeTopScroller,
+                new HorizontalScrollView.LayoutParams(-1, -1));
+        studioChromeRows.addView(studioChromeTopScroller,
+                new LinearLayout.LayoutParams(-1, dp(54)));
+
+        studioChromeActionScroller = new HorizontalScrollView(this);
+        studioChromeActionScroller.setHorizontalScrollBarEnabled(false);
+        studioChromeActionScroller.setFillViewport(true);
+        studioChromeActionScroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        studioChromeActionScroller.setBackgroundColor(Color.rgb(14, 12, 23));
+        studioChromeActionView = new LinearLayout(this);
+        studioChromeActionView.setOrientation(LinearLayout.HORIZONTAL);
+        studioChromeActionView.setGravity(Gravity.CENTER_VERTICAL);
+        studioChromeActionView.setPadding(dp(8), dp(2), dp(8), dp(3));
+        studioChromeActionScroller.addView(studioChromeActionView,
+                new HorizontalScrollView.LayoutParams(-1, -1));
+        studioChromeRows.addView(studioChromeActionScroller,
                 new LinearLayout.LayoutParams(-1, dp(46)));
+        editorScreen.addView(studioChromeRows,
+                new LinearLayout.LayoutParams(-1, dp(100)));
 
         studioTabsScroller = new HorizontalScrollView(this);
         studioTabsScroller.setHorizontalScrollBarEnabled(false);
@@ -3685,56 +3706,90 @@ public final class MainActivity extends Activity {
     }
 
     private void loadStudioChrome() {
-        if (studioChromeLoaded || studioChromeTopView == null) return;
-        final String[] names = {"menu", "run", "new", "undo", "redo", "open",
-                "save", "project", "delete", "organize", "theme", "debug"};
-        final String[] labels = {"MENU", "RUN", "NEW", "UNDO", "REDO", "OPEN",
-                "SAVE", "PROJECT", "DELETE", "ORGANIZE", "THEME", "DEBUG"};
+        if (studioChromeLoaded || studioChromeTopView == null
+                || studioChromeActionView == null) return;
         studioChromeTopView.removeAllViews();
-        for (int i = 0; i < names.length; i++) {
-            final String action = names[i];
-            boolean primary = "run".equals(action);
-            TextView control = settingsButton(labels[i], primary);
+        studioChromeActionView.removeAllViews();
+
+        final String[] primaryNames = {"menu", "connect", "run"};
+        final String[] primaryLabels = {"MENU", "CONNECT", "RUN"};
+        for (int i = 0; i < primaryNames.length; i++) {
+            final String action = primaryNames[i];
+            TextView control = settingsButton(primaryLabels[i], "run".equals(action));
             control.setSingleLine(true);
             control.setIncludeFontPadding(false);
-            control.setTextSize(12);
-            control.setMinHeight(dp(42));
-            control.setMinWidth(("project".equals(action) || "organize".equals(action))
-                    ? dp(98) : dp(76));
-            control.setPadding(dp(12), dp(8), dp(12), dp(8));
-            control.setElevation(dp(2));
-            if ("menu".equals(action)) {
-                android.graphics.drawable.GradientDrawable menuTile =
-                        new android.graphics.drawable.GradientDrawable();
-                menuTile.setColor(Color.rgb(50, 37, 70));
-                menuTile.setCornerRadius(dp(10));
-                menuTile.setStroke(dp(1), Color.rgb(119, 91, 151));
-                control.setBackground(menuTile);
-            } else if ("delete".equals(action)) {
-                android.graphics.drawable.GradientDrawable danger =
-                        new android.graphics.drawable.GradientDrawable();
-                danger.setColor(Color.rgb(82, 35, 56));
-                danger.setCornerRadius(dp(10));
-                danger.setStroke(dp(1), Color.rgb(158, 75, 105));
-                control.setBackground(danger);
-            }
+            control.setTextSize(22);
+            control.setTypeface(android.graphics.Typeface.DEFAULT,
+                    android.graphics.Typeface.BOLD);
+            control.setGravity(Gravity.CENTER);
+            control.setMinWidth(0);
+            control.setMinHeight(dp(44));
+            control.setPadding(dp(8), dp(5), dp(8), dp(5));
+            android.graphics.drawable.GradientDrawable tile =
+                    new android.graphics.drawable.GradientDrawable();
+            tile.setColor("run".equals(action)
+                    ? Color.rgb(105, 69, 174) : Color.rgb(48, 34, 68));
+            tile.setCornerRadius(dp(2));
+            control.setBackground(tile);
             control.setClickable(true);
             control.setFocusable(true);
-            control.setContentDescription(labels[i]);
+            control.setContentDescription(primaryLabels[i]);
             if (Build.VERSION.SDK_INT >= 23) {
                 control.setForeground(new android.graphics.drawable.RippleDrawable(
                         android.content.res.ColorStateList.valueOf(
                                 Color.argb(42, 220, 195, 255)), null, null));
             }
             control.setOnClickListener(view -> onTrgStudioAction(action));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    control.getMinWidth(), -1);
-            params.setMargins(dp(3), dp(2), dp(3), dp(2));
+            LinearLayout.LayoutParams params =
+                    new LinearLayout.LayoutParams(0, -1, 1f);
+            params.setMargins(dp(4), dp(1), dp(4), dp(1));
             studioChromeTopView.addView(control, params);
         }
+
+        final boolean workspaceEnabled = getPreferences(MODE_PRIVATE).getBoolean("workspace_mode_enabled", false);
+        final String[] actionNames = workspaceEnabled
+                ? new String[] {"new", "open", "save", "project", "git", "organize"}
+                : new String[] {"new", "open", "save", "project", "organize"};
+        final String[] actionLabels = workspaceEnabled
+                ? new String[] {"NEW", "OPEN", "SAVE", "PROJECT", "GIT", "ORGANIZE"}
+                : new String[] {"NEW", "OPEN", "SAVE", "PROJECT", "ORGANIZE"};
+        for (int i = 0; i < actionNames.length; i++) {
+            final String action = actionNames[i];
+            TextView control = settingsButton(actionLabels[i], false);
+            control.setSingleLine(false);
+            control.setMaxLines(2);
+            control.setIncludeFontPadding(false);
+            control.setTextSize(13);
+            control.setTypeface(android.graphics.Typeface.DEFAULT,
+                    android.graphics.Typeface.BOLD);
+            control.setGravity(Gravity.CENTER);
+            control.setMinWidth(0);
+            control.setMinHeight(dp(38));
+            control.setPadding(dp(3), dp(4), dp(3), dp(4));
+            android.graphics.drawable.GradientDrawable tile =
+                    new android.graphics.drawable.GradientDrawable();
+            tile.setColor(Color.rgb(34, 25, 49));
+            tile.setCornerRadius(dp(2));
+            control.setBackground(tile);
+            control.setClickable(true);
+            control.setFocusable(true);
+            control.setContentDescription(actionLabels[i]);
+            if (Build.VERSION.SDK_INT >= 23) {
+                control.setForeground(new android.graphics.drawable.RippleDrawable(
+                        android.content.res.ColorStateList.valueOf(
+                                Color.argb(42, 220, 195, 255)), null, null));
+            }
+            control.setOnClickListener(view -> onTrgStudioAction(action));
+            LinearLayout.LayoutParams params =
+                    new LinearLayout.LayoutParams(0, -1, 1f);
+            params.setMargins(dp(3), dp(1), dp(3), dp(1));
+            studioChromeActionView.addView(control, params);
+        }
+
         studioChromeLoaded = true;
         studioChromeLoadPending = false;
         studioChromeTopScroller.setVisibility(View.VISIBLE);
+        studioChromeActionScroller.setVisibility(View.VISIBLE);
         status.setText("Ready  |  TRG Studio toolbar loaded");
     }
 
@@ -3909,7 +3964,7 @@ public final class MainActivity extends Activity {
                 String action = button.optString("name", "").trim();
                 if (action.isEmpty()) continue;
                 int left = Math.round((float) (button.optDouble("x") * surfaceWidth / 100.0));
-                int top = Math.round((float) (button.optDouble("y") * surfaceHeight / 100.0));
+                int top = Math.round((float) ((100.0 - button.optDouble("y") - button.optDouble("h")) * surfaceHeight / 100.0));
                 int width = Math.round((float) (button.optDouble("w") * surfaceWidth / 100.0));
                 int height = Math.round((float) (button.optDouble("h") * surfaceHeight / 100.0));
                 if (width <= 0 || height <= 0) continue;
@@ -5128,7 +5183,7 @@ public final class MainActivity extends Activity {
             final String document = names.get(index);
             int left = Math.round((float)(button.optDouble("x")
                     * studioTabsView.getWidth() / 100.0));
-            int top = Math.round((float)(button.optDouble("y") * studioTabsView.getHeight() / 100.0));
+            int top = Math.round((float)((100.0 - button.optDouble("y") - button.optDouble("h")) * studioTabsView.getHeight() / 100.0));
             int width = Math.round((float)(button.optDouble("w")
                     * studioTabsView.getWidth() / 100.0));
             int height = Math.round((float)(button.optDouble("h")
@@ -6558,7 +6613,7 @@ public final class MainActivity extends Activity {
             JSONObject item = findJsonObject(state.optJSONArray("texts"), activeUiInputName);
             if (item == null) return;
             int left = Math.round((float) (item.optDouble("x") * getWidth() / 100.0));
-            int top = Math.round((float) (item.optDouble("y") * getHeight() / 100.0));
+            int top = Math.round((float) ((100.0 - item.optDouble("y")) * getHeight() / 100.0));
             int width = Math.max(dp(48), Math.round((float) (item.optDouble("w", 30)
                     * getWidth() / 100.0)));
             int height = Math.max(dp(30), Math.round((float) (item.optDouble("h", 8)
@@ -7124,9 +7179,10 @@ public final class MainActivity extends Activity {
                     : "DRAG OBJECT  •  TWO FINGERS: ORBIT + ZOOM", dp(12), hintY, paint);
         }
 
-        // TRG UI coordinates use a top-left origin, matching the interpreter's UI tree.
+        // TRG UI coordinates use a bottom-left origin: larger Y values are higher.
+        // Android Canvas uses a top-left origin, so convert the object's top edge.
         private float screenTopPercent(double y, double objectHeight) {
-            return (float) y;
+            return (float) (100.0 - y);
         }
 
         private void drawSelected2DOutline(Canvas canvas, float width, float height) {
@@ -7143,7 +7199,7 @@ public final class MainActivity extends Activity {
             double x = match.optDouble("x"), y = match.optDouble("y");
             double w = match.optDouble("w", match.optDouble("size") * 3);
             double h = match.optDouble("h", match.optDouble("size") * 1.4);
-            float top = (textObject ? (float) y : screenTopPercent(y, h)) * height / 100f;
+            float top = (textObject ? (float) (100.0 - y) : screenTopPercent(y, h)) * height / 100f;
             buttonRect.set((float) (x * width / 100 - dp(3)), top - dp(3),
                     (float) ((x + w) * width / 100 + dp(3)), top + (float) (h * height / 100) + dp(3));
             paint.setStyle(Paint.Style.STROKE);
@@ -7218,7 +7274,7 @@ public final class MainActivity extends Activity {
                     String name = item.optString("name");
                     if (joystickPointerOwners.containsValue(name)) continue;
                     float cx = (float) item.optDouble("x") * getWidth() / 100f;
-                    float cy = (float) item.optDouble("y") * getHeight() / 100f;
+                    float cy = screenTopPercent(item.optDouble("y"), 0) * getHeight() / 100f;
                     float radius = (float) item.optDouble("radius") * Math.min(getWidth(), getHeight()) / 100f;
                     float dx = touchX - cx, dy = cy - touchY;
                     if (dx * dx + dy * dy <= radius * radius) {
@@ -7231,7 +7287,7 @@ public final class MainActivity extends Activity {
             }
             if (target == null || owned == null) return;
             float cx = (float) target.optDouble("x") * getWidth() / 100f;
-            float cy = (float) target.optDouble("y") * getHeight() / 100f;
+            float cy = screenTopPercent(target.optDouble("y"), 0) * getHeight() / 100f;
             float radius = Math.max(1f, (float) target.optDouble("radius") *
                     Math.min(getWidth(), getHeight()) / 100f);
             float dx = touchX - cx, dy = cy - touchY;
@@ -7401,7 +7457,7 @@ public final class MainActivity extends Activity {
                     applyGroupAnimation(joystick.optString("group"), center, elapsed);
                     float radius = Math.max(dp(18), (float) joystick.optDouble("radius") * Math.min(width, height) / 100f);
                     float centerX = center[0] * width / 100f;
-                    float centerY = center[1] * height / 100f;
+                    float centerY = screenTopPercent(center[1], 0) * height / 100f;
                     int baseColor = parseColor(joystick.optString("color", "#29334AFF"));
                     int thumbColor = parseColor(joystick.optString("thumb_color", "#FFFFFFFF"));
                     paint.setShader(null);
@@ -7450,7 +7506,8 @@ public final class MainActivity extends Activity {
                     float drawWidth = (float) sprite.optDouble("w") * width / 100f;
                     float drawHeight = (float) sprite.optDouble("h") * height / 100f;
                     float left = spritePosition[0] * width / 100f;
-                    float top = spritePosition[1] * height / 100f;
+                    float top = screenTopPercent(spritePosition[1],
+                            drawHeight * 100f / Math.max(1f, height)) * height / 100f;
                     canvas.save();
                     canvas.translate(left, top);
                     canvas.scale(drawWidth / Math.max(1, movie.width()),
@@ -7502,7 +7559,8 @@ public final class MainActivity extends Activity {
                 float left = (float) (pixelBuffer.optDouble("x") * width / 100f);
                 float bufferWidth = (float) (pixelBuffer.optDouble("w") * width / 100f);
                 float bufferHeight = (float) (pixelBuffer.optDouble("h") * height / 100f);
-                float top = (float) (pixelBuffer.optDouble("y") * height / 100.0);
+                float top = screenTopPercent(pixelBuffer.optDouble("y"),
+                        pixelBuffer.optDouble("h")) * height / 100f;
                 float right = left + bufferWidth;
                 float bottom = top + bufferHeight;
                 buttonRect.set(left, top, right, bottom);
@@ -7528,11 +7586,11 @@ public final class MainActivity extends Activity {
                         (float) text.optDouble("x"), (float) text.optDouble("y"), elapsed, animations);
                 applyGroupAnimation(text.optString("group"), textPosition, elapsed);
                 float textX = textPosition[0] * width / 100;
-                float textY = (float) (textPosition[1] * height / 100.0);
+                float textY = screenTopPercent(textPosition[1], 0) * height / 100f;
                 if (text.optBoolean("is_input", false)) {
                     float inputWidth = (float) (text.optDouble("w", 30) * width / 100.0);
                     float inputHeight = (float) (text.optDouble("h", 8) * height / 100.0);
-                    float top = (float) (textPosition[1] * height / 100.0);
+                    float top = screenTopPercent(textPosition[1], text.optDouble("h", 8)) * height / 100f;
                     buttonRect.set(textX, top, textX + inputWidth, top + inputHeight);
                     paint.setColor(parseColor(text.optString("background", "#FFFFFFFF")));
                     canvas.drawRoundRect(buttonRect, dp(5), dp(5), paint);
@@ -7570,7 +7628,7 @@ public final class MainActivity extends Activity {
                             (float) button.optDouble("x"), (float) button.optDouble("y"), elapsed, animations);
                     applyGroupAnimation(button.optString("group"), buttonPosition, elapsed);
                     float left = buttonPosition[0] * width / 100;
-                    float top = buttonPosition[1] * height / 100;
+                    float top = screenTopPercent(buttonPosition[1], button.optDouble("h")) * height / 100;
                     float right = (buttonPosition[0] + (float) button.optDouble("w")) * width / 100;
                     float bottom = top + (float) button.optDouble("h") * height / 100;
                     int buttonColor = parseColor(button.optString("color", "#7043BE"));
@@ -7700,7 +7758,7 @@ public final class MainActivity extends Activity {
                 nativeSetMobileInput("mobile_hold", "press");
                 nativeSetPointer(event.getPointerId(0),
                         getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : event.getY() * 100f / getHeight(), true);
+                        getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), true);
                 updateJoystickTouch(event.getPointerId(0), event.getX(), event.getY(), true);
                 return true;
             }
@@ -7708,7 +7766,7 @@ public final class MainActivity extends Activity {
                 int index = event.getActionIndex();
                 nativeSetPointer(event.getPointerId(index),
                         getWidth() == 0 ? 0 : event.getX(index) * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : event.getY(index) * 100f / getHeight(), true);
+                        getHeight() == 0 ? 0 : 100f - event.getY(index) * 100f / getHeight(), true);
                 updateJoystickTouch(event.getPointerId(index), event.getX(index), event.getY(index), true);
                 return true;
             }
@@ -7716,7 +7774,7 @@ public final class MainActivity extends Activity {
                 int index = event.getActionIndex();
                 nativeSetPointer(event.getPointerId(index),
                         getWidth() == 0 ? 0 : event.getX(index) * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : event.getY(index) * 100f / getHeight(), false);
+                        getHeight() == 0 ? 0 : 100f - event.getY(index) * 100f / getHeight(), false);
                 updateJoystickTouch(event.getPointerId(index), event.getX(index), event.getY(index), false);
                 return true;
             }
@@ -7724,7 +7782,7 @@ public final class MainActivity extends Activity {
                 for (int pointer = 0; pointer < event.getPointerCount(); pointer++) {
                     nativeSetPointer(event.getPointerId(pointer),
                             getWidth() == 0 ? 0 : event.getX(pointer) * 100f / getWidth(),
-                            getHeight() == 0 ? 0 : event.getY(pointer) * 100f / getHeight(), true);
+                            getHeight() == 0 ? 0 : 100f - event.getY(pointer) * 100f / getHeight(), true);
                     updateJoystickTouch(event.getPointerId(pointer), event.getX(pointer), event.getY(pointer), true);
                 }
                 if (swipeDetected) return true;
@@ -7743,7 +7801,7 @@ public final class MainActivity extends Activity {
             if (event.getAction() == MotionEvent.ACTION_UP) {
                 nativeSetPointer(event.getPointerId(0),
                         getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getHeight() == 0 ? 0 : event.getY() * 100f / getHeight(), false);
+                        getHeight() == 0 ? 0 : 100f - event.getY() * 100f / getHeight(), false);
                 updateJoystickTouch(event.getPointerId(0), event.getX(), event.getY(), false);
                 if (menuToolbar) {
                     int tappedButton = hitButton(event.getX(), event.getY());
@@ -7807,7 +7865,7 @@ public final class MainActivity extends Activity {
                 for (int pointer = 0; pointer < event.getPointerCount(); pointer++) {
                     nativeSetPointer(event.getPointerId(pointer),
                             getWidth() == 0 ? 0 : event.getX(pointer) * 100f / getWidth(),
-                            getHeight() == 0 ? 0 : event.getY(pointer) * 100f / getHeight(), false);
+                            getHeight() == 0 ? 0 : 100f - event.getY(pointer) * 100f / getHeight(), false);
                     updateJoystickTouch(event.getPointerId(pointer), event.getX(pointer), event.getY(pointer), false);
                 }
                 touchSequence++;
@@ -7822,7 +7880,7 @@ public final class MainActivity extends Activity {
         private EditorHit hitEditorObject(float px, float py) {
             if (getWidth() <= 0 || getHeight() <= 0) return null;
             float x = px * 100f / getWidth();
-            float y = py * 100f / getHeight();
+            float y = 100f - py * 100f / getHeight();
             if (y < 52 || y > 87) return null;
             if (editor3D) {
                 for (int i = models.size() - 1; i >= 0; i--) {
@@ -7867,14 +7925,14 @@ public final class MainActivity extends Activity {
                 if (item == null || !item.optBoolean("visible", true)) continue;
                 double size = item.optDouble("size", 4);
                 double textWidth = Math.max(size, item.optString("value").length() * size * 0.58);
-                if (inside(x, y, item.optDouble("x"), item.optDouble("y") - size,
-                        textWidth, size * 1.4)) return new EditorHit("text", item.optString("name"));
+                if (inside(x, y, item.optDouble("x"), item.optDouble("y") + size * 0.8,
+                        textWidth, size)) return new EditorHit("text", item.optString("name"));
             }
             return null;
         }
 
         private boolean inside(double x, double y, double left, double top, double width, double height) {
-            return x >= left && x <= left + width && y >= top && y <= top + height;
+            return x >= left && x <= left + width && y <= top && y >= top - height;
         }
 
         private float span(MotionEvent event) {
@@ -8149,7 +8207,7 @@ public final class MainActivity extends Activity {
                 if (input == null || !input.optBoolean("is_input", false)
                         || !input.optBoolean("visible", true) || input.optBoolean("noclip", false)) continue;
                 float left = (float) (input.optDouble("x") * getWidth() / 100.0);
-                float top = (float) (input.optDouble("y") * getHeight() / 100.0);
+                float top = screenTopPercent(input.optDouble("y"), input.optDouble("h", 8)) * getHeight() / 100f;
                 float right = left + (float) (input.optDouble("w", 30) * getWidth() / 100.0);
                 float bottom = top + (float) (input.optDouble("h", 8) * getHeight() / 100.0);
                 if (x >= left && x < right && y >= top && y < bottom) {
@@ -8160,7 +8218,7 @@ public final class MainActivity extends Activity {
                         if (overlay == null || !overlay.optBoolean("visible", true)
                                 || overlay.optBoolean("noclip", false) || overlay.optInt("z", 0) <= inputZ) continue;
                         float ol = (float) (overlay.optDouble("x") * getWidth() / 100.0);
-                        float ot = (float) (overlay.optDouble("y") * getHeight() / 100.0);
+                        float ot = screenTopPercent(overlay.optDouble("y"), overlay.optDouble("h")) * getHeight() / 100f;
                         float or = (float) ((overlay.optDouble("x") + overlay.optDouble("w")) * getWidth() / 100.0);
                         float ob = ot + (float) (overlay.optDouble("h") * getHeight() / 100.0);
                         if (x >= ol && x < or && y >= ot && y < ob) return "";
@@ -8198,7 +8256,7 @@ public final class MainActivity extends Activity {
                         if (button == null || !name.equals(button.optString("name")) ||
                                 !button.optBoolean("visible", true) || button.optBoolean("noclip", false)) continue;
                         float left = (float) (button.optDouble("x") * getWidth() / 100);
-                        float top = (float) (button.optDouble("y") * getHeight() / 100.0);
+                        float top = screenTopPercent(button.optDouble("y"), button.optDouble("h")) * getHeight() / 100f;
                         float right = (float) ((button.optDouble("x") + button.optDouble("w")) * getWidth() / 100);
                         float bottom = top + (float) (button.optDouble("h") * getHeight() / 100);
                         if (x >= left && x < right && y >= top && y < bottom)
