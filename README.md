@@ -483,6 +483,8 @@ Use `wait 10s` or `wait 100ms` to pause. Durations are seconds by default; add `
 
 `every 1s ( ... )` and `every 100ms ( ... )` schedule a block to repeat at that interval while the program UI stays responsive. Use `stop` to end all scheduled work or `break` in a repeating block to remove that repeating task. `at 60fps ( ... )` schedules a block at a 60 FPS target using a microsecond interval on the same cooperative scheduler; it does not create a worker thread.
 
+`repeat 3 ( ... )` runs a block three times. If the count is a simple numeric variable, such as `repeat x ( ... )`, TRG uses that variable as the live counter: the block sees its current value, then TRG subtracts 1 after each completed iteration. The variable is 0 when the countdown finishes. Numeric expressions such as `repeat x + 2` use an internal counter and do not modify `x`.
+
 ### Database
 
 TRG includes a portable embedded database engine. It needs no external server or database package and stores data in a compact project-local `.trgdb` file. Tables have named columns and records; values are stored as text so a program can choose its own types. Changes are saved automatically, with an explicit save command available too.
