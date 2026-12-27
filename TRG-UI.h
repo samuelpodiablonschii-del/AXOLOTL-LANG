@@ -618,8 +618,8 @@ public:
                     if (child.anchorTop && child.anchorBottom)
                         child.height = std::clamp(parent.height-child.anchorTopOffset-child.anchorBottomOffset,
                             child.minHeight, child.maxHeight);
-                    else if (child.anchorTop) child.y = parent.y+parent.height-child.anchorTopOffset-child.height;
-                    else if (child.anchorBottom) child.y = parent.y+child.anchorBottomOffset;
+                    else if (child.anchorTop) child.y = parent.y+child.anchorTopOffset;
+                    else if (child.anchorBottom) child.y = parent.y+parent.height-child.anchorBottomOffset-child.height;
                     if (child.anchorLeft && child.anchorRight) child.x = parent.x+child.anchorLeftOffset;
                     if (child.anchorTop && child.anchorBottom) child.y = parent.y+child.anchorBottomOffset;
                     if (child.width != originalW || child.height != originalH ||
@@ -665,11 +665,11 @@ public:
                 const double h=std::clamp(spec.vertical==LayoutAlign::Stretch?cellH:child.height,
                     child.minHeight,std::max(child.minHeight,std::min(child.maxHeight,cellH)));
                 child.width=w; child.height=h;
-                child.x=parent.x+slotX; child.y=parent.y+parent.height-slotY-h;
+                child.x=parent.x+slotX; child.y=parent.y+slotY;
                 if(spec.horizontal==LayoutAlign::Center) child.x+=(cellW-w)/2;
                 else if(spec.horizontal==LayoutAlign::End) child.x+=cellW-w;
                 if(spec.vertical==LayoutAlign::Center) child.y+=(cellH-h)/2;
-                else if(spec.vertical==LayoutAlign::End) child.y-=cellH-h;
+                else if(spec.vertical==LayoutAlign::End) child.y+=cellH-h;
                 ++placed;
             }
         }
