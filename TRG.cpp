@@ -460,6 +460,11 @@ struct CollisionWatch { std::string first; std::string second; std::string resul
 
 struct PhysicsBody {
     std::string name;
+    // World-space bounds are owned by physics, not by the optional UI layer.
+    double x = 0;
+    double y = 0;
+    double width = 10;
+    double height = 10;
     double vx = 0;
     double vy = 0;
     double gravity = 0;
@@ -13824,13 +13829,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (tokens.size() < 2) { reportError(i + 1, "use physics body|solid|trigger|velocity|gravity|drag|bounce|position|drag_launch|joint|rope|spring|constraint_remove|reset|freeze|unfreeze|remove|step"); continue; }
             const std::string action = lower(tokens[1]);
             if (action == "body" || action == "solid" || action == "trigger") {
-                if (tokens.size() != 3 || !validName(tokens[2])) {
-                    reportError(i + 1, "use physics body|solid|trigger OBJECT");
-                    continue;
-                }
-                double x = 0, y = 0, w = 0, h = 0;
-                if (!uiEntityBounds(tokens[2], x, y, w, h)) {
-                    reportError(i + 1, "physics needs an existing named UI block, button, or sprite", tokens[2]);
+                if ((tokens.size() != 3 && tokens.size() != 5 && tokens.size() != 7) ||
+                    !validName(tokens[2])) {
+                    reportError(i + 1, "use physics body|solid|trigger NAME [X Y [WIDTH HEIGHT]]");
                     continue;
                 }
                 PhysicsBody body;
@@ -13838,7 +13839,30 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 body.dynamic = action == "body";
                 body.solid = action == "solid" || action == "body";
                 body.trigger = action == "trigger";
+                // Adopt an existing visual if present; otherwise create a
+                // standalone 10x10 world-space body at the origin.
+                double uiX = 0, uiY = 0, uiW = 0, uiH = 0;
+                if (uiEntityBounds(body.name, uiX, uiY, uiW, uiH)) {
+                    body.x = uiX; body.y = uiY;
+                    body.width = std::max(0.01, uiW);
+                    body.height = std::max(0.01, uiH);
+                }
+                if (tokens.size() >= 5 &&
+                    (!evaluateExpression(tokens[3], variables, body.x) ||
+                     !evaluateExpression(tokens[4], variables, body.y))) {
+                    reportError(i + 1, "physics body position needs numeric X and Y");
+                    continue;
+                }
+                if (tokens.size() == 7 &&
+                    (!evaluateExpression(tokens[5], variables, body.width) ||
+                     !evaluateExpression(tokens[6], variables, body.height) ||
+                     !std::isfinite(body.width) || !std::isfinite(body.height) ||
+                     body.width <= 0 || body.height <= 0)) {
+                    reportError(i + 1, "physics body width and height must be positive numbers");
+                    continue;
+                }
                 physicsBodies[body.name] = body;
+                setUiEntityPosition(body.name, body.x, body.y);
                 continue;
             }
 
@@ -13951,8 +13975,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 double x = 0, y = 0;
                 if (!evaluateExpression(tokens[3], variables, x) || !evaluateExpression(tokens[4], variables, y) ||
-                    !setUiEntityPosition(tokens[2], x, y)) {
-                    reportError(i + 1, "physics position needs a registered UI body and numeric coordinates");
+                    !setPhysicsBodyPosition(tokens[2], x, y)) {
+                    reportError(i + 1, "physics position needs a registered physics body and numeric coordinates");
                     continue;
                 }
                 refreshCollisionWatches(variables, types);
@@ -19252,6 +19276,36 @@ bool setUiEntityPosition(const std::string& name, double x, double y) {
     return false;
 }
 
+// Physics bounds are authoritative for headless bodies. When a matching UI
+// entity exists, its current bounds are imported so existing UI projects keep
+// their original placement and dimensions.
+bool physicsBodyBounds(const std::string& name, double& x, double& y,
+                       double& width, double& height) {
+    auto body = physicsBodies.find(name);
+    if (body == physicsBodies.end()) return false;
+    double uiX = 0, uiY = 0, uiW = 0, uiH = 0;
+    if (uiEntityBounds(name, uiX, uiY, uiW, uiH)) {
+        body->second.x = uiX;
+        body->second.y = uiY;
+        body->second.width = std::max(0.01, uiW);
+        body->second.height = std::max(0.01, uiH);
+    }
+    x = body->second.x;
+    y = body->second.y;
+    width = body->second.width;
+    height = body->second.height;
+    return true;
+}
+
+bool setPhysicsBodyPosition(const std::string& name, double x, double y) {
+    auto body = physicsBodies.find(name);
+    if (body == physicsBodies.end()) return false;
+    body->second.x = x;
+    body->second.y = y;
+    setUiEntityPosition(name, x, y); // Optional visual synchronization.
+    return true;
+}
+
 void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
 #ifdef __ANDROID__
     {
@@ -19294,7 +19348,7 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         if (candidate.dynamic) dynamicNames.push_back(entry.first);
         if (!candidate.solid || candidate.trigger) continue;
         double x = 0, y = 0, width = 0, height = 0;
-        if (!uiEntityBounds(entry.first, x, y, width, height)) continue;
+        if (!physicsBodyBounds(entry.first, x, y, width, height)) continue;
         colliders.push_back({&entry.first, &candidate, x, y, width, height});
         maxColliderWidth = std::max(maxColliderWidth, width);
     }
@@ -19321,7 +19375,7 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         if (found == physicsBodies.end()) continue;
         PhysicsBody& body = found->second;
         double x = 0, y = 0, width = 0, height = 0;
-        if (!uiEntityBounds(name, x, y, width, height)) continue;
+        if (!physicsBodyBounds(name, x, y, width, height)) continue;
 
         if (body.squishy) {
             const double omega = std::clamp(body.squishSpeed, 0.1, 40.0);
@@ -19514,10 +19568,10 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
 
         const double nextX = x + body.vx * body.speedMultiplier * dt;
         std::string hitX;
-        if (setUiEntityPosition(name, nextX, y)) {
+        if (setPhysicsBodyPosition(name, nextX, y)) {
             if (overlapsSolid(nextX, y, hitX)) {
                 contactPairs.insert(name + "\n" + hitX);
-                setUiEntityPosition(name, x, y);
+                setPhysicsBodyPosition(name, x, y);
                 updateCollider(name, x, y, true);
                 applySquishImpact(true, std::abs(body.vx * body.speedMultiplier));
                 body.vx = -body.vx * body.restitution;
@@ -19527,13 +19581,13 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         }
 
         double currentX = 0, currentY = 0, currentW = 0, currentH = 0;
-        if (!uiEntityBounds(name, currentX, currentY, currentW, currentH)) continue;
+        if (!physicsBodyBounds(name, currentX, currentY, currentW, currentH)) continue;
         const double nextY = currentY + body.vy * body.speedMultiplier * dt;
         std::string hitY;
-        if (setUiEntityPosition(name, currentX, nextY)) {
+        if (setPhysicsBodyPosition(name, currentX, nextY)) {
             if (overlapsSolid(currentX, nextY, hitY)) {
                 contactPairs.insert(name + "\n" + hitY);
-                setUiEntityPosition(name, currentX, currentY);
+                setPhysicsBodyPosition(name, currentX, currentY);
                 updateCollider(name, currentX, currentY, false);
                 applySquishImpact(false, std::abs(body.vy * body.speedMultiplier));
                 body.vy = -body.vy * body.restitution;
@@ -19551,8 +19605,8 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         auto second = physicsBodies.find(constraint.second);
         if (first == physicsBodies.end() || second == physicsBodies.end()) continue;
         double ax=0, ay=0, aw=0, ah=0, bx=0, by=0, bw=0, bh=0;
-        if (!uiEntityBounds(constraint.first, ax, ay, aw, ah) ||
-            !uiEntityBounds(constraint.second, bx, by, bw, bh)) continue;
+        if (!physicsBodyBounds(constraint.first, ax, ay, aw, ah) ||
+            !physicsBodyBounds(constraint.second, bx, by, bw, bh)) continue;
         const double acx=ax+aw*0.5, acy=ay+ah*0.5;
         const double bcx=bx+bw*0.5, bcy=by+bh*0.5;
         const double dx=bcx-acx, dy=bcy-acy, distance=std::hypot(dx,dy);
@@ -19577,9 +19631,9 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         if ((constraint.kind == PhysicsConstraintKind::Rope && error <= 0) ||
             invTotal <= 0) continue;
         const double correction=std::clamp(error, -distance, distance);
-        if (moveA) setUiEntityPosition(constraint.first,
+        if (moveA) setPhysicsBodyPosition(constraint.first,
             ax+nx*correction*invA/invTotal, ay+ny*correction*invA/invTotal);
-        if (moveB) setUiEntityPosition(constraint.second,
+        if (moveB) setPhysicsBodyPosition(constraint.second,
             bx-nx*correction*invB/invTotal, by-ny*correction*invB/invTotal);
     }
     refreshCollisionWatches(variables, currentTypes);
@@ -22275,7 +22329,7 @@ void executeProgram(const std::vector<std::string>& program) {
         ++errorCount;
         appendOutput("ERROR " + std::string(error.what()) + "\r\n");
     }
-    if (libraries.game && !flow.stopped) {
+    if (libraries.physics && !flow.stopped) {
         const bool hasDynamicBody = std::any_of(physicsBodies.begin(), physicsBodies.end(),
             [](const auto& entry) { return entry.second.dynamic; });
         const bool hasExplicitPhysicsTask = std::any_of(everyTasks.begin(), everyTasks.end(),
@@ -22292,7 +22346,7 @@ void executeProgram(const std::vector<std::string>& program) {
             task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
             task.interval = std::chrono::milliseconds(16);
             task.nextRun = std::chrono::steady_clock::now() + task.interval;
-            task.uiMode = true;
+            task.uiMode = false;
             everyTasks.push_back(std::move(task));
         }
     }
