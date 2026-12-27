@@ -2372,6 +2372,30 @@ public final class MainActivity extends Activity {
         } else if (command.equals("controls")) {
             allowed = new String[]{"deadzone"};
         }
+        if (allowed == null && tokens.size() >= 1) {
+            // When the first token is a previously declared block name,
+            // offer the same property completions used by block declarations:
+            // player color red / player shape circle / player scale_x 1.2.
+            boolean knownBlockName = false;
+            for (String sourceLine : source.split("\\n")) {
+                ArrayList<String> declaration = tokenizeAutocompleteLine(sourceLine);
+                if (declaration.size() < 3 || !declaration.get(0).equalsIgnoreCase("block")) continue;
+                for (int i = 1; i + 1 < declaration.size(); i++) {
+                    if (declaration.get(i).equalsIgnoreCase("name")
+                            && declaration.get(i + 1).equalsIgnoreCase(command)) {
+                        knownBlockName = true;
+                        break;
+                    }
+                }
+                if (knownBlockName) break;
+            }
+            if (knownBlockName) {
+                allowed = new String[]{"x", "y", "w", "h", "color", "shape", "label",
+                        "opacity", "angle", "rotation", "scale_x", "scale_y", "z",
+                        "visible", "radius", "edges", "noclip"};
+                firstProperty = 1;
+            }
+        }
         if (allowed == null) return candidates;
 
         int completedEnd = trailingSpace ? tokens.size() : tokens.size() - 1;
