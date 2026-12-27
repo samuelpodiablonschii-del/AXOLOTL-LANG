@@ -79,7 +79,7 @@ jobs:
       - name: Build TRG Studio APK
         run: |
           ./gradlew --no-daemon --stacktrace :app:assembleDebug \
-            "-PTRG_VERSION_CODE=${{ 10000 + github.run_number }}" \
+            "-PTRG_VERSION_CODE=${{ github.run_number }}" \
             "-PTRG_VERSION_NAME=1.0.${{ github.run_number }}"
         working-directory: android-app
         env:
