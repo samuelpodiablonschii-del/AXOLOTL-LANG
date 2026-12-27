@@ -8054,7 +8054,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     }
                     if(op=="text_reverse_lines"){
                         if(tokens.size()!=3){reportError(i+1,"use "+cmd+" TEXT RESULT");continue;}
-                        auto lines=splitValues(value,"\\n");std::reverse(lines.begin(),lines.end());std::string out;for(const auto& line:lines){if(!out.empty())out+='\\n';out+=line;}writeWord(out);continue;
+                        auto lines=splitValues(value,"\\n");std::reverse(lines.begin(),lines.end());std::string out;for(const auto& line:lines){if(!out.empty())out+='\n';out+=line;}writeWord(out);continue;
                     }
                     if(op=="text_pad_center"){
                         if(tokens.size()!=5){reportError(i+1,"use "+cmd+" TEXT WIDTH FILL RESULT");continue;}
