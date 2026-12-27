@@ -5520,40 +5520,25 @@ public final class MainActivity extends Activity {
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT, Gravity.FILL));
         dialog.setContentView(fullScreen);
-        dialog.setContentView(fullScreen);
         dialog.show();
-        makeImmersive(dialog);
 
-        // MATCH_PARENT on a Dialog can resolve against a constrained activity
-        // content area on some Android builds. Size the preview window against
-        // the actual physical display instead, and anchor it at the top-left.
-        // This prevents the PreviewView from receiving only the lower half of
-        // the screen (which makes Y values above ~100 appear clipped).
+        // Let Android's fullscreen window manager determine the content bounds.
+        // Forcing getRealSize() into Dialog.setLayout() mixes physical-display
+        // dimensions (including system-bar/cutout areas) with the dialog's
+        // app-window coordinate space and can shift or clip the canvas.
+        makeImmersive(dialog);
         android.view.Window window = dialog.getWindow();
         if (window != null) {
-            android.graphics.Point displaySize = new android.graphics.Point();
-            getWindowManager().getDefaultDisplay().getRealSize(displaySize);
-            int displayWidth = Math.max(1, displaySize.x);
-            int displayHeight = Math.max(1, displaySize.y);
-            window.setBackgroundDrawableResource(android.R.color.transparent);
-            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                    | WindowManager.LayoutParams.FLAG_FULLSCREEN);
-            window.clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
-            window.setGravity(Gravity.TOP | Gravity.LEFT);
-            window.setLayout(displayWidth, displayHeight);
+            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.rgb(15, 11, 26)));
+            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT);
             window.getDecorView().setPadding(0, 0, 0, 0);
-            fullScreen.setPadding(0, 0, 0, 0);
-            fullScreen.setMinimumWidth(displayWidth);
-            fullScreen.setMinimumHeight(displayHeight);
-            fullScreen.post(() -> {
-                if (programPreviewDialog != dialog || dialog.getWindow() == null) return;
-                dialog.getWindow().setGravity(Gravity.TOP | Gravity.LEFT);
-                dialog.getWindow().setLayout(displayWidth, displayHeight);
-                fullScreen.requestLayout();
-                programPreview.requestLayout();
-                programPreview.invalidate();
-            });
+            window.getDecorView().requestLayout();
         }
+        fullScreen.setPadding(0, 0, 0, 0);
+        fullScreen.requestLayout();
+        programPreview.requestLayout();
+        programPreview.invalidate();
     }
 
     // Receives interleaved stereo PCM directly from the native TRG synthesizer.
