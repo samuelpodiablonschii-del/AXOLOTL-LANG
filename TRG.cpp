@@ -18299,6 +18299,10 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             while (lastBlockPropertyLine + 1 < end) {
                 const auto continuation = tokenize(program[lastBlockPropertyLine + 1]);
                 if (continuation.empty() || !isBlockProperty(continuation.front())) break;
+                // Do not swallow a new typed declaration such as
+                // color accent = #7043BE as if it were a block property.
+                if (continuation.size() >= 2 && continuation[1] == "=") break;
+                if (continuation.size() >= 3 && continuation[2] == "=") break;
                 blockTokens.insert(blockTokens.end(), continuation.begin(), continuation.end());
                 blockTokenLines.insert(blockTokenLines.end(), continuation.size(), lastBlockPropertyLine + 1);
                 ++lastBlockPropertyLine;
