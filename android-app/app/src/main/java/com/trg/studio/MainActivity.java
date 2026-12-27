@@ -2967,7 +2967,7 @@ public final class MainActivity extends Activity {
         int oldChangedEnd = oldLength - suffix;
         int newChangedEnd = newLength - suffix;
         int mapped;
-        if (offset <= prefix) mapped = offset;
+        if (offset < prefix) mapped = offset;
         else if (offset >= oldChangedEnd) mapped = offset + (newChangedEnd - oldChangedEnd);
         else mapped = prefix + Math.min(offset - prefix, newChangedEnd - prefix);
         return Math.max(0, Math.min(newLength, mapped));
