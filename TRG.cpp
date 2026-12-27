@@ -17699,9 +17699,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (!hasX) button.x = 5.0 + static_cast<double>(flowIndex % 4) * 23.0;
             if (!hasY) button.y = 100.0 - (5.0 + static_cast<double>(flowIndex / 4) * 13.0) - button.height;
             button.autoLayout = !(hasX || hasY);
-            if (existingSourceButton == uiButtons.end() &&
-                std::any_of(uiButtons.begin(), uiButtons.end(),
-                    [&](const UiButton& item) { return item.name == button.name; })) {
+            if (std::any_of(uiButtons.begin(), uiButtons.end(),
+                [&](const UiButton& item) {
+                    return item.name == button.name &&
+                        (existingSourceButton == uiButtons.end() || &item != &*existingSourceButton);
+                })) {
                 reportError(i + 1, "duplicate button name", button.name);
                 if (hasBody) i = close;
                 continue;
