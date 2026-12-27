@@ -129,7 +129,7 @@ static std::vector<TestCase> make_tests() {
         {"button_validation.trg", {"TRG_BUTTON_VALIDATION_PASSED"}, true},
         {"button_syntax.trg", {"TRG_BUTTON_SYNTAX_PASSED"}},
         {"ui_block_properties.trg", {"TRG_UI_BLOCK_PROPERTIES_PASSED"}},
-        {"ui_block_error_reporting.trg", {"ERROR line 2: block properties must be complete key/value pairs", "TRG_UI_BLOCK_ERROR_REPORTING_REACHED"}, true},
+        {"ui_block_error_reporting.trg", {"ERROR line 3: block properties must be complete key/value pairs", "TRG_UI_BLOCK_ERROR_REPORTING_REACHED"}, true},
         {"error_count.trg", {"TRG_ERROR_COUNT_UNCAUGHT_PASSED", "TRG_ERROR_COUNT_CAUGHT_PASSED"}, true},
         {"plain_english.trg", {"TRG_PLAIN_ENGLISH_TESTS_PASSED"}},
         {"3d_scene_roundtrip.trg", {"TRG_3D_SCENE_ROUNDTRIP_PASSED"}},
