@@ -2988,9 +2988,13 @@ public final class MainActivity extends Activity {
             } else if ("cursor".equals(type)) {
                 String sender = packet.optString("sender");
                 JSONObject payload = packet.optJSONObject("payload");
-                if (!sender.isEmpty() && payload != null && payload.optString("path", currentDocumentName).equals(currentDocumentName)) {
-                    payload.put("color", packet.optString("color", "#b197fc"));
-                    trgConnectRemoteCursors.put(sender, payload);
+                if (!sender.isEmpty() && payload != null) {
+                    if (payload.optString("path", currentDocumentName).equals(currentDocumentName)) {
+                        payload.put("color", packet.optString("color", "#b197fc"));
+                        trgConnectRemoteCursors.put(sender, payload);
+                    } else {
+                        trgConnectRemoteCursors.remove(sender);
+                    }
                     drawTrgConnectCursors();
                 }
             } else if ("file_create".equals(type) || "folder_create".equals(type) || "file_delete".equals(type)) {
@@ -3140,7 +3144,7 @@ public final class MainActivity extends Activity {
             .setPositiveButton(accept?"ACCEPT":"DECLINE",(d,w)->new Thread(()->{
                 try { JSONObject body=TrgConnectClient.object("roomId",invite.optString("roomId"));
                     TrgConnectClient.request("POST","/api/invitations/"+(accept?"accept":"decline"),body,trgConnectToken());
-                    runOnUiThread(()->{if(accept)trgConnectJoin(invite.optString("roomId"));else Toast.makeText(this,"Invitation declined.",Toast.LENGTH_SHORT).show();});
+                    runOnUiThread(()->{trgConnectNotifiedInvites.remove(invite.optString("roomId"));if(accept)trgConnectJoin(invite.optString("roomId"));else Toast.makeText(this,"Invitation declined.",Toast.LENGTH_SHORT).show();});
                 } catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
             }).start()).setNegativeButton("CANCEL",null).show();
     }
