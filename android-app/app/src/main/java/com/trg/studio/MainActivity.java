@@ -3016,6 +3016,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this); LinearLayout actions = new LinearLayout(this); actions.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(actions); page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         actions.addView(trgConnectUiButton("FRIENDS · LIST & REQUESTS", this::trgConnectShowFriends));
+        actions.addView(trgConnectUiButton("MESSAGES · DIRECT & GROUP CHATS", this::trgConnectShowChats));
         actions.addView(trgConnectUiButton("CREATE ROOM", () -> trgConnectCreateRoomScreen()));
         actions.addView(trgConnectUiButton("ROOMS · BROWSE AVAILABLE ROOMS", this::trgConnectShowMyRooms));
         actions.addView(trgConnectUiButton("JOIN ROOM BY ID", () -> trgConnectJoinRoomScreen()));
@@ -3042,6 +3043,7 @@ public final class MainActivity extends Activity {
         username.setTextColor(Color.WHITE);username.setTextSize(17);username.setPadding(0,dp(18),0,dp(12));page.addView(username);
         TextView state=new TextView(this);state.setText("Account status: signed in\nAuthentication is handled by the TRG Connect server.");
         state.setTextColor(Color.LTGRAY);state.setPadding(0,0,0,dp(18));page.addView(state);
+        page.addView(trgConnectUiButton("DELETE ACCOUNT",()->{screen.dismiss();trgConnectStartAccountDeletion();}));
         page.addView(trgConnectUiButton("LOG OUT",()->{
             trgConnectLeaveRoom();getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").apply();
             screen.dismiss();showTrgConnectDialog();
@@ -3368,6 +3370,212 @@ public final class MainActivity extends Activity {
             cp.leftMargin = Math.max(dp(42), (int)x); cp.topMargin = Math.max(dp(100), (int)y);
             trgConnectCursorOverlay.addView(caret, cp);
         }
+    }
+
+    private void trgConnectShowChats() {
+        new Thread(() -> {
+            try {
+                JSONObject friendData=TrgConnectClient.request("GET","/api/friends/list",null,trgConnectToken());
+                JSONObject groupData=TrgConnectClient.request("GET","/api/chat/groups/list",null,trgConnectToken());
+                JSONArray friends=friendData.optJSONArray("friends"),groups=groupData.optJSONArray("groups");
+                runOnUiThread(() -> {
+                    Dialog screen=new Dialog(this);
+                    LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
+                    page.setPadding(dp(20),dp(22),dp(20),dp(18));page.setBackgroundColor(Color.rgb(15,11,26));
+                    TextView title=new TextView(this);title.setText("MESSAGES");title.setTextColor(Color.WHITE);
+                    title.setTextSize(23);title.setTypeface(fixedUiFontBold);page.addView(title);
+                    TextView subtitle=new TextView(this);subtitle.setText("Private conversations and group chats.");
+                    subtitle.setTextColor(Color.rgb(180,165,205));subtitle.setPadding(0,dp(5),0,dp(14));page.addView(subtitle);
+                    ScrollView scroll=new ScrollView(this);LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);
+                    scroll.addView(content);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+                    TextView directHeader=new TextView(this);directHeader.setText("DIRECT MESSAGES");
+                    directHeader.setTextColor(Color.rgb(190,160,255));directHeader.setTypeface(fixedUiFontBold);
+                    directHeader.setPadding(0,dp(8),0,dp(8));content.addView(directHeader);
+                    if(friends==null||friends.length()==0){
+                        TextView empty=new TextView(this);empty.setText("Add friends before starting a direct conversation.");
+                        empty.setTextColor(Color.LTGRAY);empty.setPadding(dp(8),dp(8),dp(8),dp(14));content.addView(empty);
+                    }else for(int i=0;i<friends.length();i++){
+                        final String peer=friends.optString(i);
+                        content.addView(trgConnectUiButton("CHAT  ·  "+peer,()->{screen.dismiss();trgConnectOpenChat(peer,"");}));
+                    }
+                    TextView groupsHeader=new TextView(this);groupsHeader.setText("GROUP CHATS");
+                    groupsHeader.setTextColor(Color.rgb(190,160,255));groupsHeader.setTypeface(fixedUiFontBold);
+                    groupsHeader.setPadding(0,dp(16),0,dp(8));content.addView(groupsHeader);
+                    if(groups==null||groups.length()==0){
+                        TextView empty=new TextView(this);empty.setText("No group chats yet.");
+                        empty.setTextColor(Color.LTGRAY);empty.setPadding(dp(8),dp(8),dp(8),dp(14));content.addView(empty);
+                    }else for(int i=0;i<groups.length();i++){
+                        JSONObject group=groups.optJSONObject(i);if(group==null)continue;
+                        final String id=group.optString("id"),name=group.optString("name","Group chat");
+                        content.addView(trgConnectUiButton("GROUP  ·  "+name+"  ("+group.optInt("memberCount")+")",()->{screen.dismiss();trgConnectOpenChat("",id);}));
+                    }
+                    page.addView(trgConnectUiButton("CREATE GROUP CHAT",()->{screen.dismiss();trgConnectCreateGroupDialog();}));
+                    page.addView(trgConnectUiButton("REFRESH",()->{screen.dismiss();trgConnectShowChats();}));
+                    page.addView(trgConnectUiButton("BACK TO CONNECT",()->{screen.dismiss();showTrgConnectRooms();}));
+                    screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+                });
+            }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
+        }).start();
+    }
+
+    private void trgConnectCreateGroupDialog() {
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(12),dp(4),dp(12),dp(4));
+        EditText name=trgConnectInput("Group name");
+        EditText members=trgConnectInput("Friend usernames, separated by commas");
+        form.addView(name);form.addView(members);
+        new AlertDialog.Builder(this).setTitle("CREATE GROUP CHAT")
+            .setMessage("You can add existing friends only. You will be the group administrator.")
+            .setView(form).setNegativeButton("CANCEL",null)
+            .setPositiveButton("CREATE",(d,w)->{
+                String groupName=name.getText().toString().trim();
+                String[] names=members.getText().toString().split(",");
+                JSONArray list=new JSONArray();for(String value:names)if(!value.trim().isEmpty())list.put(value.trim());
+                new Thread(()->{try{
+                    JSONObject payload=new JSONObject();payload.put("name",groupName);payload.put("members",list);
+                    JSONObject result=TrgConnectClient.request("POST","/api/chat/groups/create",payload,trgConnectToken());
+                    JSONObject group=result.optJSONObject("group");String id=group==null?"":group.optString("id");
+                    runOnUiThread(()->{if(!id.isEmpty())trgConnectOpenChat("",id);else Toast.makeText(this,"Group created.",Toast.LENGTH_SHORT).show();});
+                }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+            }).show();
+    }
+
+    private void trgConnectOpenChat(String peer,String groupId) {
+        final boolean groupChat=groupId!=null&&!groupId.isEmpty();
+        final String route=groupChat?"/api/chat/groups/"+groupId+"/messages":"/api/chat/direct/history?with="+android.net.Uri.encode(peer);
+        new Thread(()->{try{
+            JSONObject data=TrgConnectClient.request("GET",route,null,trgConnectToken());
+            JSONArray messages=data.optJSONArray("messages");
+            JSONObject group=data.optJSONObject("group");
+            String titleText=groupChat?(group==null?"GROUP CHAT":group.optString("name","GROUP CHAT")):peer;
+            runOnUiThread(()->{
+                Dialog screen=new Dialog(this);
+                LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
+                page.setPadding(dp(16),dp(18),dp(16),dp(12));page.setBackgroundColor(Color.rgb(15,11,26));
+                TextView title=new TextView(this);title.setText(titleText);title.setTextColor(Color.WHITE);
+                title.setTextSize(21);title.setTypeface(fixedUiFontBold);page.addView(title);
+                if(groupChat&&group!=null){
+                    JSONArray members=group.optJSONArray("members");StringBuilder names=new StringBuilder("Members: ");
+                    if(members!=null)for(int i=0;i<members.length();i++){if(i>0)names.append(", ");names.append(members.optString(i));}
+                    TextView memberLine=new TextView(this);memberLine.setText(names.toString());memberLine.setTextColor(Color.rgb(180,165,205));
+                    memberLine.setTextSize(11);memberLine.setPadding(0,dp(4),0,dp(8));page.addView(memberLine);
+                }
+                ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
+                scroll.addView(list);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+                if(messages==null||messages.length()==0){
+                    TextView empty=new TextView(this);empty.setText("No messages yet. Send the first message below.");
+                    empty.setTextColor(Color.LTGRAY);empty.setPadding(dp(8),dp(18),dp(8),dp(18));list.addView(empty);
+                }else for(int i=0;i<messages.length();i++){
+                    JSONObject message=messages.optJSONObject(i);if(message==null)continue;
+                    TextView bubble=new TextView(this);
+                    String sender=message.optString("from","Unknown");
+                    String body=message.optString("text","");
+                    java.text.DateFormat time=java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT);
+                    String stamp=message.has("createdAt")?time.format(new java.util.Date(message.optLong("createdAt"))):"";
+                    bubble.setText(sender+"  ·  "+stamp+"\n"+body);
+                    bubble.setTextColor(Color.rgb(245,239,255));bubble.setTextSize(14);
+                    bubble.setPadding(dp(12),dp(9),dp(12),dp(9));bubble.setBackgroundColor(Color.rgb(42,31,61));
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(7);list.addView(bubble,lp);
+                }
+                EditText composer=trgConnectInput("Write a message…");
+                composer.setSingleLine(false);composer.setMinLines(1);composer.setMaxLines(4);
+                composer.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(2000)});
+                page.addView(composer,new LinearLayout.LayoutParams(-1,-2));
+                page.addView(trgConnectUiButton("SEND MESSAGE",()->{
+                    String messageText=composer.getText().toString().trim();if(messageText.isEmpty())return;
+                    new Thread(()->{try{
+                        JSONObject payload=new JSONObject();payload.put("text",messageText);
+                        if(groupChat)TrgConnectClient.request("POST","/api/chat/groups/"+groupId+"/send",payload,trgConnectToken());
+                        else {payload.put("to",peer);TrgConnectClient.request("POST","/api/chat/direct/send",payload,trgConnectToken());}
+                        runOnUiThread(()->{screen.dismiss();trgConnectOpenChat(peer,groupId);});
+                    }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+                }));
+                if(groupChat){
+                    page.addView(trgConnectUiButton("ADD FRIEND TO GROUP",()->trgConnectGroupMemberDialog(groupId,screen)));
+                    page.addView(trgConnectUiButton("RENAME GROUP",()->trgConnectRenameGroup(groupId,screen)));
+                    page.addView(trgConnectUiButton("LEAVE GROUP",()->new AlertDialog.Builder(this)
+                        .setTitle("Leave this group?").setMessage("You will no longer see its messages unless you are added again.")
+                        .setNegativeButton("CANCEL",null).setPositiveButton("LEAVE",(d,w)->trgConnectGroupLeave(groupId,screen)).show()));
+                }
+                page.addView(trgConnectUiButton("BACK TO MESSAGES",()->{screen.dismiss();trgConnectShowChats();}));
+                screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+                scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+            });
+        }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+    }
+
+    private void trgConnectGroupMemberDialog(String groupId,Dialog chatScreen) {
+        EditText input=trgConnectInput("Friend username");
+        new AlertDialog.Builder(this).setTitle("ADD GROUP MEMBER").setView(input)
+            .setNegativeButton("CANCEL",null).setPositiveButton("ADD",(d,w)->new Thread(()->{try{
+                TrgConnectClient.request("POST","/api/chat/groups/"+groupId+"/add",TrgConnectClient.object("username",input.getText().toString().trim()),trgConnectToken());
+                runOnUiThread(()->{chatScreen.dismiss();trgConnectOpenChat("",groupId);});
+            }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show();
+    }
+
+    private void trgConnectRenameGroup(String groupId,Dialog chatScreen) {
+        EditText input=trgConnectInput("New group name");
+        new AlertDialog.Builder(this).setTitle("RENAME GROUP").setView(input)
+            .setNegativeButton("CANCEL",null).setPositiveButton("SAVE",(d,w)->new Thread(()->{try{
+                TrgConnectClient.request("POST","/api/chat/groups/"+groupId+"/rename",TrgConnectClient.object("name",input.getText().toString().trim()),trgConnectToken());
+                runOnUiThread(()->{chatScreen.dismiss();trgConnectOpenChat("",groupId);});
+            }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show();
+    }
+
+    private void trgConnectGroupLeave(String groupId,Dialog chatScreen) {
+        new Thread(()->{try{
+            TrgConnectClient.request("POST","/api/chat/groups/"+groupId+"/leave",new JSONObject(),trgConnectToken());
+            runOnUiThread(()->{chatScreen.dismiss();trgConnectShowChats();});
+        }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+    }
+
+    private void trgConnectStartAccountDeletion() {
+        new AlertDialog.Builder(this)
+            .setTitle("DELETE TRG CONNECT ACCOUNT")
+            .setMessage("This is permanent. Your TRG Connect login, friends, pending requests, direct conversations, group memberships and owned Connect rooms will be deleted. This cannot be undone.")
+            .setNegativeButton("CANCEL",null)
+            .setPositiveButton("I UNDERSTAND",(first,which)->new AlertDialog.Builder(this)
+                .setTitle("FINAL ACCOUNT WARNING")
+                .setMessage("Deleting your account signs you out everywhere. Your account name may become available again. Group ownership will be transferred to another member where possible. Your local TRG Studio projects are not deleted.")
+                .setNegativeButton("CANCEL",null)
+                .setPositiveButton("CONTINUE",(second,choice)->trgConnectVerifyDeletionPassword())
+                .show())
+            .show();
+    }
+
+    private void trgConnectVerifyDeletionPassword() {
+        EditText password=trgConnectInput("Current account password");
+        password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        new AlertDialog.Builder(this).setTitle("VERIFY YOUR IDENTITY")
+            .setMessage("Enter your current TRG Connect password. This verification expires after five minutes.")
+            .setView(password).setNegativeButton("CANCEL",null)
+            .setPositiveButton("VERIFY",(d,w)->new Thread(()->{try{
+                JSONObject result=TrgConnectClient.request("POST","/api/account/delete/prepare",
+                    TrgConnectClient.object("password",password.getText().toString()),trgConnectToken());
+                String challenge=result.getString("challenge");
+                runOnUiThread(()->trgConnectFinalDeletionConfirmation(challenge));
+            }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show();
+    }
+
+    private void trgConnectFinalDeletionConfirmation(String challenge) {
+        EditText confirmation=trgConnectInput("Type DELETE MY ACCOUNT");
+        new AlertDialog.Builder(this).setTitle("CONFIRM PERMANENT DELETION")
+            .setMessage("Last step: type the exact phrase below. The server will delete your account only if your password was verified and this temporary confirmation is still valid.")
+            .setView(confirmation).setNegativeButton("CANCEL",null)
+            .setPositiveButton("DELETE ACCOUNT",(d,w)->{
+                String phrase=confirmation.getText().toString();
+                if(!"DELETE MY ACCOUNT".equals(phrase)){Toast.makeText(this,"The confirmation phrase did not match.",Toast.LENGTH_LONG).show();return;}
+                new Thread(()->{try{
+                    TrgConnectClient.request("POST","/api/account/delete/confirm",
+                        TrgConnectClient.object("challenge",challenge,"confirmation",phrase),trgConnectToken());
+                    runOnUiThread(()->{
+                        trgConnectLeaveRoom();
+                        getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").apply();
+                        Toast.makeText(this,"TRG Connect account deleted.",Toast.LENGTH_LONG).show();
+                        showTrgConnectDialog();
+                    });
+                }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+            }).show();
     }
 
     private void trgConnectShowFriends() {
