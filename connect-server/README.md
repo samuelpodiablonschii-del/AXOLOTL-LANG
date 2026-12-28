@@ -90,7 +90,7 @@ All messaging endpoints require the account bearer token.
 - `GET /api/profile/view?username=...` returns public profile fields only.
 - `POST /api/profile/update` accepts `displayName`, `bio`, `email` and an optional HTTPS `avatarUrl`. Email addresses are not included in public profile responses.
 - The existing `Samuel` account can be promoted once if it was created before the administrator bootstrap cutoff. The account must authenticate first; registering that username after deployment cannot claim admin rights.
-- `GET /api/admin/users` lists account names, creation dates, roles and ban state. `POST /api/admin/ban` and `POST /api/admin/unban` accept `{ "username": "..." } and require administrator access. Bans revoke account sessions and room memberships.
+- `GET /api/admin/users` lists account names, creation dates, roles and ban state. `POST /api/admin/ban` and `POST /api/admin/unban` accept `{ "username": "..." } and require administrator access. Bans revoke account sessions and room memberships, and suspend owner access to rooms owned by that account. Existing collaborators can continue using those rooms.
 - The admin role is checked on the server for every administrative action; the shield badge in the Android app is only a display indicator.
 
 ## Two-factor authentication
