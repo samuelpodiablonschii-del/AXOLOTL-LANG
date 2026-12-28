@@ -2939,9 +2939,9 @@ public final class MainActivity extends Activity {
         title.setTextSize(25); title.setTypeface(fixedUiFontBold); page.addView(title);
         TextView intro = new TextView(this); intro.setText("Sign in or create your TRG Connect account."); intro.setTextColor(Color.LTGRAY);
         intro.setPadding(0,dp(8),0,dp(18)); page.addView(intro);
-        EditText username = new EditText(this); username.setSingleLine(true); username.setHint("Username");
-        EditText password = new EditText(this); password.setSingleLine(true);
-        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD); password.setHint("Password");
+        EditText username = trgConnectInput("Username");
+        EditText password = trgConnectInput("Password");
+        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         page.addView(username); page.addView(password);
         page.addView(trgConnectUiButton("SIGN IN", () -> { screen.dismiss(); trgConnectAccount(username.getText().toString(),password.getText().toString(),false); }));
         page.addView(trgConnectUiButton("CREATE ACCOUNT", () -> { screen.dismiss(); trgConnectAccount(username.getText().toString(),password.getText().toString(),true); }));
@@ -2983,6 +2983,20 @@ public final class MainActivity extends Activity {
         }).start();
     }
 
+    private EditText trgConnectInput(String hint) {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setTextColor(Color.rgb(245,239,255));
+        input.setHintTextColor(Color.rgb(151,136,174));
+        input.setHint(hint);
+        input.setTextSize(15);
+        input.setTypeface(fixedUiFont);
+        input.setPadding(dp(4),dp(9),dp(4),dp(7));
+        input.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(177,139,250)));
+        input.setMinimumHeight(dp(48));
+        return input;
+    }
+
     private TextView trgConnectUiButton(String label, Runnable action) {
         TextView button = new TextView(this); button.setText(label); button.setTextColor(Color.WHITE);
         button.setTextSize(14); button.setTypeface(fixedUiFontBold); button.setGravity(Gravity.CENTER_VERTICAL);
@@ -3001,9 +3015,11 @@ public final class MainActivity extends Activity {
         account.setTextColor(Color.rgb(180,165,205)); account.setPadding(0,dp(5),0,dp(14)); page.addView(account);
         ScrollView scroll = new ScrollView(this); LinearLayout actions = new LinearLayout(this); actions.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(actions); page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        actions.addView(trgConnectUiButton("FRIENDS · LIST & REQUESTS", this::trgConnectShowFriends));
         actions.addView(trgConnectUiButton("CREATE ROOM", () -> trgConnectCreateRoomScreen()));
         actions.addView(trgConnectUiButton("ROOMS · BROWSE AVAILABLE ROOMS", this::trgConnectShowMyRooms));
         actions.addView(trgConnectUiButton("JOIN ROOM BY ID", () -> trgConnectJoinRoomScreen()));
+        actions.addView(trgConnectUiButton("PROJECT FILES", this::showTrgConnectProjectFiles));
         actions.addView(trgConnectUiButton("MANAGE ACCOUNT", this::trgConnectManageAccount));
         actions.addView(trgConnectUiButton("LEAVE CURRENT ROOM", this::trgConnectLeaveRoom));
         actions.addView(trgConnectUiButton("LOG OUT", () -> {
@@ -3040,7 +3056,7 @@ public final class MainActivity extends Activity {
         page.setPadding(dp(20),dp(22),dp(20),dp(18));page.setBackgroundColor(Color.rgb(15,11,26));
         TextView title=new TextView(this);title.setText("CREATE ROOM");title.setTextColor(Color.WHITE);
         title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
-        EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Project room name");page.addView(name);
+        EditText name=trgConnectInput("Project room name");page.addView(name);
         TextView visibilityLabel=new TextView(this);visibilityLabel.setText("Room visibility");visibilityLabel.setTextColor(Color.LTGRAY);visibilityLabel.setPadding(0,dp(12),0,dp(4));page.addView(visibilityLabel);
         Spinner visibility=new Spinner(this);visibility.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"public","friends","private"}));page.addView(visibility);
         page.addView(trgConnectUiButton("CREATE",()->{
@@ -3057,7 +3073,7 @@ public final class MainActivity extends Activity {
         page.setPadding(dp(20),dp(22),dp(20),dp(18));page.setBackgroundColor(Color.rgb(15,11,26));
         TextView title=new TextView(this);title.setText("JOIN ROOM");title.setTextColor(Color.WHITE);
         title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
-        EditText id=new EditText(this);id.setSingleLine(true);id.setHint("8-character room ID");page.addView(id);
+        EditText id=trgConnectInput("8-character room ID");page.addView(id);
         page.addView(trgConnectUiButton("JOIN",()->{String roomId=id.getText().toString().trim();screen.dismiss();trgConnectJoin(roomId);}));
         page.addView(trgConnectUiButton("CANCEL",screen::dismiss));
         screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
@@ -3359,21 +3375,72 @@ public final class MainActivity extends Activity {
             try {
                 JSONObject result = TrgConnectClient.request("GET", "/api/friends/list", null, trgConnectToken());
                 JSONArray friends = result.optJSONArray("friends"), incoming = result.optJSONArray("incoming");
-                ArrayList<String> labels = new ArrayList<>();
-                if (friends != null) for (int i=0;i<friends.length();i++) labels.add("Friend: " + friends.optString(i));
-                if (incoming != null) for (int i=0;i<incoming.length();i++) { JSONObject item=incoming.optJSONObject(i); if(item!=null) labels.add("Accept request from " + item.optString("from")); }
-                String[] items = labels.toArray(new String[0]);
-                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Friends")
-                    .setItems(items, (d,w) -> { if (w >= 0 && w < items.length && items[w].startsWith("Accept request from ")) trgConnectAcceptFriend(items[w].substring(20)); })
-                    .setPositiveButton("ADD FRIEND", (d,w) -> trgConnectUsernameAction("Send friend request", "request"))
-                    .setNeutralButton("BLOCK / WHITELIST", (d,w) -> trgConnectUsernameAction("Manage access for username", "manage"))
-                    .setNegativeButton("CLOSE", null).show());
+                runOnUiThread(() -> {
+                    Dialog screen = new Dialog(this);
+                    LinearLayout page = new LinearLayout(this);
+                    page.setOrientation(LinearLayout.VERTICAL);
+                    page.setPadding(dp(20),dp(22),dp(20),dp(18));
+                    page.setBackgroundColor(Color.rgb(15,11,26));
+                    TextView title = new TextView(this);
+                    title.setText("FRIENDS & REQUESTS");
+                    title.setTextColor(Color.WHITE); title.setTextSize(23);
+                    title.setTypeface(fixedUiFontBold); page.addView(title);
+                    TextView subtitle = new TextView(this);
+                    subtitle.setText("Your TRG Connect friends and pending incoming requests.");
+                    subtitle.setTextColor(Color.rgb(180,165,205));
+                    subtitle.setPadding(0,dp(6),0,dp(14)); page.addView(subtitle);
+                    ScrollView scroll = new ScrollView(this);
+                    LinearLayout content = new LinearLayout(this);
+                    content.setOrientation(LinearLayout.VERTICAL);
+                    scroll.addView(content);
+                    page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+                    TextView friendsHeader = new TextView(this);
+                    friendsHeader.setText("FRIENDS  ·  "+(friends==null?0:friends.length()));
+                    friendsHeader.setTextColor(Color.rgb(190,160,255));
+                    friendsHeader.setTypeface(fixedUiFontBold);
+                    friendsHeader.setPadding(0,dp(8),0,dp(8)); content.addView(friendsHeader);
+                    if (friends==null || friends.length()==0) {
+                        TextView empty = new TextView(this);
+                        empty.setText("No friends yet. Use ADD FRIEND to send a request.");
+                        empty.setTextColor(Color.LTGRAY); empty.setPadding(dp(8),dp(8),dp(8),dp(14));
+                        content.addView(empty);
+                    } else {
+                        for (int i=0;i<friends.length();i++) {
+                            final String friend=friends.optString(i);
+                            content.addView(trgConnectUiButton("●  "+friend,()->trgConnectUsernameAction("Manage access for "+friend,"manage")));
+                        }
+                    }
+                    TextView requestsHeader = new TextView(this);
+                    requestsHeader.setText("INCOMING REQUESTS  ·  "+(incoming==null?0:incoming.length()));
+                    requestsHeader.setTextColor(Color.rgb(190,160,255));
+                    requestsHeader.setTypeface(fixedUiFontBold);
+                    requestsHeader.setPadding(0,dp(16),0,dp(8)); content.addView(requestsHeader);
+                    if (incoming==null || incoming.length()==0) {
+                        TextView empty = new TextView(this);
+                        empty.setText("No pending friend requests.");
+                        empty.setTextColor(Color.LTGRAY); empty.setPadding(dp(8),dp(8),dp(8),dp(14));
+                        content.addView(empty);
+                    } else {
+                        for (int i=0;i<incoming.length();i++) {
+                            JSONObject request=incoming.optJSONObject(i);
+                            if(request==null)continue;
+                            final String from=request.optString("from");
+                            content.addView(trgConnectUiButton("ACCEPT  ·  "+from,()->trgConnectAcceptFriend(from)));
+                        }
+                    }
+                    page.addView(trgConnectUiButton("ADD FRIEND",()->trgConnectUsernameAction("Send friend request","request")));
+                    page.addView(trgConnectUiButton("BLOCK / WHITELIST",()->trgConnectUsernameAction("Manage access for username","manage")));
+                    page.addView(trgConnectUiButton("REFRESH",()->{screen.dismiss();trgConnectShowFriends();}));
+                    page.addView(trgConnectUiButton("BACK TO CONNECT",()->{screen.dismiss();showTrgConnectRooms();}));
+                    screen.setContentView(page); screen.show();
+                    if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+                });
             } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show()); }
         }).start();
     }
 
     private void trgConnectUsernameAction(String title, String action) {
-        EditText input = new EditText(this); input.setSingleLine(true); input.setHint("Username");
+        EditText input = trgConnectInput("Username");
         new AlertDialog.Builder(this).setTitle(title).setView(input)
             .setPositiveButton("CONTINUE", (d,w) -> {
                 String target=input.getText().toString().trim();
@@ -3505,7 +3572,7 @@ public final class MainActivity extends Activity {
 
     private void trgConnectInviteDialog(String roomId) {
         if(roomId == null || roomId.isEmpty()){Toast.makeText(this,"Select or join a room first.",Toast.LENGTH_SHORT).show();return;}
-        EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Username to invite");
+        EditText input=trgConnectInput("Username to invite");
         new AlertDialog.Builder(this).setTitle("Invite to "+roomId).setView(input)
             .setPositiveButton("SEND INVITATION",(d,w)->new Thread(()->{
                 try{TrgConnectClient.request("POST","/api/rooms/"+roomId+"/invite",TrgConnectClient.object("username",input.getText().toString().trim()),trgConnectToken());
@@ -3516,17 +3583,82 @@ public final class MainActivity extends Activity {
 
     private void showTrgConnectProjectFiles() {
         if(trgConnectRoomId.isEmpty()){Toast.makeText(this,"Join a room to browse its project.",Toast.LENGTH_SHORT).show();return;}
-        ArrayList<String> paths=new ArrayList<>(); java.util.Iterator<String> it=trgConnectProject.keys();
-        while(it.hasNext())paths.add(it.next()); java.util.Collections.sort(paths);
-        String[] choices={"Browse files and folders","Create file","Create folder","Delete a path","Refresh from server"};
-        new AlertDialog.Builder(this).setTitle("Room project · "+trgConnectRoomId)
-            .setItems(choices,(d,w)->{
-                if(w==0){if(paths.isEmpty()){Toast.makeText(this,"The shared project is empty.",Toast.LENGTH_SHORT).show();return;}String[] items=paths.toArray(new String[0]);new AlertDialog.Builder(this).setTitle("Project files and folders").setItems(items,(x,y)->trgConnectOpenProjectPath(items[y])).show();}
-                else if(w==1||w==2){EditText input=new EditText(this);input.setSingleLine(true);input.setHint(w==1?"src/main.trg":"src");new AlertDialog.Builder(this).setTitle(w==1?"New file":"New folder").setView(input)
-                    .setPositiveButton("CREATE",(x,y)->trgConnectProjectCommand(w==1?"file_create":"folder_create",input.getText().toString().trim(),"")).setNegativeButton("CANCEL",null).show();}
-                else if(w==3){if(paths.isEmpty()){Toast.makeText(this,"No project paths.",Toast.LENGTH_SHORT).show();return;}String[] items=paths.toArray(new String[0]);new AlertDialog.Builder(this).setTitle("Delete path").setItems(items,(x,y)->trgConnectProjectCommand("file_delete",items[y],"")).show();}
-                else trgConnectRefreshProject();
-            }).setNeutralButton("OPEN CURRENT ROOM", (d,w)->showCodeScreen()).setNegativeButton("CLOSE",null).show();
+        final Dialog screen = new Dialog(this);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(18),dp(20),dp(18),dp(16));
+        page.setBackgroundColor(Color.rgb(15,11,26));
+        TextView title = new TextView(this);
+        title.setText("PROJECT FILES");
+        title.setTextColor(Color.WHITE); title.setTextSize(23);
+        title.setTypeface(fixedUiFontBold); page.addView(title);
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Room "+trgConnectRoomId+"  ·  shared project workspace");
+        subtitle.setTextColor(Color.rgb(180,165,205));
+        subtitle.setPadding(0,dp(5),0,dp(14)); page.addView(subtitle);
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout entries = new LinearLayout(this);
+        entries.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(entries);
+        page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        ArrayList<String> paths = new ArrayList<>();
+        java.util.Iterator<String> iterator = trgConnectProject.keys();
+        while(iterator.hasNext()) paths.add(iterator.next());
+        java.util.Collections.sort(paths);
+        if(paths.isEmpty()){
+            TextView empty = new TextView(this);
+            empty.setText("This shared project is empty. Create a file or folder to get started.");
+            empty.setTextColor(Color.LTGRAY); empty.setPadding(dp(8),dp(18),dp(8),dp(18));
+            entries.addView(empty);
+        } else {
+            for(String path : paths){
+                JSONObject item=trgConnectProject.optJSONObject(path);
+                boolean folder=item!=null && !"file".equals(item.optString("type"));
+                String label=(folder?"▰  ":"▤  ")+path+(folder?"  ·  FOLDER":"");
+                entries.addView(trgConnectUiButton(label,()->{
+                    if(folder)Toast.makeText(this,"Folder: "+path,Toast.LENGTH_SHORT).show();
+                    else {screen.dismiss();trgConnectOpenProjectPath(path);}
+                }));
+            }
+        }
+        page.addView(trgConnectUiButton("+  NEW FILE",()->trgConnectProjectPathDialog(screen,true)));
+        page.addView(trgConnectUiButton("+  NEW FOLDER",()->trgConnectProjectPathDialog(screen,false)));
+        page.addView(trgConnectUiButton("DELETE PATH",()->{
+            if(paths.isEmpty()){Toast.makeText(this,"No project paths to delete.",Toast.LENGTH_SHORT).show();return;}
+            String[] options=paths.toArray(new String[0]);
+            new AlertDialog.Builder(this).setTitle("Select a path to delete").setItems(options,(d,w)->{
+                new AlertDialog.Builder(this).setTitle("Delete "+options[w]+"?")
+                    .setMessage("This removes the path from the shared project for everyone in the room.")
+                    .setNegativeButton("CANCEL",null)
+                    .setPositiveButton("DELETE",(x,y)->trgConnectProjectCommand("file_delete",options[w],""))
+                    .show();
+            }).show();
+        }));
+        page.addView(trgConnectUiButton("REFRESH FROM SERVER",()->{screen.dismiss();trgConnectRefreshProject();}));
+        page.addView(trgConnectUiButton("OPEN CURRENT ROOM",()->{screen.dismiss();showCodeScreen();}));
+        page.addView(trgConnectUiButton("CLOSE",screen::dismiss));
+        screen.setContentView(page); screen.show();
+        if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+    }
+
+    private void trgConnectProjectPathDialog(Dialog parent, boolean createFile) {
+        EditText input=trgConnectInput(createFile?"src/main.trg":"src");
+        LinearLayout field=new LinearLayout(this);
+        field.setOrientation(LinearLayout.VERTICAL);
+        field.setPadding(dp(8),dp(4),dp(8),dp(2));
+        field.addView(input);
+        new AlertDialog.Builder(this)
+            .setTitle(createFile?"Create project file":"Create project folder")
+            .setMessage(createFile?"Enter a relative file path.":"Enter a relative folder path.")
+            .setView(field)
+            .setNegativeButton("CANCEL",null)
+            .setPositiveButton("CREATE",(d,w)->{
+                String path=input.getText().toString().trim();
+                trgConnectProjectCommand(createFile?"file_create":"folder_create",path,"");
+                parent.dismiss();
+                parent.getWindow();
+                showTrgConnectProjectFiles();
+            }).show();
     }
 
     private void trgConnectOpenProjectPath(String path) {
