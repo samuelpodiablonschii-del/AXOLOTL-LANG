@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <sstream>
 #include <cstdio>
+#include <cctype>
 #include <cstdint>
 
 #pragma comment(lib, "winhttp.lib")
@@ -25,7 +26,7 @@ namespace {
 constexpr wchar_t kHost[] = L"trg-connect-relay.trgconnectstudio.workers.dev";
 constexpr char kBase[] = "https://trg-connect-relay.trgconnectstudio.workers.dev";
 constexpr int ID_USER=101, ID_PASS=102, ID_TOTP=103, ID_REGISTER=104, ID_LOGIN=105;
-constexpr int ID_ROOM_NAME=110, ID_VISIBILITY=111, ID_CREATE=112, ID_REFRESH=113, ID_ROOMS=114, ID_JOIN=115, ID_ROOM_PASS=116, ID_ROOM_CODE=117, ID_RENAME=118;
+constexpr int ID_ROOM_NAME=110, ID_VISIBILITY=111, ID_CREATE=112, ID_REFRESH=113, ID_ROOMS=114, ID_JOIN=115, ID_ROOM_PASS=116, ID_ROOM_CODE=117, ID_RENAME=118, ID_SHARE=119;
 constexpr int ID_PATH=120, ID_OPEN=121, ID_SAVE=122, ID_EDITOR=123, ID_STATUS=124;
 constexpr UINT WM_REMOTE_TEXT=WM_APP+77;
 HWND g_window=nullptr, g_user=nullptr, g_pass=nullptr, g_totp=nullptr, g_roomName=nullptr;
@@ -207,6 +208,16 @@ void socketLoop(std::string room,std::string access) {
                 PostMessageW(g_window,WM_REMOTE_TEXT,1,(LPARAM)new std::string(content));
                 { std::lock_guard<std::mutex> lock(g_syncMutex); g_lastSent=content; }
             } else sendSnapshot("snapshot");
+        } else if(kind=="file_create") {
+            std::string incomingPath,text;
+            if(jsonString(packet,"path",incomingPath)&&jsonString(packet,"text",text)) {
+                const std::filesystem::path relative=std::filesystem::u8path(incomingPath);
+                if(!incomingPath.empty()&&relative.filename().u8string()==incomingPath&&incomingPath!="."&&incomingPath!=".."&&text.size()<=48*1024) {
+                    const auto folder=g_file.empty()?std::filesystem::current_path():g_file.parent_path();
+                    std::ofstream out(folder/relative,std::ios::binary|std::ios::trunc);
+                    if(out){out.write(text.data(),(std::streamsize)text.size());PostMessageW(g_window,WM_REMOTE_TEXT,0,(LPARAM)new std::string("Received shared file: "+incomingPath));}
+                }
+            }
         } else if(kind=="edit"||kind=="snapshot") {
             std::string incomingPath,text;
             if(jsonString(packet,"path",incomingPath)&&jsonString(packet,"text",text)) {
@@ -298,6 +309,26 @@ void joinRoom() {
     g_roomId=id;g_roomToken=participant;startSocket();
     setStatus("Joined room "+id+". Connecting live sync...");
 }
+void shareFile() {
+    if(g_socketStop||g_roomId.empty()) { setStatus("Join a room before sharing a file."); return; }
+    wchar_t path[MAX_PATH]{};
+    OPENFILENAMEW ofn{};ofn.lStructSize=sizeof(ofn);ofn.hwndOwner=g_window;
+    ofn.lpstrFilter=L"All files (*.*)\0*.*\0TRG source (*.trg)\0*.trg\0";
+    ofn.lpstrFile=path;ofn.nMaxFile=MAX_PATH;ofn.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST;
+    if(!GetOpenFileNameW(&ofn)) return;
+    std::filesystem::path source=path;
+    std::error_code ec;
+    const auto size=std::filesystem::file_size(source,ec);
+    if(ec||size>48*1024) { setStatus("Shared files must be no larger than 48 KiB."); return; }
+    std::ifstream input(source,std::ios::binary);
+    if(!input) { setStatus("Could not read the selected file."); return; }
+    std::string contents((std::istreambuf_iterator<char>(input)),{});
+    const std::string name=source.filename().u8string();
+    const std::string packet="{\"type\":\"file_create\",\"payload\":{\"path\":\""+jsonEscape(name)+"\",\"text\":\""+jsonEscape(contents)+"\"}}";
+    if(packet.size()>60000) { setStatus("This file is too large to share in one room transfer."); return; }
+    if(!sendSocket(packet)) { setStatus("The room connection is not ready. Rejoin the room and try again."); return; }
+    setStatus("Shared file "+name+" with room "+g_roomId+".");
+}
 void layout(HWND w) {
     RECT r{};GetClientRect(w,&r);int width=r.right;
     const int m=14,g=8,fieldW=230;
@@ -313,7 +344,7 @@ void layout(HWND w) {
     MoveWindow(g_rooms,m,170,340,108,TRUE);
     MoveWindow(g_roomCode,m,284,120,26,TRUE);MoveWindow(GetDlgItem(w,ID_JOIN),m+128,284,100,28,TRUE);
     MoveWindow(g_path,m+360,170,std::max(100,width-m-370),25,TRUE);
-    MoveWindow(GetDlgItem(w,ID_OPEN),m+360,201,80,28,TRUE);MoveWindow(GetDlgItem(w,ID_SAVE),m+448,201,80,28,TRUE);
+    MoveWindow(GetDlgItem(w,ID_OPEN),m+360,201,80,28,TRUE);MoveWindow(GetDlgItem(w,ID_SAVE),m+448,201,80,28,TRUE);MoveWindow(GetDlgItem(w,ID_SHARE),m+536,201,100,28,TRUE);
     MoveWindow(g_editor,m+360,236,std::max(100,width-m-370),std::max(100,r.bottom-286),TRUE);
     MoveWindow(g_status,m,324,std::max(100,width-2*m),25,TRUE);
 }
@@ -345,6 +376,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         g_path=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_AUTOHSCROLL,ID_PATH);
         make(0,L"BUTTON",L"Open",BS_PUSHBUTTON,ID_OPEN);
         make(0,L"BUTTON",L"Save",BS_PUSHBUTTON,ID_SAVE);
+        make(0,L"BUTTON",L"Share file",BS_PUSHBUTTON,ID_SHARE);
         g_editor=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_MULTILINE|ES_AUTOVSCROLL|ES_AUTOHSCROLL|WS_VSCROLL|WS_HSCROLL,ID_EDITOR);
         SendMessageW(g_editor,EM_SETLIMITTEXT,8*1024*1024,0);
         g_status=make(0,L"STATIC",L"Sign in to TRG Connect. The editor syncs the active file with your room.",SS_LEFT,ID_STATUS);
@@ -384,6 +416,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
             ofn.lpstrFilter=L"TRG source (*.trg)\0*.trg\0All files (*.*)\0*.*\0";ofn.lpstrFile=path;ofn.nMaxFile=MAX_PATH;ofn.Flags=OFN_FILEMUSTEXIST;
             if(GetOpenFileNameW(&ofn)){g_file=path;loadFile();}return 0;}
         case ID_SAVE:saveFile();return 0;
+        case ID_SHARE:shareFile();return 0;
         case ID_EDITOR:
             if(HIWORD(wp)==EN_CHANGE&&!g_applyingRemote)SetTimer(w,1,700,nullptr);
             return 0;
