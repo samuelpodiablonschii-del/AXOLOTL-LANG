@@ -108,3 +108,11 @@ All messaging endpoints require the account bearer token.
 - `GET /api/connect/config` returns the versioned declarative Connect menu and announcement. The Android app downloads this configuration when opening Connect and caches it for offline fallback.
 - Administrators publish configuration with `POST /api/admin/connect-config` and `{ "config": { "announcement": "...", "menu": [...] } }`. Menu actions are restricted to a fixed allowlist in the native app; the server cannot send executable code.
 - Remote menu labels, visibility and announcements can change without an APK update. Changes to native screens or Android capabilities still require an app update. This is the first server-driven UI layer; individual native screens can be migrated progressively.
+
+
+## Server-driven Connect interface and account IDs
+
+- Account IDs are permanent public identifiers such as `TRG-000001`. Existing accounts are assigned IDs on their next request in original creation-time order; new accounts receive the next sequence. IDs are returned by identity/profile APIs and shown in the admin account list.
+- `GET /api/connect/config` returns the versioned declarative Connect menu and announcement. The Android app downloads this configuration when opening Connect and caches it for offline fallback.
+- Administrators publish configuration with `POST /api/admin/connect-config` and `{ "config": { "announcement": "...", "menu": [...] } }`. Menu actions are restricted to a fixed allowlist in the native app; the server cannot send executable code.
+- Remote menu labels, visibility and announcements can change without an APK update. Changes to native screens or Android capabilities still require an app update. This is the first server-driven UI layer; individual native screens can be migrated progressively.
