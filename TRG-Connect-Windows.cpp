@@ -13,6 +13,7 @@
 #include <atomic>
 #include <algorithm>
 #include <sstream>
+#include <cstdio>
 #include <cstdint>
 
 #pragma comment(lib, "winhttp.lib")
@@ -33,7 +34,7 @@ std::thread g_socketThread;
 std::atomic<bool> g_socketStop{false};
 std::mutex g_socketMutex, g_remoteMutex;
 HINTERNET g_socket=nullptr;
-std::string g_remoteText;
+std::string g_remoteText, g_lastSent;
 bool g_applyingRemote=false;
 
 std::wstring wide(const std::string& s) {
@@ -60,7 +61,7 @@ std::string jsonEscape(const std::string& s) {
     for(unsigned char c:s) {
         switch(c) { case '"':o+="\\\"";break; case '\\':o+="\\\\";break;
         case '\n':o+="\\n";break; case '\r':o+="\\r";break; case '\t':o+="\\t";break;
-        default: if(c<32) { char b[7]; sprintf_s(b,"\\u%04x",c); o+=b; } else o+=(char)c; }
+        default: if(c<32) { char b[7]; std::snprintf(b,sizeof(b),"\\u%04x",c); o+=b; } else o+=(char)c; }
     }
     return o;
 }
@@ -152,9 +153,11 @@ void sendSnapshot(const char* type) {
     if(g_socketStop||!g_socket) return;
     std::string path=g_file.empty()?"main.trg":g_file.filename().u8string();
     std::string text=controlText(g_editor);
+    if(std::string(type)=="edit" && text==g_lastSent) return;
     std::string packet="{\"type\":\""+std::string(type)+"\",\"payload\":{\"path\":\""+
         jsonEscape(path)+"\",\"text\":\""+jsonEscape(text)+"\"}}";
     sendSocket(packet);
+    g_lastSent=text;
 }
 void socketLoop(std::string room,std::string access) {
     HINTERNET session=WinHttpOpen(L"TRG-Connect-Windows/1.0",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
@@ -179,31 +182,32 @@ void socketLoop(std::string room,std::string access) {
     if(!ws) { WinHttpCloseHandle(connect);WinHttpCloseHandle(session);return; }
     { std::lock_guard<std::mutex> lock(g_socketMutex); g_socket=ws; }
     PostMessageW(g_window,WM_REMOTE_TEXT,0,(LPARAM)new std::string("CONNECTED: Live project sync is active."));
-    bool first=true;
+    std::string messageBuffer;
     while(!g_socketStop) {
         char buffer[8192];DWORD received=0;WINHTTP_WEB_SOCKET_BUFFER_TYPE type{};
         DWORD result=WinHttpWebSocketReceive(ws,buffer,sizeof(buffer),&received,&type);
         if(result==ERROR_WINHTTP_TIMEOUT) continue;
         if(result!=NO_ERROR) break;
         if(type==WINHTTP_WEB_SOCKET_CLOSE_BUFFER_TYPE) break;
-        if(type!=WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE &&
-           type!=WINHTTP_WEB_SOCKET_UTF8_FRAGMENT_BUFFER_TYPE) continue;
-        std::string packet(buffer,received);
+        if(type!=WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE && type!=WINHTTP_WEB_SOCKET_UTF8_FRAGMENT_BUFFER_TYPE) continue;
+        messageBuffer.append(buffer,received);
+        if(type!=WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE) continue;
+        std::string packet=std::move(messageBuffer); messageBuffer.clear();
         std::string kind;
         jsonString(packet,"type",kind);
         if(kind=="connected") {
-            std::string project,content;
-            if(jsonString(packet,"project",project)) {
-                if(jsonString(project,"content",content)) {
-                    PostMessageW(g_window,WM_REMOTE_TEXT,1,(LPARAM)new std::string(content));
-                } else sendSnapshot("snapshot");
+            std::string content;
+            const std::string current=g_file.empty()?"main.trg":g_file.filename().u8string();
+            const size_t fileEntry=packet.find("\""+jsonEscape(current)+"\"");
+            if(fileEntry!=std::string::npos && jsonString(packet,"content",content,fileEntry)) {
+                PostMessageW(g_window,WM_REMOTE_TEXT,1,(LPARAM)new std::string(content));
+                g_lastSent=content;
             } else sendSnapshot("snapshot");
-            first=false;
         } else if(kind=="edit"||kind=="snapshot") {
             std::string incomingPath,text;
             if(jsonString(packet,"path",incomingPath)&&jsonString(packet,"text",text)) {
                 std::string current=g_file.empty()?"main.trg":g_file.filename().u8string();
-                if(incomingPath==current) PostMessageW(g_window,WM_REMOTE_TEXT,1,(LPARAM)new std::string(text));
+                if(incomingPath==current) { g_lastSent=text; PostMessageW(g_window,WM_REMOTE_TEXT,1,(LPARAM)new std::string(text)); }
             }
         }
     }
@@ -337,7 +341,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         std::unique_ptr<std::string> value((std::string*)lp);
         if(!value)return 0;
         if(wp==1) {
-            g_applyingRemote=true;SetWindowTextW(g_editor,wide(*value).c_str());g_applyingRemote=false;
+            g_applyingRemote=true;SetWindowTextW(g_editor,wide(*value).c_str());g_applyingRemote=false;g_lastSent=*value;
             if(!g_file.empty()) {std::ofstream out(g_file,std::ios::binary|std::ios::trunc);out.write(value->data(),(std::streamsize)value->size());}
         } else setStatus(*value);
         return 0;
