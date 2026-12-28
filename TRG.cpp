@@ -1497,6 +1497,9 @@ constexpr int terminalSendButtonId = 304;
 constexpr int exportButtonId = 110;
 constexpr int terminalInputHeight = 32;
 std::filesystem::path desktopPreviousPath;
+std::filesystem::path desktopConnectWatchedPath;
+std::filesystem::file_time_type desktopConnectLastWriteTime{};
+bool desktopConnectWatchActive = false;
 bool desktopPreviousDirty = false;
 bool desktopVisualEditorActive = false;
 std::wstring inputPrompt;
@@ -20627,8 +20630,15 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         if (!currentSourcePath.empty()) arguments = L"\"" + std::filesystem::absolute(currentSourcePath).wstring() + L"\"";
         const HINSTANCE launched = ShellExecuteW(window, L"open", connectPath.c_str(),
             arguments.empty() ? nullptr : arguments.c_str(), connectPath.parent_path().c_str(), SW_SHOWNORMAL);
-        if (reinterpret_cast<INT_PTR>(launched) <= 32)
+        if (reinterpret_cast<INT_PTR>(launched) <= 32) {
             MessageBoxW(window, L"Windows could not start TRG Connect.", L"TRG Connect", MB_OK | MB_ICONERROR);
+        } else if (!currentSourcePath.empty()) {
+            std::error_code watchError;
+            desktopConnectWatchedPath = std::filesystem::absolute(currentSourcePath);
+            desktopConnectLastWriteTime = std::filesystem::last_write_time(desktopConnectWatchedPath, watchError);
+            desktopConnectWatchActive = !watchError;
+            if (desktopConnectWatchActive) SetTimer(window, 4, 750, nullptr);
+        }
         return 0;
     }
     if (message == WM_COMMAND && LOWORD(wParam) == exportButtonId) {
@@ -21301,6 +21311,25 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 return 0;
             }
         }
+    }
+    if (message == WM_TIMER && wParam == 4 && desktopConnectWatchActive) {
+        std::error_code watchError;
+        if (desktopConnectWatchedPath.empty() || !std::filesystem::exists(desktopConnectWatchedPath, watchError) || watchError) {
+            desktopConnectWatchActive = false;
+            KillTimer(window, 4);
+            return 0;
+        }
+        const auto latestWrite = std::filesystem::last_write_time(desktopConnectWatchedPath, watchError);
+        if (!watchError && latestWrite != desktopConnectLastWriteTime) {
+            desktopConnectLastWriteTime = latestWrite;
+            if (currentSourcePath == desktopConnectWatchedPath && !editorDirty) {
+                loadSourceFile(desktopConnectWatchedPath);
+                appendOutput("TRG Connect updated the active source file; Studio reloaded the changes.\\r\\n");
+            } else if (currentSourcePath == desktopConnectWatchedPath && editorDirty) {
+                appendOutput("TRG Connect changed the source file on disk, but Studio has unsaved edits. Save or reload before continuing.\\r\\n");
+            }
+        }
+        return 0;
     }
     if (message == WM_TIMER && wParam == 2) {
         KillTimer(window, 2);
@@ -22611,6 +22640,10 @@ bool loadSourceFile(const std::filesystem::path& path) {
     applyEditorSyntaxHighlighting();
     currentSourcePath = std::filesystem::absolute(path);
     projectRoot = currentSourcePath.parent_path();
+    if (desktopConnectWatchActive && currentSourcePath == desktopConnectWatchedPath) {
+        std::error_code watchError;
+        desktopConnectLastWriteTime = std::filesystem::last_write_time(desktopConnectWatchedPath, watchError);
+    }
     editorDirty = false;
     previewMode = false;
     saveDesktopAutosave();
