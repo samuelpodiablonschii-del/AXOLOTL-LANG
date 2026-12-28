@@ -2474,7 +2474,7 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
     } else if (reason == "add global needs a ( ... ) block") {
         why = "Global declarations must be placed inside a parenthesized block.";
         fix = "Put the declarations between an opening ( and a closing ).";
-        example = "add global (\\n    num score = 0\\n)";
+        example = "add global (\n    num score = 0\n)";
     } else if (reason == "unknown command") {
         why = "The interpreter does not recognize this command name.";
         const std::vector<std::string> known = {"say","ask","add","if","else","while","every","sync","for","repeat","try","code","num","word","toggle","color","block","button","text","sprite","play_audio","stop","exit","increase","decrease","wait","return","break","continue"};
