@@ -78,6 +78,11 @@ export class TrgConnectRoom{
   }
   return json({ok:true,username:victim.username,banned:!!victim.banned});
  }
+ if(path==="profile/me"&&req.method==="GET"){
+  if(!username)return json({error:"Sign in required."},401);
+  const users=await this.ctx.storage.get("users")||{},user=users[username.toLowerCase()];
+  return json({profile:{username:user.username,displayName:user.displayName||user.username,bio:user.bio||"",email:user.email||"",avatarUrl:user.avatarUrl||"",admin:user.role==="admin",twoFactorEnabled:!!user.twoFactor?.enabled}});
+ }
  if(path==="profile/view"&&req.method==="GET"){
   const key=String(new URL(req.url).searchParams.get("username")||username||"").toLowerCase(),users=await this.ctx.storage.get("users")||{},user=users[key];
   if(!user||user.banned)return json({error:"Profile not found."},404);
