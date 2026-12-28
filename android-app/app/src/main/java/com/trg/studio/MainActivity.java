@@ -3818,6 +3818,50 @@ public final class MainActivity extends Activity {
                 page.addView(trgConnectUiButton("BACK TO MESSAGES",()->{screen.dismiss();trgConnectShowChats();}));
                 screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
                 scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+
+                // Keep the open conversation fresh and show a small popup for every new incoming message.
+                final android.os.Handler chatPollHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+                final java.util.Set<String> seenMessageKeys = new java.util.HashSet<>();
+                final String ownUsername = getPreferences(MODE_PRIVATE).getString("trg_connect_username", "");
+                if(messages!=null) for(int i=0;i<messages.length();i++) {
+                    JSONObject existing=messages.optJSONObject(i);
+                    if(existing!=null) seenMessageKeys.add(existing.optString("id",
+                        existing.optString("from","")+"|"+existing.optLong("createdAt")+"|"+existing.optString("text","")));
+                }
+                final Runnable[] chatPoll = new Runnable[1];
+                chatPoll[0] = () -> {
+                    if(!screen.isShowing()) return;
+                    new Thread(() -> {
+                        try {
+                            JSONObject latest=TrgConnectClient.request("GET",route,null,trgConnectToken());
+                            JSONArray incoming=latest.optJSONArray("messages");
+                            if(incoming!=null) runOnUiThread(() -> {
+                                for(int j=0;j<incoming.length();j++) {
+                                    JSONObject item=incoming.optJSONObject(j);
+                                    if(item==null) continue;
+                                    String sender=item.optString("from","Unknown");
+                                    String body=item.optString("text","");
+                                    String key=item.optString("id",sender+"|"+item.optLong("createdAt")+"|"+body);
+                                    if(!seenMessageKeys.add(key)) continue;
+                                    if(sender.equalsIgnoreCase(ownUsername)) continue;
+                                    java.text.DateFormat time=java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT);
+                                    String stamp=item.has("createdAt")?time.format(new java.util.Date(item.optLong("createdAt"))):"";
+                                    TextView bubble=new TextView(MainActivity.this);
+                                    bubble.setText(sender+"  ·  "+stamp+"\n"+body);
+                                    bubble.setTextColor(Color.rgb(245,239,255));bubble.setTextSize(14);
+                                    bubble.setPadding(dp(12),dp(9),dp(12),dp(9));bubble.setBackgroundColor(Color.rgb(42,31,61));
+                                    LinearLayout.LayoutParams bubbleParams=new LinearLayout.LayoutParams(-1,-2);
+                                    bubbleParams.bottomMargin=dp(7);list.addView(bubble,bubbleParams);
+                                    scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+                                    Toast.makeText(MainActivity.this,sender+": "+body,Toast.LENGTH_LONG).show();
+                                }
+                            });
+                        } catch(Exception ignored) {}
+                        if(screen.isShowing()) chatPollHandler.postDelayed(chatPoll[0],2500L);
+                    },"trg-connect-chat-notifications").start();
+                };
+                screen.setOnDismissListener(d -> chatPollHandler.removeCallbacks(chatPoll[0]));
+                chatPollHandler.postDelayed(chatPoll[0],2500L);
             });
         }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
