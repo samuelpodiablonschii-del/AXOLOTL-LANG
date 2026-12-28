@@ -357,11 +357,15 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         CreateWindowExW(0,L"STATIC",L"TRG CONNECT  ·  WINDOWS",WS_CHILD|WS_VISIBLE,14,14,420,24,w,nullptr,GetModuleHandleW(nullptr),nullptr);
         g_user=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_AUTOHSCROLL,ID_USER);
         g_pass=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_PASSWORD|ES_AUTOHSCROLL,ID_PASS);
-        g_totp=make(WS_EX_CLIENTEDGE,L"EDIT",L"2FA code",ES_AUTOHSCROLL,ID_TOTP);
+        g_totp=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_AUTOHSCROLL,ID_TOTP);
+        SendMessageW(g_user,EM_SETCUEBANNER,TRUE,(LPARAM)L"Username");
+        SendMessageW(g_pass,EM_SETCUEBANNER,TRUE,(LPARAM)L"Password");
+        SendMessageW(g_totp,EM_SETCUEBANNER,TRUE,(LPARAM)L"2FA code (optional)");
         make(0,L"BUTTON",L"Register",BS_PUSHBUTTON,ID_REGISTER);
         make(0,L"BUTTON",L"Sign in",BS_DEFPUSHBUTTON,ID_LOGIN);
         g_roomName=make(WS_EX_CLIENTEDGE,L"EDIT",L"My TRG project",ES_AUTOHSCROLL,ID_ROOM_NAME);
         g_roomPass=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_PASSWORD|ES_AUTOHSCROLL,ID_ROOM_PASS);
+        SendMessageW(g_roomPass,EM_SETCUEBANNER,TRUE,(LPARAM)L"Private room password (optional)");
         g_visibility=make(0,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,ID_VISIBILITY);
         SendMessageW(g_visibility,CB_ADDSTRING,0,(LPARAM)L"Public");
         SendMessageW(g_visibility,CB_ADDSTRING,0,(LPARAM)L"Friends");
@@ -372,6 +376,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         make(0,L"BUTTON",L"Rename room",BS_PUSHBUTTON,ID_RENAME);
         g_rooms=make(WS_EX_CLIENTEDGE,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL,ID_ROOMS);
         g_roomCode=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_AUTOHSCROLL,ID_ROOM_CODE);
+        SendMessageW(g_roomCode,EM_SETCUEBANNER,TRUE,(LPARAM)L"Room ID");
         make(0,L"BUTTON",L"Join room",BS_PUSHBUTTON,ID_JOIN);
         g_path=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_AUTOHSCROLL,ID_PATH);
         make(0,L"BUTTON",L"Open",BS_PUSHBUTTON,ID_OPEN);
