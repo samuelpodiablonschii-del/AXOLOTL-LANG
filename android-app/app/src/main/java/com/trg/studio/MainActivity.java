@@ -3502,7 +3502,6 @@ public final class MainActivity extends Activity {
                     // while the socket was offline are not silently lost.
                     trgConnectSendSnapshot();
                     trgConnectHandler.removeCallbacks(trgConnectPresenceHeartbeat);
-        if(trgConnectProjectPollRunnable!=null){trgConnectHandler.removeCallbacks(trgConnectProjectPollRunnable);trgConnectProjectPollRunnable=null;}
                     trgConnectHandler.postDelayed(trgConnectPresenceHeartbeat,15000);
                     trgConnectStartProjectPolling(roomId, generation);
                     scheduleTrgConnectCursor();
@@ -4454,6 +4453,7 @@ public final class MainActivity extends Activity {
     private void trgConnectLeaveRoom() {
         trgConnectSocketGeneration++;
         trgConnectHandler.removeCallbacks(trgConnectPresenceHeartbeat);
+        if(trgConnectProjectPollRunnable!=null){trgConnectHandler.removeCallbacks(trgConnectProjectPollRunnable);trgConnectProjectPollRunnable=null;}
         if(trgConnectReconnectRunnable!=null){trgConnectHandler.removeCallbacks(trgConnectReconnectRunnable);trgConnectReconnectRunnable=null;}
         if(trgConnectSocket!=null){trgConnectSocket.close(1000,"Left room");trgConnectSocket=null;}
         trgConnectRoomId="";trgConnectParticipantToken="";trgConnectSetEditPermission(true);trgConnectRemoteCursors.clear();
