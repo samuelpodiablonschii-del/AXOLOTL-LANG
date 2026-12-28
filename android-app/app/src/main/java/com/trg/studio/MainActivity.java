@@ -3710,9 +3710,13 @@ public final class MainActivity extends Activity {
     private void drawTrgConnectCursors() {
         if (trgConnectCursorOverlay == null || editor == null || editor.getLayout() == null) return;
         trgConnectCursorOverlay.removeAllViews();
-        int[] editorPos = new int[2], surfacePos = new int[2];
-        editor.getLocationOnScreen(editorPos); editorSurface.getLocationOnScreen(surfacePos);
+        int[] editorPos = new int[2], surfacePos = new int[2], viewportPos = new int[2];
+        editor.getLocationOnScreen(editorPos);
+        editorSurface.getLocationOnScreen(surfacePos);
+        editorScrollView.getLocationOnScreen(viewportPos);
         android.text.Layout layout = editor.getLayout();
+        float viewportTop = viewportPos[1] - surfacePos[1];
+        float viewportBottom = viewportTop + editorScrollView.getHeight();
         int shown = 0;
         for (String name : trgConnectRemoteCursors.keySet()) {
             if (shown++ >= 12) break;
@@ -3720,19 +3724,26 @@ public final class MainActivity extends Activity {
             int offset = cursor.optInt("offset", -1);
             if (offset < 0 || offset > editor.length()) continue;
             int line = layout.getLineForOffset(offset);
-            float x = editorPos[0] - surfacePos[0] + layout.getPrimaryHorizontal(offset) - editor.getScrollX();
-            float y = editorPos[1] - surfacePos[1] + layout.getLineTop(line) - editorScrollView.getScrollY();
+            float x = editorPos[0] - surfacePos[0] + editor.getTotalPaddingLeft()
+                    + layout.getPrimaryHorizontal(offset) - editor.getScrollX();
+            // The editor's screen position already includes its parent ScrollView offset.
+            // Only subtract EditText's own internal scroll, never the parent scroll again.
+            float y = editorPos[1] - surfacePos[1] + editor.getTotalPaddingTop()
+                    + layout.getLineTop(line) - editor.getScrollY();
+            if (y + dp(22) < viewportTop || y > viewportBottom) continue;
             int color; try { color = Color.parseColor(cursor.optString("color", "#b197fc")); } catch (Exception e) { color = Color.MAGENTA; }
             TextView label = new TextView(this); label.setText(name); label.setTextColor(Color.WHITE);
             label.setTextSize(9); label.setTypeface(fixedUiFontBold); label.setPadding(dp(3), dp(1), dp(3), dp(1));
             android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
             bg.setColor(color); bg.setCornerRadius(dp(3)); label.setBackground(bg);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2);
-            lp.leftMargin = Math.max(dp(42), (int)x); lp.topMargin = Math.max(dp(100), (int)y - dp(18));
+            lp.leftMargin = Math.max(0, Math.min(trgConnectCursorOverlay.getWidth() - dp(48), (int)x));
+            lp.topMargin = Math.max((int)viewportTop, (int)y - dp(18));
             trgConnectCursorOverlay.addView(label, lp);
             View caret = new View(this); caret.setBackgroundColor(color);
             FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(dp(2), dp(22));
-            cp.leftMargin = Math.max(dp(42), (int)x); cp.topMargin = Math.max(dp(100), (int)y);
+            cp.leftMargin = Math.max(0, Math.min(trgConnectCursorOverlay.getWidth() - dp(2), (int)x));
+            cp.topMargin = (int)y;
             trgConnectCursorOverlay.addView(caret, cp);
         }
     }
@@ -4160,7 +4171,7 @@ public final class MainActivity extends Activity {
                             String id=room.optString("id"),name=room.optString("name","TRG Project");
                             String visibility=room.optString("visibility","private");
                             String ownerToken=room.optString("ownerToken","");
-                            list.addView(trgConnectUiButton(name+"\n"+id+"  ·  "+visibility.toUpperCase(Locale.ROOT)+(ownerToken.isEmpty()?"":"  ·  OWNER"),()->{
+                            int participantCount=room.optInt("participantCount",room.optInt("onlineCount",room.optInt("membersOnline",0)));\n                            list.addView(trgConnectUiButton(name+"\n"+id+"  ·  "+visibility.toUpperCase(Locale.ROOT)+"  ·  "+participantCount+" ONLINE"+(ownerToken.isEmpty()?"":"  ·  OWNER"),()->{
                                 screen.dismiss();if(!ownerToken.isEmpty())trgConnectOwnedRoomActions(room);else trgConnectJoin(id);
                             }));
                         }
