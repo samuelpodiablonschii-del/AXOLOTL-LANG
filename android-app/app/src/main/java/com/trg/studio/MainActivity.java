@@ -3012,7 +3012,7 @@ public final class MainActivity extends Activity {
             admin = identity.optBoolean("admin", admin);
         } catch (Exception ignored) {}
         getPreferences(MODE_PRIVATE).edit().putString("trg_connect_token", token)
-            .putString("trg_connect_username", username).putBoolean("trg_connect_is_admin", admin).apply();
+            .putString("trg_connect_username", username).putBoolean("trg_connect_is_admin", admin).putBoolean("trg_connect_identity_checked", true).apply();
         final boolean finalAdmin = admin;
         runOnUiThread(() -> {
             status.setText("TRG Connect · Signed in as " + username);
@@ -3023,18 +3023,26 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void trgConnectSyncIdentity() {
+    private void trgConnectSyncIdentityAndShow() {
+        android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        if (prefs.getBoolean("trg_connect_identity_checked", false)) return;
+        if (prefs.getBoolean("trg_connect_identity_checking", false)) return;
+        prefs.edit().putBoolean("trg_connect_identity_checking", true).apply();
         new Thread(() -> {
             String token = trgConnectToken();
-            if (token.isEmpty()) return;
-            String username = getPreferences(MODE_PRIVATE).getString("trg_connect_username", "");
+            String username = prefs.getString("trg_connect_username", "");
+            boolean admin = false;
             try {
                 if ("samuel".equalsIgnoreCase(username)) {
                     try { TrgConnectClient.request("POST", "/api/admin/bootstrap", new JSONObject(), token); } catch (Exception ignored) {}
                 }
                 JSONObject identity = TrgConnectClient.request("GET", "/api/auth/identity", null, token);
-                getPreferences(MODE_PRIVATE).edit().putBoolean("trg_connect_is_admin", identity.optBoolean("admin")).apply();
+                admin = identity.optBoolean("admin");
             } catch (Exception ignored) {}
+            prefs.edit().putBoolean("trg_connect_is_admin", admin)
+                .putBoolean("trg_connect_identity_checked", true)
+                .putBoolean("trg_connect_identity_checking", false).apply();
+            runOnUiThread(this::showTrgConnectRooms);
         }).start();
     }
 
@@ -3061,7 +3069,10 @@ public final class MainActivity extends Activity {
     }
 
     private void showTrgConnectRooms() {
-        trgConnectSyncIdentity();
+        if (!getPreferences(MODE_PRIVATE).getBoolean("trg_connect_identity_checked", false)) {
+            trgConnectSyncIdentityAndShow();
+            return;
+        }
         final Dialog screen = new Dialog(this);
         LinearLayout page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(18),dp(20),dp(18),dp(16)); page.setBackgroundColor(Color.rgb(15,11,26));
@@ -3085,7 +3096,7 @@ public final class MainActivity extends Activity {
         actions.addView(trgConnectUiButton("LEAVE CURRENT ROOM", this::trgConnectLeaveRoom));
         actions.addView(trgConnectUiButton("LOG OUT", () -> {
             trgConnectLeaveRoom();
-            getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_is_admin").apply();
+            getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_is_admin").remove("trg_connect_identity_checked").remove("trg_connect_identity_checking").apply();
             screen.dismiss(); showTrgConnectDialog();
         }));
         actions.addView(trgConnectUiButton("CLOSE",screen::dismiss));
@@ -3106,7 +3117,7 @@ public final class MainActivity extends Activity {
         page.addView(trgConnectUiButton("TWO-FACTOR AUTHENTICATION",()->{screen.dismiss();trgConnectManageTwoFactor();}));
         page.addView(trgConnectUiButton("DELETE ACCOUNT",()->{screen.dismiss();trgConnectStartAccountDeletion();}));
         page.addView(trgConnectUiButton("LOG OUT",()->{
-            trgConnectLeaveRoom();getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_is_admin").apply();
+            trgConnectLeaveRoom();getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_is_admin").remove("trg_connect_identity_checked").remove("trg_connect_identity_checking").apply();
             screen.dismiss();showTrgConnectDialog();
         }));
         page.addView(trgConnectUiButton("BACK TO CONNECT",screen::dismiss));
@@ -3744,7 +3755,7 @@ public final class MainActivity extends Activity {
                         TrgConnectClient.object("challenge",challenge,"confirmation",phrase),trgConnectToken());
                     runOnUiThread(()->{
                         trgConnectLeaveRoom();
-                        getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_is_admin").apply();
+                        getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_is_admin").remove("trg_connect_identity_checked").remove("trg_connect_identity_checking").apply();
                         Toast.makeText(this,"TRG Connect account deleted.",Toast.LENGTH_LONG).show();
                         showTrgConnectDialog();
                     });
