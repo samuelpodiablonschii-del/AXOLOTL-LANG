@@ -4188,7 +4188,7 @@ public final class MainActivity extends Activity {
     }
 
     private void trgConnectUploadSharedFile(Uri uri) {
-        final String transferRoom=transferRoom, transferToken=transferToken;
+        final String transferRoom=trgConnectRoomId, transferToken=trgConnectParticipantToken;
         Toast.makeText(this,"Uploading file to the current room…",Toast.LENGTH_SHORT).show();
         new Thread(()->{
             try(InputStream in=getContentResolver().openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
@@ -4219,7 +4219,7 @@ public final class MainActivity extends Activity {
     }
 
     private void trgConnectDownloadSharedFile(String fileId,String fileName) {
-        final String transferRoom=transferRoom, transferToken=transferToken;
+        final String transferRoom=trgConnectRoomId, transferToken=trgConnectParticipantToken;
         Toast.makeText(this,"Preparing download…",Toast.LENGTH_SHORT).show();
         new Thread(()->{try{JSONObject list=TrgConnectClient.request("GET","/api/rooms/"+transferRoom+"/files/list",null,transferToken);JSONArray files=list.optJSONArray("files");long size=0;for(int i=0;files!=null&&i<files.length();i++){JSONObject f=files.optJSONObject(i);if(f!=null&&fileId.equals(f.optString("id")))size=f.optLong("size");}if(size<=0||size>10*1024*1024)throw new IOException("File size is invalid.");int count=(int)((size+49151)/49152);ByteArrayOutputStream out=new ByteArrayOutputStream();for(int i=0;i<count;i++){JSONObject chunk=TrgConnectClient.request("GET","/api/rooms/"+transferRoom+"/files/get/"+fileId+"/"+i,null,transferToken);out.write(Base64.decode(chunk.getString("data"),Base64.DEFAULT));}byte[] bytes=out.toByteArray();if(bytes.length!=size)throw new IOException("Downloaded file size does not match.");runOnUiThread(()->{trgConnectPendingDownload=bytes;trgConnectPendingDownloadName=fileName;Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);save.addCategory(Intent.CATEGORY_OPENABLE);save.setType("*/*");save.putExtra(Intent.EXTRA_TITLE,fileName);startActivityForResult(save,REQUEST_CONNECT_FILE_SAVE);});}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Download failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
