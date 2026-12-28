@@ -567,6 +567,8 @@ public final class MainActivity extends Activity {
     private FrameLayout trgConnectCursorOverlay;
     private Runnable trgConnectSyncRunnable;
     private Runnable trgConnectCursorRunnable;
+    private Runnable trgConnectReconnectRunnable;
+    private int trgConnectSocketGeneration = 0;
     private android.widget.PopupWindow completionPopup;
     private boolean autocompleteLayoutWatcherInstalled;
     private int editorThemeIndex = 0;
@@ -3073,11 +3075,21 @@ public final class MainActivity extends Activity {
     }
 
     private TextView trgConnectUiButton(String label, Runnable action) {
-        TextView button = new TextView(this); button.setText(label); button.setTextColor(Color.WHITE);
-        button.setTextSize(14); button.setTypeface(fixedUiFontBold); button.setGravity(Gravity.CENTER_VERTICAL);
-        button.setPadding(dp(16),dp(13),dp(16),dp(13)); button.setBackgroundColor(Color.rgb(42,31,61));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=dp(8);
-        button.setLayoutParams(lp); button.setOnClickListener(v -> action.run()); return button;
+        TextView button = new TextView(this);
+        button.setText(label);
+        button.setTextColor(Color.WHITE);
+        button.setTextSize(14);
+        button.setTypeface(fixedUiFontBold);
+        button.setGravity(Gravity.CENTER);
+        button.setMinHeight(dp(50));
+        button.setPadding(dp(16),dp(10),dp(16),dp(10));
+        button.setIncludeFontPadding(false);
+        button.setBackgroundColor(Color.rgb(42,31,61));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,dp(50));
+        lp.bottomMargin=dp(8);
+        button.setLayoutParams(lp);
+        button.setOnClickListener(v -> action.run());
+        return button;
     }
 
     private void showTrgConnectRooms() {
@@ -3442,26 +3454,65 @@ public final class MainActivity extends Activity {
         while (projectKeys.hasNext()) { JSONObject file = trgConnectProject.optJSONObject(projectKeys.next()); if (file != null && "file".equals(file.optString("type"))) { hasProjectFile = true; break; } }
         final boolean projectWasEmpty = !hasProjectFile;
         status.setText("TRG Connect · Connecting to " + roomId + "...");
+        trgConnectConnectSocket(roomId, projectWasEmpty, true);
+    }
+
+    private void trgConnectConnectSocket(String roomId, boolean sendInitialSnapshot, boolean showConnectedToast) {
+        if (roomId == null || roomId.isEmpty() || !roomId.equals(trgConnectRoomId)
+                || trgConnectParticipantToken.isEmpty() || isFinishing() || isDestroyed()) return;
+        final int generation = ++trgConnectSocketGeneration;
         trgConnectSocket = TrgConnectClient.connectRoom(roomId, trgConnectParticipantToken, new TrgConnectClient.SocketEvents() {
             @Override public void onOpen(WebSocket socket) {
                 runOnUiThread(() -> {
+                    if (generation != trgConnectSocketGeneration || !roomId.equals(trgConnectRoomId)) {
+                        socket.close(1000, "Superseded connection");
+                        return;
+                    }
+                    trgConnectSocket = socket;
+                    if (trgConnectReconnectRunnable != null) {
+                        trgConnectHandler.removeCallbacks(trgConnectReconnectRunnable);
+                        trgConnectReconnectRunnable = null;
+                    }
                     status.setText("TRG Connect · Live room " + roomId);
-                    if (projectWasEmpty) trgConnectSendSnapshot();
+                    // Always send a full current snapshot after reconnect so edits made
+                    // while the socket was offline are not silently lost.
+                    trgConnectSendSnapshot();
                     scheduleTrgConnectCursor();
-                    Toast.makeText(MainActivity.this, "Connected to room " + roomId, Toast.LENGTH_SHORT).show();
+                    if (showConnectedToast) Toast.makeText(MainActivity.this, "Connected to room " + roomId, Toast.LENGTH_SHORT).show();
                 });
             }
-            @Override public void onMessage(String message) { runOnUiThread(() -> trgConnectHandleMessage(message)); }
+            @Override public void onMessage(String message) {
+                runOnUiThread(() -> { if (generation == trgConnectSocketGeneration && roomId.equals(trgConnectRoomId)) trgConnectHandleMessage(message); });
+            }
             @Override public void onClosed(String reason) {
-                runOnUiThread(() -> { if (roomId.equals(trgConnectRoomId)) status.setText("TRG Connect · Room disconnected"); });
+                runOnUiThread(() -> {
+                    if (generation != trgConnectSocketGeneration || !roomId.equals(trgConnectRoomId)) return;
+                    status.setText("TRG Connect · Reconnecting…");
+                    trgConnectScheduleReconnect(roomId);
+                });
             }
             @Override public void onFailure(String message) {
-                runOnUiThread(() -> { if (roomId.equals(trgConnectRoomId)) {
-                    status.setText("TRG Connect · Connection failed");
-                    Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
-                }});
+                runOnUiThread(() -> {
+                    if (generation != trgConnectSocketGeneration || !roomId.equals(trgConnectRoomId)) return;
+                    status.setText("TRG Connect · Reconnecting…");
+                    trgConnectScheduleReconnect(roomId);
+                });
             }
         });
+    }
+
+    private void trgConnectScheduleReconnect(String roomId) {
+        if (!roomId.equals(trgConnectRoomId) || trgConnectParticipantToken.isEmpty()
+                || isFinishing() || isDestroyed()) return;
+        if (trgConnectReconnectRunnable != null) return;
+        trgConnectReconnectRunnable = () -> {
+            trgConnectReconnectRunnable = null;
+            if (roomId.equals(trgConnectRoomId) && !trgConnectParticipantToken.isEmpty()
+                    && !isFinishing() && !isDestroyed()) {
+                trgConnectConnectSocket(roomId, false, false);
+            }
+        };
+        trgConnectHandler.postDelayed(trgConnectReconnectRunnable, 1800L);
     }
 
     private JSONObject trgConnectProject = new JSONObject();
@@ -4320,6 +4371,8 @@ public final class MainActivity extends Activity {
     }
 
     private void trgConnectLeaveRoom() {
+        trgConnectSocketGeneration++;
+        if(trgConnectReconnectRunnable!=null){trgConnectHandler.removeCallbacks(trgConnectReconnectRunnable);trgConnectReconnectRunnable=null;}
         if(trgConnectSocket!=null){trgConnectSocket.close(1000,"Left room");trgConnectSocket=null;}
         trgConnectRoomId="";trgConnectParticipantToken="";trgConnectRemoteCursors.clear();
         if(trgConnectCursorOverlay!=null)trgConnectCursorOverlay.removeAllViews();
