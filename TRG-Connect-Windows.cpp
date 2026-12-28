@@ -7,6 +7,7 @@
 #include <shellapi.h>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 #include <thread>
@@ -24,7 +25,6 @@
 
 namespace {
 constexpr wchar_t kHost[] = L"trg-connect-relay.trgconnectstudio.workers.dev";
-constexpr char kBase[] = "https://trg-connect-relay.trgconnectstudio.workers.dev";
 constexpr int ID_USER=101, ID_PASS=102, ID_TOTP=103, ID_REGISTER=104, ID_LOGIN=105;
 constexpr int ID_ROOM_NAME=110, ID_VISIBILITY=111, ID_CREATE=112, ID_REFRESH=113, ID_ROOMS=114, ID_JOIN=115, ID_ROOM_PASS=116, ID_ROOM_CODE=117, ID_RENAME=118, ID_SHARE=119;
 constexpr int ID_PATH=120, ID_OPEN=121, ID_SAVE=122, ID_EDITOR=123, ID_STATUS=124;
@@ -35,7 +35,7 @@ std::string g_token, g_roomId, g_roomToken;
 std::filesystem::path g_file;
 std::thread g_socketThread;
 std::atomic<bool> g_socketStop{false};
-std::mutex g_socketMutex, g_remoteMutex;
+std::mutex g_socketMutex;
 HINTERNET g_socket=nullptr;
 std::string g_lastSent;
 std::mutex g_syncMutex;
