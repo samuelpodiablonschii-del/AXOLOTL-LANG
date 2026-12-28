@@ -14,7 +14,7 @@ echo       TRG - WINDOWS DESKTOP BUILD
 echo ========================================
 echo.
 
-for %%F in ("TRG.cpp" "TRG-Art.h" "TRG-UI.h" "EditorSources.h" "TRG-interpreter.cpp" "TRG-VM.cpp" "Checker.cpp" "TRG.rc" "trg.ico" "trg-game-engine\include\trg_game_engine.h" "trg-game-engine\src\trg_game_engine.cpp") do if not exist "%ROOT%%%~F" (
+for %%F in ("TRG.cpp" "TRG-Connect-Windows.cpp" "TRG-Art.h" "TRG-UI.h" "EditorSources.h" "TRG-interpreter.cpp" "TRG-VM.cpp" "Checker.cpp" "TRG.rc" "trg.ico" "trg-game-engine\include\trg_game_engine.h" "trg-game-engine\src\trg_game_engine.cpp") do if not exist "%ROOT%%%~F" (
     echo ERROR: Required build file is missing: %%~F
     goto :failed
 )
@@ -79,6 +79,11 @@ echo.
 echo [7/7] Building TRGVM bytecode compiler/runtime...
 g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -Wall -Wextra -pedantic "%ROOT%TRG-VM.cpp" -o "%ROOT%TRGVM.exe"
 if errorlevel 1 goto :failed
+
+echo.
+echo [8/8] Building TRG Connect for Windows...
+g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode "%ROOT%TRG-Connect-Windows.cpp" -lwinhttp -lcomctl32 -lcomdlg32 -o "%ROOT%TRG-Connect.exe"
+if errorlevel 1 goto :failed
 goto :check_output
 
 :build_msvc
@@ -130,7 +135,7 @@ cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG-VM.cpp" /link /SUBSYSTEM:CONS
 if errorlevel 1 goto :failed
 
 :check_output
-for %%F in ("%ROOT%TRG-build.exe" "%ROOT%TRG.exe" "%ROOT%UI-app.exe" "%ROOT%Console-app.exe" "%ROOT%Checker.exe" "%ROOT%TRG-interpreter.exe" "%ROOT%TRGVM.exe") do (
+for %%F in ("%ROOT%TRG-build.exe" "%ROOT%TRG.exe" "%ROOT%UI-app.exe" "%ROOT%Console-app.exe" "%ROOT%Checker.exe" "%ROOT%TRG-interpreter.exe" "%ROOT%TRGVM.exe" "%ROOT%TRG-Connect.exe") do (
     if not exist "%%~F" (
         echo ERROR: The build did not produce %%~nxF.
         goto :failed
@@ -151,6 +156,7 @@ echo   %ROOT%UI-app.exe
 echo   %ROOT%Console-app.exe
 echo   %ROOT%TRG-interpreter.exe  (legacy source interpreter; no IDE assets)
 echo   %ROOT%TRGVM.exe  (portable bytecode compiler and VM)
+echo   %ROOT%TRG-Connect.exe  (online collaboration and live file sync)
 echo   %ROOT%TRG.exe  (editor)
 echo.
 echo Double-click a .trg file after installing the file handler.
