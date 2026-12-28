@@ -52,6 +52,15 @@ The Android editor applies incoming document updates while suppressing echo broa
 
 This Worker uses the existing SQLite-backed `TrgConnectRoom` Durable Object namespace. Keep the existing binding and declarative export in `wrangler.toml` when deploying updates.
 
+From the repository root, deploy the backend separately from the Android APK:
+
+```sh
+cd connect-server
+npx wrangler deploy
+```
+
+The command uses the existing `wrangler.toml` and requires Wrangler authentication for the Cloudflare account that owns `trg-connect-relay`. Deploying the Android APK alone does not publish Worker changes.
+
 ## Direct and group messaging
 
 All messaging endpoints require the account bearer token.
