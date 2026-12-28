@@ -1,5 +1,6 @@
 function equalHash(a,b){if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;}
 function usersForChatName(key,users){return users?.[key]?.username||key;}
+function accountBanned(user){return !!user&&(user.banned===true||Number(user.bannedUntil||0)>Date.now());}
 const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Cache-Control":"no-store"};
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json; charset=utf-8",...CORS}});
 
@@ -49,10 +50,10 @@ export class TrgConnectRoom{
  for(const [,user] of missingIds){let id;do{id="TRG-"+String(nextAccountId++).padStart(6,"0");}while(assignedIds.has(id));user.accountId=id;assignedIds.add(id);idsChanged=true;}
  if(idsChanged){await this.ctx.storage.put("users",accountUsers);await this.ctx.storage.put("nextAccountId",nextAccountId);}else if(Number(await this.ctx.storage.get("nextAccountId"))!==nextAccountId)await this.ctx.storage.put("nextAccountId",nextAccountId);
  if(path==="register"&&req.method==="POST"){const username=String(d.username||"").normalize("NFKC").trim(),password=String(d.password||"");if(!/^[A-Za-z0-9_]{3,20}$/.test(username)||password.length<10||password.length>128)return json({error:"Username must be 3–20 letters, numbers or underscores; password must be at least 10 characters."},400);const users=await this.ctx.storage.get("users")||{};const key=username.toLowerCase();if(Object.keys(users).some(existing=>existing.normalize("NFKC").toLowerCase()===key)||users[key])return json({error:"That username is already taken. Usernames are case-insensitive."},409);const salt=rand(16),hash=await digest(password,salt),accountId="TRG-"+String(nextAccountId).padStart(6,"0");users[key]={username,accountId,salt,hash,createdAt:Date.now(),blocked:[],allowed:[]};await this.ctx.storage.put("users",users);await this.ctx.storage.put("nextAccountId",nextAccountId+1);return json({username,accountId},201);}
- if(path==="login"&&req.method==="POST"){const users=await this.ctx.storage.get("users")||{},u=users[String(d.username||"").toLowerCase()];if(!u||await digest(String(d.password||""),u.salt)!==u.hash)return json({error:"Invalid username or password"},401);if(u.banned)return json({error:"This account has been banned. Contact TRG Connect support."},403);if(u.twoFactor?.enabled&&!await verifyTotp(u.twoFactor.secret,d.totp))return json({twoFactorRequired:true,error:"Enter the six-digit code from your authenticator app."});const sessions=await this.ctx.storage.get("sessions")||{},token=rand(32);sessions[token]={username:u.username,createdAt:Date.now()};await this.ctx.storage.put("sessions",sessions);return json({username:u.username,accountId:u.accountId||"",token,admin:u.role==="admin"});}
+ if(path==="login"&&req.method==="POST"){const users=await this.ctx.storage.get("users")||{},u=users[String(d.username||"").toLowerCase()];if(!u||await digest(String(d.password||""),u.salt)!==u.hash)return json({error:"Invalid username or password"},401);if(accountBanned(u))return json({error:"This account is banned or temporarily suspended. Contact TRG Connect support."},403);if(u.twoFactor?.enabled&&!await verifyTotp(u.twoFactor.secret,d.totp))return json({twoFactorRequired:true,error:"Enter the six-digit code from your authenticator app."});const sessions=await this.ctx.storage.get("sessions")||{},token=rand(32);sessions[token]={username:u.username,createdAt:Date.now()};await this.ctx.storage.put("sessions",sessions);return json({username:u.username,accountId:u.accountId||"",token,admin:u.role==="admin"});}
  const sessions=await this.ctx.storage.get("sessions")||{},token=auth(req),session=sessions[token],username=session?.username;
  const currentUsers=await this.ctx.storage.get("users")||{},currentUser=username?currentUsers[username.toLowerCase()]:null;
- if(username&&(!currentUser||currentUser.banned)){delete sessions[token];await this.ctx.storage.put("sessions",sessions);return json({error:"This account is unavailable or banned."},403);}
+ if(username&&(!currentUser||accountBanned(currentUser))){delete sessions[token];await this.ctx.storage.put("sessions",sessions);return json({error:"This account is unavailable or banned."},403);}
  if(path==="rooms/canjoin"&&req.method==="POST"){const owner=String(d.owner||"").toLowerCase(),visitor=String(d.username||"").toLowerCase(),users=await this.ctx.storage.get("users")||{},friends=await this.ctx.storage.get("friends")||{},o=users[owner],v=users[visitor];if(!o||!v)return json({allowed:false});if((o.blocked||[]).includes(visitor))return json({allowed:false,reason:"blocked"});if(owner!==visitor&&(o.allowed||[]).length&&!(o.allowed||[]).includes(visitor))return json({allowed:false,reason:"not_whitelisted"});if(d.visibility==="friends"&&owner!==visitor&&!(friends[owner]||[]).includes(visitor))return json({allowed:false,reason:"friends_only"});return json({allowed:true});}
  if(path==="rooms/member/add"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const key=username.toLowerCase(),members=await this.ctx.storage.get("roomMemberships")||{},list=(members[key]||[]).filter(x=>x.id!==d.roomId);list.push({id:d.roomId,participantToken:d.participantToken});members[key]=list;await this.ctx.storage.put("roomMemberships",members);return json({ok:true});}
  if(path==="rooms/add"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const rooms=await this.ctx.storage.get("ownedRooms")||{};rooms[username.toLowerCase()]=[...(rooms[username.toLowerCase()]||[]),{id:d.id,name:d.name,visibility:d.visibility,ownerToken:d.ownerToken}];await this.ctx.storage.put("ownedRooms",rooms);const all=await this.ctx.storage.get("allRooms")||{};all[d.id]={id:d.id,name:d.name,visibility:d.visibility,owner:d.owner,createdAt:Date.now()};await this.ctx.storage.put("allRooms",all);return json({ok:true});}
@@ -74,14 +75,14 @@ export class TrgConnectRoom{
  if(path==="admin/users"&&req.method==="GET"){
   if(!currentUser||currentUser.role!=="admin")return json({error:"Administrator access required."},403);
   const users=await this.ctx.storage.get("users")||{};
-  return json({users:Object.values(users).map(x=>({username:x.username,accountId:x.accountId||"",createdAt:x.createdAt,banned:!!x.banned,role:x.role==="admin"?"admin":"user",displayName:x.displayName||x.username,bio:x.bio||""})).sort((a,b)=>a.createdAt-b.createdAt)});
+  return json({users:Object.values(users).map(x=>({username:x.username,accountId:x.accountId||"",createdAt:x.createdAt,banned:accountBanned(x),bannedUntil:Number(x.bannedUntil)||0,role:x.role==="admin"?"admin":"user",displayName:x.displayName||x.username,bio:x.bio||""})).sort((a,b)=>a.createdAt-b.createdAt)});
  }
  if((path==="admin/ban"||path==="admin/unban")&&req.method==="POST"){
   if(!currentUser||currentUser.role!=="admin")return json({error:"Administrator access required."},403);
   const target=String(d.username||"").trim().toLowerCase(),users=await this.ctx.storage.get("users")||{},victim=users[target];
   if(!victim)return json({error:"Account not found."},404);
   if(target==="samuel")return json({error:"The administrator account cannot be banned."},403);
-  victim.banned=path==="admin/ban";victim.bannedAt=victim.banned?Date.now():0;victim.bannedBy=currentUser.username;
+  victim.banned=path==="admin/ban";victim.bannedUntil=0;victim.bannedAt=victim.banned?Date.now():0;victim.bannedBy=currentUser.username;
   await this.ctx.storage.put("users",users);
   if(victim.banned){
    const sessionsNow=await this.ctx.storage.get("sessions")||{};for(const k of Object.keys(sessionsNow))if((sessionsNow[k]?.username||"").toLowerCase()===target)delete sessionsNow[k];await this.ctx.storage.put("sessions",sessionsNow);
@@ -91,6 +92,73 @@ export class TrgConnectRoom{
   for(const room of ownedRooms[target]||[]){try{const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(room.id));await stub.fetch("https://room/owner/set-ban",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+room.ownerToken},body:JSON.stringify({banned:!!victim.banned})});}catch{}}
   return json({ok:true,username:victim.username,banned:!!victim.banned});
  }
+ if(path==="admin/temp-ban"&&req.method==="POST"){
+  if(!currentUser||currentUser.role!=="admin")return json({error:"Administrator access required."},403);
+  const target=String(d.username||"").trim().toLowerCase(),hours=Number(d.hours),users=await this.ctx.storage.get("users")||{},victim=users[target];
+  if(!victim)return json({error:"Account not found."},404);
+  if(target==="samuel")return json({error:"The administrator account cannot be temporarily banned."},403);
+  if(!Number.isFinite(hours)||hours<1||hours>8760)return json({error:"Temporary ban duration must be between 1 and 8760 hours."},400);
+  const until=Date.now()+Math.floor(hours*3600000);victim.banned=false;victim.bannedUntil=until;victim.bannedAt=Date.now();victim.bannedBy=currentUser.username;
+  await this.ctx.storage.put("users",users);
+  const sessionsNow=await this.ctx.storage.get("sessions")||{};for(const k of Object.keys(sessionsNow))if((sessionsNow[k]?.username||"").toLowerCase()===target)delete sessionsNow[k];await this.ctx.storage.put("sessions",sessionsNow);
+  const memberships=await this.ctx.storage.get("roomMemberships")||{};for(const room of memberships[target]||[]){try{const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(room.id));await stub.fetch("https://room/remove-member",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:victim.username,participantToken:room.participantToken})});}catch{}}delete memberships[target];await this.ctx.storage.put("roomMemberships",memberships);
+  const ownedRooms=await this.ctx.storage.get("ownedRooms")||{};for(const room of ownedRooms[target]||[]){try{const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(room.id));await stub.fetch("https://room/owner/set-ban",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+room.ownerToken},body:JSON.stringify({banned:true,until})});}catch{}}
+  return json({ok:true,username:victim.username,banned:true,bannedUntil:until});
+ }
+ if(path==="admin/rooms"&&req.method==="GET"){
+  if(!currentUser||currentUser.role!=="admin")return json({error:"Administrator access required."},403);
+  const all=await this.ctx.storage.get("allRooms")||{},mine=await this.ctx.storage.get("ownedRooms")||{};
+  for(const [owner,items] of Object.entries(mine))for(const room of items||[])if(!all[room.id])all[room.id]={id:room.id,name:room.name,visibility:room.visibility,owner,createdAt:Date.now()};
+  await this.ctx.storage.put("allRooms",all);
+  return json({rooms:Object.values(all).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))});
+ }
+ if(path==="admin/room/rename"&&req.method==="POST"){
+  if(!currentUser||currentUser.role!=="admin")return json({error:"Administrator access required."},403);
+  const id=String(d.id||"").trim().toUpperCase(),name=String(d.name||"").trim().slice(0,48);
+  if(!/^[A-HJ-NP-Z2-9]{8}$/.test(id)||!name)return json({error:"A valid room ID and a name of 1–48 characters are required."},400);
+  const all=await this.ctx.storage.get("allRooms")||{},room=all[id];if(!room)return json({error:"Room not found."},404);
+  const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(id)),changed=await stub.fetch("https://room/admin/rename",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name})});
+  if(!changed.ok)return changed;
+  room.name=name;all[id]=room;await this.ctx.storage.put("allRooms",all);
+  const owned=await this.ctx.storage.get("ownedRooms")||{};for(const key of Object.keys(owned))for(const item of owned[key]||[])if(item.id===id)item.name=name;await this.ctx.storage.put("ownedRooms",owned);
+  const invites=await this.ctx.storage.get("invitations")||{};for(const key of Object.keys(invites))for(const invite of invites[key]||[])if(invite.roomId===id)invite.name=name;await this.ctx.storage.put("invitations",invites);
+  return json({renamed:true,id,name});
+ }
+ if(path==="admin/room/delete"&&req.method==="POST"){
+  if(!currentUser||currentUser.role!=="admin")return json({error:"Administrator access required."},403);
+  const id=String(d.id||"").trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{8}$/.test(id))return json({error:"Invalid room ID."},400);
+  const all=await this.ctx.storage.get("allRooms")||{};if(!all[id])return json({error:"Room not found."},404);
+  const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(id)),deleted=await stub.fetch("https://room/admin/delete",{method:"POST"});
+  if(!deleted.ok)return deleted;
+  delete all[id];await this.ctx.storage.put("allRooms",all);
+  const owned=await this.ctx.storage.get("ownedRooms")||{};for(const key of Object.keys(owned))owned[key]=(owned[key]||[]).filter(x=>x.id!==id);await this.ctx.storage.put("ownedRooms",owned);
+  const memberships=await this.ctx.storage.get("roomMemberships")||{};for(const key of Object.keys(memberships))memberships[key]=(memberships[key]||[]).filter(x=>x.id!==id);await this.ctx.storage.put("roomMemberships",memberships);
+  const invites=await this.ctx.storage.get("invitations")||{};for(const key of Object.keys(invites))invites[key]=(invites[key]||[]).filter(x=>x.roomId!==id);await this.ctx.storage.put("invitations",invites);
+  return json({deleted:true,id});
+ }
+ if(path==="admin/rename-account"&&req.method==="POST"){
+  if(!currentUser||currentUser.role!=="admin")return json({error:"Administrator access required."},403);
+  const oldKey=String(d.username||"").trim().toLowerCase(),newUsername=String(d.newUsername||"").normalize("NFKC").trim(),newKey=newUsername.toLowerCase(),users=await this.ctx.storage.get("users")||{},victim=users[oldKey];
+  if(!victim)return json({error:"Account not found."},404);
+  if(oldKey==="samuel")return json({error:"The primary administrator username is protected."},403);
+  if(!/^[A-Za-z0-9_]{3,20}$/.test(newUsername))return json({error:"New username must be 3–20 letters, numbers or underscores."},400);
+  if(Object.keys(users).some(key=>key!==oldKey&&key.normalize("NFKC").toLowerCase()===newKey))return json({error:"That username is already taken."},409);
+  const oldName=victim.username;victim.username=newUsername;delete users[oldKey];users[newKey]=victim;await this.ctx.storage.put("users",users);
+  const renameValue=value=>typeof value==="string"&&value.toLowerCase()===oldKey?newUsername:value;
+  const renameListObject=async storageKey=>{const source=await this.ctx.storage.get(storageKey)||{},next={};for(const [key,value] of Object.entries(source)){const mappedKey=key.toLowerCase()===oldKey?newKey:key;next[mappedKey]=Array.isArray(value)?value.map(renameValue):value;}await this.ctx.storage.put(storageKey,next);};
+  await renameListObject("friends");await renameListObject("roomMemberships");
+  const sessionsNow=await this.ctx.storage.get("sessions")||{};for(const session of Object.values(sessionsNow))if((session?.username||"").toLowerCase()===oldKey)session.username=newUsername;await this.ctx.storage.put("sessions",sessionsNow);
+  const requests=await this.ctx.storage.get("friendRequests")||{},nextRequests={};for(const value of Object.values(requests)){if(value&&typeof value==="object"){value.from=renameValue(value.from);value.to=renameValue(value.to);nextRequests[String(value.to||"").toLowerCase()+":"+String(value.from||"").toLowerCase()]=value;}}await this.ctx.storage.put("friendRequests",nextRequests);
+  const invites=await this.ctx.storage.get("invitations")||{},nextInvites={};for(const [key,list] of Object.entries(invites))nextInvites[key.toLowerCase()===oldKey?newKey:key]=(list||[]).map(item=>({...item,owner:renameValue(item.owner)}));await this.ctx.storage.put("invitations",nextInvites);
+  const owned=await this.ctx.storage.get("ownedRooms")||{};if(owned[oldKey]){owned[newKey]=owned[oldKey];delete owned[oldKey];}await this.ctx.storage.put("ownedRooms",owned);
+  const allRooms=await this.ctx.storage.get("allRooms")||{};for(const room of Object.values(allRooms))if((room.owner||"").toLowerCase()===oldKey)room.owner=newUsername;await this.ctx.storage.put("allRooms",allRooms);
+  const direct=await this.ctx.storage.get("directMessages")||{};for(const list of Object.values(direct))for(const message of list||[]){message.from=renameValue(message.from);message.to=renameValue(message.to);}await this.ctx.storage.put("directMessages",direct);
+  const groups=await this.ctx.storage.get("chatGroups")||{};for(const group of Object.values(groups)){group.owner=renameValue(group.owner);group.members=(group.members||[]).map(renameValue);group.admins=(group.admins||[]).map(renameValue);}await this.ctx.storage.put("chatGroups",groups);
+  const groupMessages=await this.ctx.storage.get("groupMessages")||{};for(const list of Object.values(groupMessages))for(const message of list||[])message.from=renameValue(message.from);await this.ctx.storage.put("groupMessages",groupMessages);
+  const memberships=await this.ctx.storage.get("roomMemberships")||{},roomIds=new Set([...(owned[newKey]||[]),...(memberships[newKey]||[])].map(x=>x.id));
+  for(const id of roomIds){try{const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(id));await stub.fetch("https://room/admin/rename-account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({oldName,newName:newUsername})});}catch{}}
+  return json({renamed:true,oldUsername:oldName,username:newUsername,accountId:victim.accountId||""});
+ }
  if(path==="profile/me"&&req.method==="GET"){
   if(!username)return json({error:"Sign in required."},401);
   const users=await this.ctx.storage.get("users")||{},user=users[username.toLowerCase()];
@@ -98,7 +166,7 @@ export class TrgConnectRoom{
  }
  if(path==="profile/view"&&req.method==="GET"){
   const key=String(new URL(req.url).searchParams.get("username")||username||"").toLowerCase(),users=await this.ctx.storage.get("users")||{},user=users[key];
-  if(!user||user.banned)return json({error:"Profile not found."},404);
+  if(!user||accountBanned(user))return json({error:"Profile not found."},404);
   return json({profile:{username:user.username,accountId:user.accountId||"",displayName:user.displayName||user.username,bio:user.bio||"",avatarUrl:user.avatarUrl||"",createdAt:user.createdAt,admin:user.role==="admin"}});
  }
  if(path==="profile/update"&&req.method==="POST"){
@@ -219,14 +287,17 @@ export class TrgConnectRoom{
  // Room endpoints share this Durable Object class with the account registry.
  if(path==="init"&&req.method==="POST"){if(await this.ctx.storage.get("meta"))return json({error:"Room exists"},409);await this.ctx.storage.put("meta",{...d,createdAt:Date.now(),files:{},participants:{}});return json({ok:true});}
  const meta=await this.ctx.storage.get("meta");if(!meta)return json({error:"Room not found"},404);
+ if(path==="admin/rename"&&req.method==="POST"){const name=String(d.name||"").trim().slice(0,48);if(!name)return json({error:"Room name is required."},400);meta.name=name;await this.ctx.storage.put("meta",meta);return json({renamed:true,name});}
+ if(path==="admin/rename-account"&&req.method==="POST"){const oldName=String(d.oldName||"").toLowerCase(),newName=String(d.newName||"").trim();if(String(meta.owner||"").toLowerCase()===oldName)meta.owner=newName;meta.pendingInvites=(meta.pendingInvites||[]).map(x=>String(x).toLowerCase()===oldName?newName.toLowerCase():x);meta.invited=(meta.invited||[]).map(x=>String(x).toLowerCase()===oldName?newName.toLowerCase():x);const peers=await this.ctx.storage.get("participants")||{};for(const peer of Object.values(peers))if(String(peer.username||"").toLowerCase()===oldName)peer.username=newName;await this.ctx.storage.put("participants",peers);await this.ctx.storage.put("meta",meta);for(const ws of this.ctx.getWebSockets()){const attachment=ws.deserializeAttachment()||{};if(String(attachment.username||"").toLowerCase()===oldName){attachment.username=newName;ws.serializeAttachment(attachment);}}this.broadcast({type:"presence",participants:this.participants()});return json({renamed:true});}
+ if(path==="admin/delete"&&req.method==="POST"){await this.ctx.storage.deleteAll();for(const ws of this.ctx.getWebSockets())try{ws.close(4004,"Room deleted by administrator");}catch{}return json({deleted:true});}
  if(path==="info"&&req.method==="GET")return json({id:meta.id,name:meta.name,owner:meta.owner,visibility:meta.visibility});
  if(path==="invite"&&req.method==="POST"){if(d.owner!==meta.owner)return json({error:"Only the original owner can invite users."},403);const target=String(d.target||"").trim();if(!/^[A-Za-z0-9_]{3,20}$/.test(target))return json({error:"Invalid username"},400);meta.pendingInvites=[...new Set([...(meta.pendingInvites||[]),target.toLowerCase()])];await this.ctx.storage.put("meta",meta);return json({pending:true});}
  if(path==="invite/accept"&&req.method==="POST"){const target=String(d.target||"").toLowerCase();if(!(meta.pendingInvites||[]).includes(target))return json({error:"Invitation not found"},404);meta.pendingInvites=meta.pendingInvites.filter(x=>x!==target);meta.invited=[...new Set([...(meta.invited||[]),target])];await this.ctx.storage.put("meta",meta);return json({accepted:true});}
  if(path==="join"&&req.method==="POST"){const username=String(d.username||"");if(!username)return json({error:"Login required"},401);const invited=meta.invited||[];if(meta.owner!==username&&meta.visibility==="private"&&!invited.includes(username.toLowerCase()))return json({error:"Private room: the owner must invite your username."},403);const accessStub=this.env.ROOMS.get(this.env.ROOMS.idFromName("__trg_connect_accounts_v2"));const check=await accessStub.fetch("https://global/rooms/canjoin",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,owner:meta.owner,visibility:meta.visibility})});const allowed=await check.json();if(!allowed.allowed)return json({error:allowed.reason==="blocked"?"The room owner has blocked this account.":allowed.reason==="not_whitelisted"?"The room owner has not whitelisted this account.":allowed.reason==="friends_only"?"This room is for friends only.":"This is a private room; ask the owner for access."},403);const participants=await this.ctx.storage.get("participants")||{};const participantToken=rand(32),color=["#ff6b6b","#4dabf7","#51cf66","#ffd43b","#cc5de8","#20c997","#ff922b","#f06595"][Object.keys(participants).length%8];participants[participantToken]={username,color,joinedAt:Date.now()};await this.ctx.storage.put("participants",participants);return json({participantToken,roomId:meta.id,name:meta.name,project:await this.ctx.storage.get("project")||{}});}
- if(path==="ws"&&req.headers.get("Upgrade")==="websocket"){const t=auth(req),participants=await this.ctx.storage.get("participants")||{},peer=participants[t];if(peer&&Date.now()-peer.joinedAt>604800000)return new Response("Session expired",{status:401});if(!peer&&(t!==meta.ownerToken||meta.ownerBanned))return new Response("Unauthorized",{status:401});const pair=new WebSocketPair(),client=pair[0],server=pair[1];this.ctx.acceptWebSocket(server);server.serializeAttachment(peer||{username:meta.owner,color:"#b197fc",owner:true});server.send(JSON.stringify({type:"connected",participants:this.participants(),project:await this.ctx.storage.get("project")||{}}));this.broadcast({type:"presence",participants:this.participants()});return new Response(null,{status:101,webSocket:client});}
- if(path==="data"&&req.method==="GET"){const access=auth(req),participants=await this.ctx.storage.get("participants")||{};if((access===meta.ownerToken&&meta.ownerBanned)||(access!==meta.ownerToken&&!participants[access]))return json({error:"Room membership required"},401);return json({room:{id:meta.id,name:meta.name,visibility:meta.visibility,owner:meta.owner},project:await this.ctx.storage.get("project")||{}});}
+ if(path==="ws"&&req.headers.get("Upgrade")==="websocket"){const t=auth(req),participants=await this.ctx.storage.get("participants")||{},peer=participants[t];if(peer&&Date.now()-peer.joinedAt>604800000)return new Response("Session expired",{status:401});if(!peer&&(t!==meta.ownerToken||(meta.ownerBanned&&(!meta.ownerBannedUntil||Date.now()<meta.ownerBannedUntil))))return new Response("Unauthorized",{status:401});const pair=new WebSocketPair(),client=pair[0],server=pair[1];this.ctx.acceptWebSocket(server);server.serializeAttachment(peer||{username:meta.owner,color:"#b197fc",owner:true});server.send(JSON.stringify({type:"connected",participants:this.participants(),project:await this.ctx.storage.get("project")||{}}));this.broadcast({type:"presence",participants:this.participants()});return new Response(null,{status:101,webSocket:client});}
+ if(path==="data"&&req.method==="GET"){const access=auth(req),participants=await this.ctx.storage.get("participants")||{};if((access===meta.ownerToken&&meta.ownerBanned&&(!meta.ownerBannedUntil||Date.now()<meta.ownerBannedUntil))||(access!==meta.ownerToken&&!participants[access]))return json({error:"Room membership required"},401);return json({room:{id:meta.id,name:meta.name,visibility:meta.visibility,owner:meta.owner},project:await this.ctx.storage.get("project")||{}});}
  if(path==="remove-member"&&req.method==="POST"){const participants=await this.ctx.storage.get("participants")||{},entry=participants[d.participantToken];if(entry&&entry.username.toLowerCase()===String(d.username||"").toLowerCase()){delete participants[d.participantToken];await this.ctx.storage.put("participants",participants);this.broadcast({type:"presence",participants:this.participants()});}return json({removed:true});}
- if(path==="owner/set-ban"&&req.method==="POST"){if(auth(req)!==meta.ownerToken)return json({error:"Only the room owner can change this access state."},403);meta.ownerBanned=!!d.banned;await this.ctx.storage.put("meta",meta);if(meta.ownerBanned)for(const ws of this.ctx.getWebSockets()){const attachment=ws.deserializeAttachment()||{};if(attachment.owner)try{ws.close(4003,"Account banned");}catch{}}return json({updated:true,banned:meta.ownerBanned});}
+ if(path==="owner/set-ban"&&req.method==="POST"){if(auth(req)!==meta.ownerToken)return json({error:"Only the room owner can change this access state."},403);meta.ownerBanned=!!d.banned;meta.ownerBannedUntil=meta.ownerBanned?Number(d.until)||0:0;await this.ctx.storage.put("meta",meta);if(meta.ownerBanned)for(const ws of this.ctx.getWebSockets()){const attachment=ws.deserializeAttachment()||{};if(attachment.owner)try{ws.close(4003,"Account banned");}catch{}}return json({updated:true,banned:meta.ownerBanned,bannedUntil:meta.ownerBannedUntil||0});}
  if(path==="delete"&&req.method==="POST"){if(auth(req)!==meta.ownerToken||meta.ownerBanned)return json({error:"Only an active room owner can delete this room."},403);await this.ctx.storage.deleteAll();return json({deleted:true});}
  return json({error:"Not found"},404);
  }
