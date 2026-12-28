@@ -25,11 +25,11 @@ namespace {
 constexpr wchar_t kHost[] = L"trg-connect-relay.trgconnectstudio.workers.dev";
 constexpr char kBase[] = "https://trg-connect-relay.trgconnectstudio.workers.dev";
 constexpr int ID_USER=101, ID_PASS=102, ID_TOTP=103, ID_REGISTER=104, ID_LOGIN=105;
-constexpr int ID_ROOM_NAME=110, ID_VISIBILITY=111, ID_CREATE=112, ID_REFRESH=113, ID_ROOMS=114, ID_JOIN=115;
+constexpr int ID_ROOM_NAME=110, ID_VISIBILITY=111, ID_CREATE=112, ID_REFRESH=113, ID_ROOMS=114, ID_JOIN=115, ID_ROOM_PASS=116, ID_ROOM_CODE=117, ID_RENAME=118;
 constexpr int ID_PATH=120, ID_OPEN=121, ID_SAVE=122, ID_EDITOR=123, ID_STATUS=124;
 constexpr UINT WM_REMOTE_TEXT=WM_APP+77;
 HWND g_window=nullptr, g_user=nullptr, g_pass=nullptr, g_totp=nullptr, g_roomName=nullptr;
-HWND g_visibility=nullptr, g_rooms=nullptr, g_path=nullptr, g_editor=nullptr, g_status=nullptr;
+HWND g_visibility=nullptr, g_rooms=nullptr, g_roomPass=nullptr, g_roomCode=nullptr, g_path=nullptr, g_editor=nullptr, g_status=nullptr;
 std::string g_token, g_roomId, g_roomToken;
 std::filesystem::path g_file;
 std::thread g_socketThread;
@@ -87,7 +87,7 @@ bool jsonString(const std::string& src,const std::string& key,std::string& value
     }
     return false;
 }
-std::string http(const wchar_t* method,const std::string& path,const std::string& body={},bool authenticated=true) {
+std::string http(const wchar_t* method,const std::string& path,const std::string& body={},bool authenticated=true,const std::string& bearer={}) {
     HINTERNET session=WinHttpOpen(L"TRG-Connect-Windows/1.0",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
         WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
     if(!session) return "{\"error\":\"Could not initialise Windows networking.\"}";
@@ -99,7 +99,8 @@ std::string http(const wchar_t* method,const std::string& path,const std::string
         WINHTTP_DEFAULT_ACCEPT_TYPES,WINHTTP_FLAG_SECURE);
     if(!request) { WinHttpCloseHandle(connect);WinHttpCloseHandle(session);return "{\"error\":\"Could not open request.\"}"; }
     std::wstring headers=L"Content-Type: application/json\r\n";
-    if(authenticated&&!g_token.empty()) headers+=L"Authorization: Bearer "+wide(g_token)+L"\r\n";
+    const std::string& credential=bearer.empty()?g_token:bearer;
+    if(authenticated&&!credential.empty()) headers+=L"Authorization: Bearer "+wide(credential)+L"\r\n";
     WinHttpAddRequestHeaders(request,headers.c_str(),(DWORD)-1,WINHTTP_ADDREQ_FLAG_ADD);
     BOOL sent=WinHttpSendRequest(request,WINHTTP_NO_ADDITIONAL_HEADERS,0,
         body.empty()?WINHTTP_NO_REQUEST_DATA:(LPVOID)body.data(),(DWORD)body.size(),(DWORD)body.size(),0);
@@ -265,7 +266,11 @@ void createRoom() {
     int index=(int)SendMessageW(g_visibility,CB_GETCURSEL,0,0);
     const char* values[]={"public","friends","private"};
     std::string visibility=values[std::clamp(index,0,2)];
-    std::string response=http(L"POST","/api/rooms","{\"name\":\""+jsonEscape(name)+"\",\"visibility\":\""+visibility+"\"}"),error;
+    std::string password=controlText(g_roomPass);
+    std::string body="{\"name\":\""+jsonEscape(name)+"\",\"visibility\":\""+visibility+"\"";
+    if(visibility=="private"&&!password.empty()) body+=",\"password\":\""+jsonEscape(password)+"\"";
+    body+="}";
+    std::string response=http(L"POST","/api/rooms",body),error;
     if(hasError(response,error)){setStatus(error);return;}
     std::string id,owner;
     if(!jsonString(response,"roomId",id)||!jsonString(response,"ownerToken",owner)){setStatus("Room creation returned incomplete data.");return;}
@@ -275,13 +280,18 @@ void createRoom() {
 }
 void joinRoom() {
     if(g_token.empty()){setStatus("Sign in first.");return;}
-    int index=(int)SendMessageW(g_rooms,LB_GETCURSEL,0,0);
-    if(index==LB_ERR){setStatus("Select a room first.");return;}
-    wchar_t line[512]{};SendMessageW(g_rooms,LB_GETTEXT,index,(LPARAM)line);
-    std::string value=utf8(line);size_t a=value.rfind('['),b=value.rfind(']');
-    if(a==std::string::npos||b<=a){setStatus("Could not read the selected room ID.");return;}
-    std::string id=value.substr(a+1,b-a-1);
-    std::string response=http(L"POST","/api/rooms/"+id+"/join","{}"),error;
+    std::string id=controlText(g_roomCode);
+    if(id.empty()) {
+        int index=(int)SendMessageW(g_rooms,LB_GETCURSEL,0,0);
+        if(index==LB_ERR){setStatus("Enter a room ID or select a room.");return;}
+        wchar_t line[512]{};SendMessageW(g_rooms,LB_GETTEXT,index,(LPARAM)line);
+        std::string value=utf8(line);size_t a=value.rfind('['),b=value.rfind(']');
+        if(a==std::string::npos||b<=a){setStatus("Could not read the selected room ID.");return;}
+        id=value.substr(a+1,b-a-1);
+    }
+    std::transform(id.begin(),id.end(),id.begin(),[](unsigned char c){return (char)std::toupper(c);});
+    std::string password=controlText(g_roomPass);
+    std::string response=http(L"POST","/api/rooms/"+id+"/join","{\"password\":\""+jsonEscape(password)+"\"}"),error;
     if(hasError(response,error)){setStatus(error);return;}
     std::string participant;
     if(!jsonString(response,"participantToken",participant)){setStatus("Join response did not contain a participant token.");return;}
@@ -290,19 +300,22 @@ void joinRoom() {
 }
 void layout(HWND w) {
     RECT r{};GetClientRect(w,&r);int width=r.right;
-    const int m=14,g=8,labelW=110,fieldW=230;
+    const int m=14,g=8,fieldW=230;
     MoveWindow(g_user,m,48,fieldW,26,TRUE);MoveWindow(g_pass,m+fieldW+g,48,fieldW,26,TRUE);
     MoveWindow(g_totp,m+2*(fieldW+g),48,120,26,TRUE);
     MoveWindow(GetDlgItem(w,ID_REGISTER),m,82,100,30,TRUE);
     MoveWindow(GetDlgItem(w,ID_LOGIN),m+108,82,100,30,TRUE);
-    MoveWindow(g_roomName,m,132,fieldW,26,TRUE);MoveWindow(g_visibility,m+fieldW+g,132,120,26,TRUE);
-    MoveWindow(GetDlgItem(w,ID_CREATE),m+fieldW+g+128,132,100,28,TRUE);
-    MoveWindow(GetDlgItem(w,ID_REFRESH),m+fieldW+g+236,132,100,28,TRUE);
-    MoveWindow(g_rooms,m,170,340,125,TRUE);MoveWindow(GetDlgItem(w,ID_JOIN),m,302,340,30,TRUE);
+    MoveWindow(g_roomName,m,132,160,26,TRUE);MoveWindow(g_roomPass,m+168,132,145,26,TRUE);
+    MoveWindow(g_visibility,m+321,132,105,26,TRUE);
+    MoveWindow(GetDlgItem(w,ID_CREATE),m+434,132,92,28,TRUE);
+    MoveWindow(GetDlgItem(w,ID_REFRESH),m+534,132,82,28,TRUE);
+    MoveWindow(GetDlgItem(w,ID_RENAME),m+624,132,94,28,TRUE);
+    MoveWindow(g_rooms,m,170,340,108,TRUE);
+    MoveWindow(g_roomCode,m,284,120,26,TRUE);MoveWindow(GetDlgItem(w,ID_JOIN),m+128,284,100,28,TRUE);
     MoveWindow(g_path,m+360,170,std::max(100,width-m-370),25,TRUE);
     MoveWindow(GetDlgItem(w,ID_OPEN),m+360,201,80,28,TRUE);MoveWindow(GetDlgItem(w,ID_SAVE),m+448,201,80,28,TRUE);
     MoveWindow(g_editor,m+360,236,std::max(100,width-m-370),std::max(100,r.bottom-286),TRUE);
-    MoveWindow(g_status,m,344,std::max(100,width-2*m),25,TRUE);
+    MoveWindow(g_status,m,324,std::max(100,width-2*m),25,TRUE);
 }
 LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
     if(msg==WM_CREATE) {
@@ -317,6 +330,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         make(0,L"BUTTON",L"Register",BS_PUSHBUTTON,ID_REGISTER);
         make(0,L"BUTTON",L"Sign in",BS_DEFPUSHBUTTON,ID_LOGIN);
         g_roomName=make(WS_EX_CLIENTEDGE,L"EDIT",L"My TRG project",ES_AUTOHSCROLL,ID_ROOM_NAME);
+        g_roomPass=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_PASSWORD|ES_AUTOHSCROLL,ID_ROOM_PASS);
         g_visibility=make(0,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,ID_VISIBILITY);
         SendMessageW(g_visibility,CB_ADDSTRING,0,(LPARAM)L"Public");
         SendMessageW(g_visibility,CB_ADDSTRING,0,(LPARAM)L"Friends");
@@ -324,8 +338,10 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         SendMessageW(g_visibility,CB_SETCURSEL,2,0);
         make(0,L"BUTTON",L"Create room",BS_PUSHBUTTON,ID_CREATE);
         make(0,L"BUTTON",L"Refresh",BS_PUSHBUTTON,ID_REFRESH);
+        make(0,L"BUTTON",L"Rename room",BS_PUSHBUTTON,ID_RENAME);
         g_rooms=make(WS_EX_CLIENTEDGE,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL,ID_ROOMS);
-        make(0,L"BUTTON",L"Join selected",BS_PUSHBUTTON,ID_JOIN);
+        g_roomCode=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_AUTOHSCROLL,ID_ROOM_CODE);
+        make(0,L"BUTTON",L"Join room",BS_PUSHBUTTON,ID_JOIN);
         g_path=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_AUTOHSCROLL,ID_PATH);
         make(0,L"BUTTON",L"Open",BS_PUSHBUTTON,ID_OPEN);
         make(0,L"BUTTON",L"Save",BS_PUSHBUTTON,ID_SAVE);
@@ -356,6 +372,13 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         case ID_CREATE:createRoom();return 0;
         case ID_REFRESH:refreshRooms();return 0;
         case ID_JOIN:joinRoom();return 0;
+        case ID_RENAME:{
+            if(g_roomId.empty()||g_roomToken.empty()){setStatus("Create or join a room first.");return 0;}
+            std::string name=controlText(g_roomName);
+            std::string response=http(L"POST","/api/rooms/"+g_roomId+"/admin/rename","{\"name\":\""+jsonEscape(name)+"\"}",true,g_roomToken),error;
+            if(hasError(response,error)){setStatus(error);return 0;}
+            setStatus("Room renamed to "+name+".");refreshRooms();return 0;
+        }
         case ID_OPEN:{
             wchar_t path[MAX_PATH]{};OPENFILENAMEW ofn{};ofn.lStructSize=sizeof(ofn);ofn.hwndOwner=w;
             ofn.lpstrFilter=L"TRG source (*.trg)\0*.trg\0All files (*.*)\0*.*\0";ofn.lpstrFile=path;ofn.nMaxFile=MAX_PATH;ofn.Flags=OFN_FILEMUSTEXIST;
