@@ -7496,7 +7496,7 @@ public final class MainActivity extends Activity {
                     float blockTop = screenTopPercent(by, visualHeight) * height / 100f;
                     buttonRect.set((float) (bx * width / 100), blockTop,
                             (float) ((bx + visualWidth) * width / 100),
-                            blockTop + (float) (visualHeight * width / 100));
+                            blockTop + (float) (visualHeight * height / 100));
                     int blockSave = canvas.save();
                     float blockAngle = (float) block.optDouble("angle", 0);
                     if (Math.abs(blockAngle) > 0.001f)
@@ -7895,7 +7895,7 @@ public final class MainActivity extends Activity {
                 nativeSetMobileInput("mobile_hold", "press");
                 nativeSetPointer(event.getPointerId(0),
                         getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getWidth() == 0 ? 0 : (getHeight() - event.getY()) * 100f / getHeight(), true);
+                        getHeight() == 0 ? 0 : (getHeight() - event.getY()) * 100f / getHeight(), true);
                 updateJoystickTouch(event.getPointerId(0), event.getX(), event.getY(), true);
                 return true;
             }
@@ -7903,7 +7903,7 @@ public final class MainActivity extends Activity {
                 int index = event.getActionIndex();
                 nativeSetPointer(event.getPointerId(index),
                         getWidth() == 0 ? 0 : event.getX(index) * 100f / getWidth(),
-                        getWidth() == 0 ? 0 : (getHeight() - event.getY(index)) * 100f / getHeight(), true);
+                        getHeight() == 0 ? 0 : (getHeight() - event.getY(index)) * 100f / getHeight(), true);
                 updateJoystickTouch(event.getPointerId(index), event.getX(index), event.getY(index), true);
                 return true;
             }
@@ -7919,7 +7919,7 @@ public final class MainActivity extends Activity {
                 for (int pointer = 0; pointer < event.getPointerCount(); pointer++) {
                     nativeSetPointer(event.getPointerId(pointer),
                             getWidth() == 0 ? 0 : event.getX(pointer) * 100f / getWidth(),
-                            getWidth() == 0 ? 0 : (getHeight() - event.getY(pointer)) * 100f / getHeight(), true);
+                            getHeight() == 0 ? 0 : (getHeight() - event.getY(pointer)) * 100f / getHeight(), true);
                     updateJoystickTouch(event.getPointerId(pointer), event.getX(pointer), event.getY(pointer), true);
                 }
                 if (swipeDetected) return true;
