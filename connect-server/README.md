@@ -82,3 +82,21 @@ All messaging endpoints require the account bearer token.
 - `POST /api/account/delete/confirm` requires `{ "challenge": "...", "confirmation": "DELETE MY ACCOUNT" }` and the same bearer token.
 - Successful deletion revokes every session, removes the account and friend relationships, clears direct conversations and authored group messages, removes group membership, revokes the account's participant sessions from rooms it joined, deletes rooms owned by the account, and transfers group ownership where possible.
 - Account deletion is permanent. Local TRG Studio project files are not part of the Connect account and are not deleted by this endpoint.
+
+
+## Profiles and administrator controls
+
+- `GET /api/profile/me` returns the signed-in user's private profile settings.
+- `GET /api/profile/view?username=...` returns public profile fields only.
+- `POST /api/profile/update` accepts `displayName`, `bio`, `email` and an optional HTTPS `avatarUrl`. Email addresses are not included in public profile responses.
+- The existing `Samuel` account can be promoted once if it was created before the administrator bootstrap cutoff. The account must authenticate first; registering that username after deployment cannot claim admin rights.
+- `GET /api/admin/users` lists account names, creation dates, roles and ban state. `POST /api/admin/ban` and `POST /api/admin/unban` accept `{ "username": "..." } and require administrator access. Bans revoke account sessions and room memberships.
+- The admin role is checked on the server for every administrative action; the shield badge in the Android app is only a display indicator.
+
+## Two-factor authentication
+
+- `POST /api/security/2fa/setup` creates a pending TOTP secret and returns an `otpauth://` URI.
+- Add the secret to an authenticator app, then call `POST /api/security/2fa/verify` with `{ "code": "123456" } to enable it.
+- Subsequent logins require the current six-digit authenticator code in the login body as `totp`.
+- `POST /api/security/2fa/disable` requires the current password and authenticator code.
+- Email addresses can be stored privately on profiles, but email-delivered codes are not enabled. Cloudflare needs a verified sender domain and an Email Sending binding before it can send transactional codes; the Proton address is a recipient, not a sender domain.
