@@ -3025,24 +3025,28 @@ public final class MainActivity extends Activity {
 
     private void trgConnectSyncIdentityAndShow() {
         android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
-        if (prefs.getBoolean("trg_connect_identity_checked", false)) return;
         if (prefs.getBoolean("trg_connect_identity_checking", false)) return;
         prefs.edit().putBoolean("trg_connect_identity_checking", true).apply();
         new Thread(() -> {
             String token = trgConnectToken();
             String username = prefs.getString("trg_connect_username", "");
             boolean admin = false;
+            boolean verified = false;
             try {
                 if ("samuel".equalsIgnoreCase(username)) {
                     try { TrgConnectClient.request("POST", "/api/admin/bootstrap", new JSONObject(), token); } catch (Exception ignored) {}
                 }
                 JSONObject identity = TrgConnectClient.request("GET", "/api/auth/identity", null, token);
                 admin = identity.optBoolean("admin");
+                verified = true;
             } catch (Exception ignored) {}
             prefs.edit().putBoolean("trg_connect_is_admin", admin)
-                .putBoolean("trg_connect_identity_checked", true)
+                .putBoolean("trg_connect_identity_checked", verified)
                 .putBoolean("trg_connect_identity_checking", false).apply();
-            runOnUiThread(this::showTrgConnectRooms);
+            runOnUiThread(() -> {
+                if (verified) showTrgConnectRooms();
+                else Toast.makeText(this, "Couldn't verify your TRG Connect account. Check your connection and try again.", Toast.LENGTH_LONG).show();
+            });
         }).start();
     }
 
@@ -3150,8 +3154,18 @@ public final class MainActivity extends Activity {
                         } catch(Exception e) { runOnUiThread(() -> Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show()); }
                     }).start()));
                     page.addView(trgConnectUiButton("CLOSE",screen::dismiss));
-                    ScrollView scroll = new ScrollView(this); scroll.addView(page); screen.setContentView(scroll); screen.show();
-                    if(screen.getWindow()!=null) screen.getWindow().setLayout(-1,-1);
+                    ScrollView scroll = new ScrollView(this);
+                    scroll.setFillViewport(true);
+                    scroll.setBackgroundColor(Color.rgb(15,11,26));
+                    scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+                    scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
+                    screen.setContentView(scroll);
+                    screen.show();
+                    if(screen.getWindow()!=null) {
+                        screen.getWindow().setLayout(-1,-1);
+                        screen.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.rgb(15,11,26)));
+                        screen.getWindow().getDecorView().setBackgroundColor(Color.rgb(15,11,26));
+                    }
                 });
             } catch(Exception e) { runOnUiThread(() -> Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show()); }
         }).start();
