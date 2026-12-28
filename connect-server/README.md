@@ -80,5 +80,5 @@ All messaging endpoints require the account bearer token.
 
 - `POST /api/account/delete/prepare` requires the current bearer token and `{ "password": "..." }`. It verifies the password and returns a five-minute, single-session confirmation challenge.
 - `POST /api/account/delete/confirm` requires `{ "challenge": "...", "confirmation": "DELETE MY ACCOUNT" }` and the same bearer token.
-- Successful deletion revokes every session, removes the account and friend relationships, clears direct conversations and authored group messages, removes group membership, deletes rooms owned by the account, and transfers group ownership where possible.
+- Successful deletion revokes every session, removes the account and friend relationships, clears direct conversations and authored group messages, removes group membership, revokes the account's participant sessions from rooms it joined, deletes rooms owned by the account, and transfers group ownership where possible.
 - Account deletion is permanent. Local TRG Studio project files are not part of the Connect account and are not deleted by this endpoint.
