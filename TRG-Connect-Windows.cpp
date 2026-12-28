@@ -8,6 +8,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <utility>
+#include <system_error>
 #include <string>
 #include <vector>
 #include <thread>
