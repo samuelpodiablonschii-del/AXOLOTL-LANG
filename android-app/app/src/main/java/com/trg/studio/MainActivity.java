@@ -3128,6 +3128,7 @@ public final class MainActivity extends Activity {
                     page.setPadding(dp(20),dp(22),dp(20),dp(18)); page.setBackgroundColor(Color.rgb(15,11,26));
                     TextView title = new TextView(this); title.setText("MY PROFILE"); title.setTextColor(Color.WHITE);
                     title.setTextSize(22); title.setTypeface(fixedUiFontBold); page.addView(title);
+                    TextView accountId = new TextView(this); accountId.setText("ACCOUNT ID  ·  "+profile.optString("accountId","Assigning ID...")); accountId.setTextColor(Color.rgb(190,160,255)); accountId.setPadding(0,dp(5),0,dp(12)); page.addView(accountId);
                     EditText display = trgConnectInput("Display name"); display.setText(profile.optString("displayName","")); page.addView(display);
                     EditText bio = trgConnectInput("About me (240 characters)"); bio.setSingleLine(false); bio.setMinLines(3); bio.setText(profile.optString("bio","")); page.addView(bio);
                     EditText email = trgConnectInput("Private email address"); email.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS); email.setText(profile.optString("email","")); page.addView(email);
@@ -3172,7 +3173,7 @@ public final class MainActivity extends Activity {
                     TextView title=new TextView(this);
                     title.setText(profile.optString("displayName",username)+(profile.optBoolean("admin")?"  🛡 ADMIN":""));
                     title.setTextColor(Color.WHITE);title.setTextSize(23);title.setTypeface(fixedUiFontBold);page.addView(title);
-                    TextView handle=new TextView(this);handle.setText("@"+profile.optString("username",username));
+                    TextView handle=new TextView(this);handle.setText("@"+profile.optString("username",username)+"  ·  "+profile.optString("accountId","ID pending"));
                     handle.setTextColor(Color.rgb(180,165,205));handle.setPadding(0,dp(4),0,dp(14));page.addView(handle);
                     TextView bio=new TextView(this);bio.setText(profile.optString("bio").isEmpty()?"No profile description yet.":profile.optString("bio"));
                     bio.setTextColor(Color.WHITE);bio.setTextSize(16);bio.setPadding(0,dp(8),0,dp(14));page.addView(bio);
