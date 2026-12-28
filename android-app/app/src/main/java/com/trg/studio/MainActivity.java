@@ -570,6 +570,7 @@ public final class MainActivity extends Activity {
     private Runnable trgConnectSyncRunnable;
     private Runnable trgConnectCursorRunnable;
     private Runnable trgConnectReconnectRunnable;
+    private final Runnable trgConnectPresenceHeartbeat = new Runnable() { @Override public void run() { WebSocket socket=trgConnectSocket; if(socket==null||trgConnectRoomId.isEmpty())return; try { JSONObject packet=new JSONObject(); packet.put("type","heartbeat"); socket.send(packet.toString()); } catch(Exception ignored) {} trgConnectHandler.postDelayed(this,15000); } };
     private int trgConnectSocketGeneration = 0;
     private android.widget.PopupWindow completionPopup;
     private boolean autocompleteLayoutWatcherInstalled;
@@ -3498,6 +3499,8 @@ public final class MainActivity extends Activity {
                     // Always send a full current snapshot after reconnect so edits made
                     // while the socket was offline are not silently lost.
                     trgConnectSendSnapshot();
+                    trgConnectHandler.removeCallbacks(trgConnectPresenceHeartbeat);
+                    trgConnectHandler.postDelayed(trgConnectPresenceHeartbeat,15000);
                     scheduleTrgConnectCursor();
                     if (showConnectedToast) Toast.makeText(MainActivity.this, "Connected to room " + roomId, Toast.LENGTH_SHORT).show();
                 });
@@ -3730,7 +3733,10 @@ public final class MainActivity extends Activity {
         HashSet<String> online = new HashSet<>();
         for (int i = 0; i < participants.length(); i++) {
             JSONObject person = participants.optJSONObject(i); if (person == null) continue;
-            String name = person.optString("username", person.optString("nickname", "Collaborator")); online.add(name);
+            String name = person.optString("username", person.optString("nickname", "Collaborator"));
+            String self = getPreferences(MODE_PRIVATE).getString("trg_connect_username", "");
+            if (!self.isEmpty() && self.equalsIgnoreCase(name)) continue;
+            online.add(name);
             if (!trgConnectRemoteCursors.containsKey(name)) {
                 JSONObject cursor = new JSONObject();
                 try { cursor.put("offset", -1); cursor.put("color", person.optString("color", "#b197fc")); } catch (Exception ignored) {}
@@ -4414,6 +4420,7 @@ public final class MainActivity extends Activity {
 
     private void trgConnectLeaveRoom() {
         trgConnectSocketGeneration++;
+        trgConnectHandler.removeCallbacks(trgConnectPresenceHeartbeat);
         if(trgConnectReconnectRunnable!=null){trgConnectHandler.removeCallbacks(trgConnectReconnectRunnable);trgConnectReconnectRunnable=null;}
         if(trgConnectSocket!=null){trgConnectSocket.close(1000,"Left room");trgConnectSocket=null;}
         trgConnectRoomId="";trgConnectParticipantToken="";trgConnectSetEditPermission(true);trgConnectRemoteCursors.clear();
