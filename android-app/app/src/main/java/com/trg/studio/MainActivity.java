@@ -66,6 +66,7 @@ import android.widget.Switch;
 import android.widget.VideoView;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.JavascriptInterface;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -2936,24 +2937,49 @@ public final class MainActivity extends Activity {
         }, "trg-update-download").start();
     }
 
-    private void showTrgConnectDialog() {
-        if (!trgConnectToken().isEmpty()) { showTrgConnectRooms(); return; }
-        final Dialog screen = new Dialog(this);
-        LinearLayout page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(22), dp(24), dp(22), dp(18)); page.setBackgroundColor(Color.rgb(15,11,26));
-        TextView title = new TextView(this); title.setText("TRG CONNECT"); title.setTextColor(Color.WHITE);
-        title.setTextSize(25); title.setTypeface(fixedUiFontBold); page.addView(title);
-        TextView intro = new TextView(this); intro.setText("Sign in or create your TRG Connect account."); intro.setTextColor(Color.LTGRAY);
-        intro.setPadding(0,dp(8),0,dp(18)); page.addView(intro);
-        EditText username = trgConnectInput("Username");
-        EditText password = trgConnectInput("Password");
-        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        page.addView(username); page.addView(password);
-        page.addView(trgConnectUiButton("SIGN IN", () -> { screen.dismiss(); trgConnectAccount(username.getText().toString(),password.getText().toString(),false); }));
-        page.addView(trgConnectUiButton("CREATE ACCOUNT", () -> { screen.dismiss(); trgConnectAccount(username.getText().toString(),password.getText().toString(),true); }));
-        page.addView(trgConnectUiButton("CLOSE", screen::dismiss));
-        screen.setContentView(page); screen.show();
-        if(screen.getWindow()!=null) screen.getWindow().setLayout(-1,-1);
+    private Dialog trgConnectWebDialog;
+    private void showTrgConnectDialog() { showTrgConnectWebApp(); }
+    private void showTrgConnectWebApp() {
+        if (isFinishing() || isDestroyed()) return;
+        if (trgConnectWebDialog != null && trgConnectWebDialog.isShowing()) return;
+        final Dialog dialog = new Dialog(this);
+        WebView web = new WebView(this);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        web.addJavascriptInterface(new TrgConnectWebBridge(dialog), "TRG");
+        web.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                android.net.Uri uri = android.net.Uri.parse(url);
+                return !"https".equalsIgnoreCase(uri.getScheme()) || !"trg-connect-relay.trgconnectstudio.workers.dev".equalsIgnoreCase(uri.getHost());
+            }
+        });
+        web.loadUrl(TrgConnectClient.BASE + "/app");
+        dialog.setContentView(web);
+        dialog.setOnDismissListener(d -> { if (trgConnectWebDialog == dialog) trgConnectWebDialog = null; web.stopLoading(); web.removeJavascriptInterface("TRG"); web.destroy(); });
+        trgConnectWebDialog = dialog; dialog.show();
+        if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1, -1);
+    }
+    private final class TrgConnectWebBridge {
+        private final Dialog dialog;
+        TrgConnectWebBridge(Dialog dialog) { this.dialog = dialog; }
+        @android.webkit.JavascriptInterface public String getToken() { return trgConnectToken(); }
+        @android.webkit.JavascriptInterface public String getUsername() { return getPreferences(MODE_PRIVATE).getString("trg_connect_username", ""); }
+        @android.webkit.JavascriptInterface public void saveSession(String token, String username, String accountId, boolean admin) {
+            if (token == null || token.isEmpty()) return;
+            getPreferences(MODE_PRIVATE).edit().putString("trg_connect_token", token).putString("trg_connect_username", username == null ? "User" : username).putString("trg_connect_account_id", accountId == null ? "" : accountId).putBoolean("trg_connect_is_admin", admin).putBoolean("trg_connect_identity_checked", true).apply();
+            runOnUiThread(() -> { status.setText("TRG Connect · Signed in as " + (username == null ? "User" : username)); trgConnectCheckInvitations(); });
+        }
+        @android.webkit.JavascriptInterface public void logout() {
+            getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_account_id").remove("trg_connect_is_admin").remove("trg_connect_identity_checked").apply();
+        }
+        @android.webkit.JavascriptInterface public void joinRoom(String id, String password) {
+            runOnUiThread(() -> { dialog.dismiss(); trgConnectJoin(id, password == null ? "" : password); });
+        }
+        @android.webkit.JavascriptInterface public void closeToEditor() { runOnUiThread(dialog::dismiss); }
     }
 
     private String trgConnectToken() {
@@ -3092,12 +3118,7 @@ public final class MainActivity extends Activity {
         return button;
     }
 
-    private void showTrgConnectRooms() {
-        android.content.SharedPreferences prefs=getPreferences(MODE_PRIVATE);
-        if(!prefs.getBoolean("trg_connect_identity_checked",false)){trgConnectSyncIdentityAndShow();return;}
-        new Thread(() -> {JSONObject config=null;try{config=TrgConnectClient.request("GET","/api/connect/config",null,trgConnectToken());prefs.edit().putString("trg_connect_remote_ui",config.toString()).apply();}catch(Exception ignored){try{config=new JSONObject(prefs.getString("trg_connect_remote_ui","{}"));}catch(Exception ignoredAgain){}}
-            final JSONObject remote=config;runOnUiThread(()->trgConnectRenderConnectMenu(remote));},"trg-connect-ui-config").start();
-    }
+    private void showTrgConnectRooms() { showTrgConnectWebApp(); }
     private void trgConnectRenderConnectMenu(JSONObject remoteConfig) {
         final Dialog screen=new Dialog(this);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(18),dp(20),dp(18),dp(16));page.setBackgroundColor(Color.rgb(15,11,26));
         TextView title=new TextView(this);title.setText("TRG CONNECT");title.setTextColor(Color.WHITE);title.setTextSize(24);title.setTypeface(fixedUiFontBold);page.addView(title);
