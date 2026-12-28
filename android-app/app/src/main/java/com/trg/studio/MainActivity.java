@@ -3329,13 +3329,28 @@ public final class MainActivity extends Activity {
                     TextView details=new TextView(this);details.setText(name+"\n"+id+"  ·  "+room.optString("visibility","private").toUpperCase(Locale.ROOT)+"\nOwner: "+owner);
                     details.setTextColor(Color.WHITE);row.addView(details);
                     row.addView(trgConnectUiButton("RENAME ROOM",()->trgConnectAdminRenameRoom(id,name,screen)));
-                    row.addView(trgConnectUiButton("DELETE ROOM",()->new AlertDialog.Builder(this).setTitle("Delete room "+id+"?")
-                        .setMessage("This permanently deletes the room, its shared project files, memberships and invitations.")
-                        .setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(d,w)->new Thread(()->{try{
-                            JSONObject deletion=TrgConnectClient.request("POST","/api/admin/room/delete",TrgConnectClient.object("id",id),token);
-                            if(!deletion.optBoolean("deleted"))throw new IllegalStateException(deletion.optString("error","Server did not confirm room deletion."));
-                            runOnUiThread(()->{screen.dismiss();Toast.makeText(this,"Room "+id+" deleted.",Toast.LENGTH_LONG).show();trgConnectAdminRooms();});
-                        }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show()));
+                    TextView deleteButton=trgConnectUiButton("DELETE ROOM",()->{
+                        row.removeAllViews();
+                        TextView confirmText=new TextView(this);
+                        confirmText.setText("DELETE "+name+"?\\nThis permanently removes the room and its shared project.");
+                        confirmText.setTextColor(Color.WHITE);
+                        confirmText.setPadding(dp(6),dp(8),dp(6),dp(12));
+                        row.addView(confirmText);
+                        row.addView(trgConnectUiButton("CONFIRM DELETE",()->{
+                            deleteButton.setEnabled(false);
+                            new Thread(()->{try{
+                                JSONObject deletion=TrgConnectClient.request("POST","/api/admin/room/delete",TrgConnectClient.object("id",id),token);
+                                if(!deletion.optBoolean("deleted"))throw new IllegalStateException(deletion.optString("error","Server did not confirm room deletion."));
+                                runOnUiThread(()->{screen.dismiss();Toast.makeText(this,"Room "+id+" deleted.",Toast.LENGTH_LONG).show();trgConnectAdminRooms();});
+                            }catch(Exception e){runOnUiThread(()->{deleteButton.setEnabled(true);Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();});}},"trg-connect-delete-room").start();
+                        }));
+                        row.addView(trgConnectUiButton("CANCEL",()->{
+                            row.removeAllViews();row.addView(details);
+                            row.addView(trgConnectUiButton("RENAME ROOM",()->trgConnectAdminRenameRoom(id,name,screen)));
+                            row.addView(deleteButton);
+                        }));
+                    });
+                    row.addView(deleteButton);
                     LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(8);list.addView(row,rp);
                 }
                 if(rooms==null||rooms.length()==0){TextView empty=new TextView(this);empty.setText("No rooms are registered.");empty.setTextColor(Color.LTGRAY);list.addView(empty);}
