@@ -3219,8 +3219,8 @@ public final class MainActivity extends Activity {
                         details.setText(name+"  ·  "+item.optString("accountId","ID pending")+(role.equals("admin")?"  🛡 ADMIN":"")+"\nCreated: "+date+"\nStatus: "+status+(item.optString("bio").isEmpty()?"":"\n"+item.optString("bio")));
                         details.setTextColor(Color.WHITE); row.addView(details);
                         if(!"samuel".equalsIgnoreCase(name)) {
-                            row.addView(trgConnectUiButton("RENAME ACCOUNT",()->trgConnectAdminRenameAccount(name)));
-                            row.addView(trgConnectUiButton("TEMPORARY BAN",()->trgConnectAdminTempBan(name)));
+                            row.addView(trgConnectUiButton("RENAME ACCOUNT",()->trgConnectAdminRenameAccount(name,screen)));
+                            row.addView(trgConnectUiButton("TEMPORARY BAN",()->trgConnectAdminTempBan(name,screen)));
                             row.addView(trgConnectUiButton(banned?"UNBAN ACCOUNT":"PERMANENT BAN",()->new AlertDialog.Builder(this)
                                 .setTitle(banned?"Unban "+name+"?":"Permanently ban "+name+"?")
                                 .setMessage(banned?"This account will be able to sign in again.":"This permanently blocks sign-in and revokes active room access.")
@@ -3242,7 +3242,7 @@ public final class MainActivity extends Activity {
         }).start();
     }
 
-    private void trgConnectAdminRenameAccount(String username) {
+    private void trgConnectAdminRenameAccount(String username,Dialog parent) {
         EditText input=trgConnectInput("New username (3–20 characters)");
         input.setText(username);
         new AlertDialog.Builder(this).setTitle("RENAME ACCOUNT")
@@ -3251,12 +3251,12 @@ public final class MainActivity extends Activity {
                 String next=input.getText().toString().trim();
                 new Thread(()->{try{
                     TrgConnectClient.request("POST","/api/admin/rename-account",TrgConnectClient.object("username",username,"newUsername",next),trgConnectToken());
-                    runOnUiThread(()->{Toast.makeText(this,"Account renamed to "+next+".",Toast.LENGTH_LONG).show();trgConnectShowAdmin();});
+                    runOnUiThread(()->{parent.dismiss();Toast.makeText(this,"Account renamed to "+next+".",Toast.LENGTH_LONG).show();trgConnectShowAdmin();});
                 }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
             }).show();
     }
 
-    private void trgConnectAdminTempBan(String username) {
+    private void trgConnectAdminTempBan(String username,Dialog parent) {
         EditText input=trgConnectInput("Duration in hours (1–8760)");
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
         new AlertDialog.Builder(this).setTitle("TEMPORARY BAN · "+username)
@@ -3265,7 +3265,7 @@ public final class MainActivity extends Activity {
                 String hours=input.getText().toString().trim();
                 new Thread(()->{try{
                     TrgConnectClient.request("POST","/api/admin/temp-ban",TrgConnectClient.object("username",username,"hours",hours),trgConnectToken());
-                    runOnUiThread(()->{Toast.makeText(this,"Temporary ban applied to "+username+".",Toast.LENGTH_LONG).show();trgConnectShowAdmin();});
+                    runOnUiThread(()->{parent.dismiss();Toast.makeText(this,"Temporary ban applied to "+username+".",Toast.LENGTH_LONG).show();trgConnectShowAdmin();});
                 }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
             }).show();
     }
