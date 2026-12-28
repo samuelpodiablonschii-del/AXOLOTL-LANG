@@ -3012,7 +3012,7 @@ public final class MainActivity extends Activity {
             admin = identity.optBoolean("admin", admin);
         } catch (Exception ignored) {}
         getPreferences(MODE_PRIVATE).edit().putString("trg_connect_token", token)
-            .putString("trg_connect_username", username).putBoolean("trg_connect_is_admin", admin).putBoolean("trg_connect_identity_checked", true).putInt("trg_connect_admin_ui_version", 3).apply();
+            .putString("trg_connect_username", username).putString("trg_connect_account_id", result.optString("accountId","")).putBoolean("trg_connect_is_admin", admin).putBoolean("trg_connect_identity_checked", true).putInt("trg_connect_admin_ui_version", 3).apply();
         final boolean finalAdmin = admin;
         runOnUiThread(() -> {
             status.setText("TRG Connect · Signed in as " + username);
@@ -3038,6 +3038,7 @@ public final class MainActivity extends Activity {
                 }
                 JSONObject identity = TrgConnectClient.request("GET", "/api/auth/identity", null, token);
                 admin = identity.optBoolean("admin");
+                prefs.edit().putString("trg_connect_account_id",identity.optString("accountId","")).apply();
                 verified = true;
             } catch (Exception ignored) {}
             prefs.edit().putBoolean("trg_connect_is_admin", admin)
@@ -3074,46 +3075,27 @@ public final class MainActivity extends Activity {
     }
 
     private void showTrgConnectRooms() {
-        android.content.SharedPreferences connectPrefs = getPreferences(MODE_PRIVATE);
-        if (connectPrefs.getInt("trg_connect_admin_ui_version", 0) < 3) {
-            connectPrefs.edit().putInt("trg_connect_admin_ui_version", 3)
-                .putBoolean("trg_connect_identity_checked", false).apply();
-        }
-        if (!connectPrefs.getBoolean("trg_connect_identity_checked", false)) {
-            trgConnectSyncIdentityAndShow();
-            return;
-        }
-        final Dialog screen = new Dialog(this);
-        LinearLayout page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(18),dp(20),dp(18),dp(16)); page.setBackgroundColor(Color.rgb(15,11,26));
-        TextView title = new TextView(this); title.setText("TRG CONNECT"); title.setTextColor(Color.WHITE);
-        title.setTextSize(24); title.setTypeface(fixedUiFontBold); page.addView(title);
-        String connectUsername = getPreferences(MODE_PRIVATE).getString("trg_connect_username","User");
-        boolean connectAdmin = getPreferences(MODE_PRIVATE).getBoolean("trg_connect_is_admin", false);
-        TextView account = new TextView(this); account.setText("Signed in as " + connectUsername + (connectAdmin ? "   🛡 ADMIN" : ""));
-        account.setTextColor(Color.rgb(180,165,205)); account.setPadding(0,dp(5),0,dp(14)); page.addView(account);
-        ScrollView scroll = new ScrollView(this); LinearLayout actions = new LinearLayout(this); actions.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(actions); page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        actions.addView(trgConnectUiButton("MY PROFILE", this::trgConnectShowProfile));
-        if (connectAdmin) actions.addView(trgConnectUiButton("🛡 ADMIN PANEL", this::trgConnectShowAdmin));
-        actions.addView(trgConnectUiButton("FRIENDS · LIST & REQUESTS", this::trgConnectShowFriends));
-        actions.addView(trgConnectUiButton("MESSAGES · DIRECT & GROUP CHATS", this::trgConnectShowChats));
-        actions.addView(trgConnectUiButton("CREATE ROOM", () -> trgConnectCreateRoomScreen()));
-        actions.addView(trgConnectUiButton("ROOMS · BROWSE AVAILABLE ROOMS", this::trgConnectShowMyRooms));
-        actions.addView(trgConnectUiButton("JOIN ROOM BY ID", () -> trgConnectJoinRoomScreen()));
-        actions.addView(trgConnectUiButton("PROJECT FILES", this::showTrgConnectProjectFiles));
-        actions.addView(trgConnectUiButton("MANAGE ACCOUNT", this::trgConnectManageAccount));
-        actions.addView(trgConnectUiButton("LEAVE CURRENT ROOM", this::trgConnectLeaveRoom));
-        actions.addView(trgConnectUiButton("LOG OUT", () -> {
-            trgConnectLeaveRoom();
-            getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_is_admin").remove("trg_connect_identity_checked").remove("trg_connect_identity_checking").apply();
-            screen.dismiss(); showTrgConnectDialog();
-        }));
-        actions.addView(trgConnectUiButton("CLOSE",screen::dismiss));
-        screen.setContentView(page); screen.show();
-        if(screen.getWindow()!=null) screen.getWindow().setLayout(-1,-1);
+        android.content.SharedPreferences prefs=getPreferences(MODE_PRIVATE);
+        if(!prefs.getBoolean("trg_connect_identity_checked",false)){trgConnectSyncIdentityAndShow();return;}
+        new Thread(() -> {JSONObject config=null;try{config=TrgConnectClient.request("GET","/api/connect/config",null,trgConnectToken());prefs.edit().putString("trg_connect_remote_ui",config.toString()).apply();}catch(Exception ignored){try{config=new JSONObject(prefs.getString("trg_connect_remote_ui","{}"));}catch(Exception ignoredAgain){}}
+            final JSONObject remote=config;runOnUiThread(()->trgConnectRenderConnectMenu(remote));},"trg-connect-ui-config").start();
     }
-
+    private void trgConnectRenderConnectMenu(JSONObject remoteConfig) {
+        final Dialog screen=new Dialog(this);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(18),dp(20),dp(18),dp(16));page.setBackgroundColor(Color.rgb(15,11,26));
+        TextView title=new TextView(this);title.setText("TRG CONNECT");title.setTextColor(Color.WHITE);title.setTextSize(24);title.setTypeface(fixedUiFontBold);page.addView(title);
+        android.content.SharedPreferences prefs=getPreferences(MODE_PRIVATE);String user=prefs.getString("trg_connect_username","User"),accountId=prefs.getString("trg_connect_account_id","");
+        boolean admin=prefs.getBoolean("trg_connect_is_admin",false);TextView account=new TextView(this);account.setText("Signed in as "+user+(accountId.isEmpty()?"":"  ·  ID "+accountId)+(admin?"   🛡 ADMIN":""));account.setTextColor(Color.rgb(180,165,205));account.setPadding(0,dp(5),0,dp(14));page.addView(account);
+        if(remoteConfig!=null&&!remoteConfig.optString("announcement","").isEmpty()){TextView note=new TextView(this);note.setText(remoteConfig.optString("announcement"));note.setTextColor(Color.rgb(224,205,255));note.setPadding(dp(10),dp(9),dp(10),dp(9));note.setBackgroundColor(Color.rgb(42,31,61));page.addView(note);}
+        ScrollView scroll=new ScrollView(this);LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.VERTICAL);scroll.addView(actions);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        JSONArray menu=remoteConfig==null?null:remoteConfig.optJSONArray("menu");if(menu==null){menu=new JSONArray();String[][] defaults={{"profile","MY PROFILE"},{"admin","🛡 ADMIN PANEL"},{"friends","FRIENDS · LIST & REQUESTS"},{"messages","MESSAGES · DIRECT & GROUP CHATS"},{"create_room","CREATE ROOM"},{"rooms","ROOMS · BROWSE AVAILABLE ROOMS"},{"join_room","JOIN ROOM BY ID"},{"project_files","PROJECT FILES"},{"manage_account","MANAGE ACCOUNT"},{"leave_room","LEAVE CURRENT ROOM"},{"logout","LOG OUT"}};for(String[] entry:defaults){JSONObject item=new JSONObject();try{item.put("id",entry[0]);item.put("label",entry[1]);item.put("enabled",true);menu.put(item);}catch(Exception ignored){}}}
+        for(int i=0;i<menu.length();i++){JSONObject item=menu.optJSONObject(i);if(item==null||!item.optBoolean("enabled",true))continue;String id=item.optString("id"),label=item.optString("label",id.toUpperCase());if("admin".equals(id)&&!admin&&!"samuel".equalsIgnoreCase(user))continue;Runnable action;
+            switch(id){case "profile":action=this::trgConnectShowProfile;break;case "admin":action=this::trgConnectOpenAdminPanel;break;case "friends":action=this::trgConnectShowFriends;break;case "messages":action=this::trgConnectShowChats;break;case "create_room":action=this::trgConnectCreateRoomScreen;break;case "rooms":action=this::trgConnectShowMyRooms;break;case "join_room":action=this::trgConnectJoinRoomScreen;break;case "project_files":action=this::showTrgConnectProjectFiles;break;case "manage_account":action=this::trgConnectManageAccount;break;case "leave_room":action=this::trgConnectLeaveRoom;break;case "logout":action=()->{trgConnectLeaveRoom();prefs.edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_account_id").remove("trg_connect_is_admin").remove("trg_connect_identity_checked").remove("trg_connect_identity_checking").apply();screen.dismiss();showTrgConnectDialog();};break;default:continue;}
+            actions.addView(trgConnectUiButton(label,action));}
+        actions.addView(trgConnectUiButton("CLOSE",screen::dismiss));screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+    }
+    private void trgConnectOpenAdminPanel() {
+        final String token=trgConnectToken();new Thread(() -> {try{String user=getPreferences(MODE_PRIVATE).getString("trg_connect_username","");if("samuel".equalsIgnoreCase(user))TrgConnectClient.request("POST","/api/admin/bootstrap",new JSONObject(),token);JSONObject identity=TrgConnectClient.request("GET","/api/auth/identity",null,token);if(!identity.optBoolean("admin"))throw new Exception("The server has not granted administrator access to this account yet.");getPreferences(MODE_PRIVATE).edit().putBoolean("trg_connect_is_admin",true).putString("trg_connect_account_id",identity.optString("accountId","")).apply();runOnUiThread(this::trgConnectShowAdmin);}catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}},"trg-connect-admin-check").start();
+    }
     private void trgConnectManageAccount() {
         final Dialog screen=new Dialog(this);
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
@@ -3226,7 +3208,7 @@ public final class MainActivity extends Activity {
                         row.setPadding(dp(10),dp(10),dp(10),dp(10)); row.setBackgroundColor(Color.rgb(35,27,49));
                         TextView details = new TextView(this);
                         String date=created>0?java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(created)):"Unknown";
-                        details.setText(name+(role.equals("admin")?"  🛡 ADMIN":"")+"\nCreated: "+date+"\nStatus: "+(banned?"BANNED":"Active")+(item.optString("bio").isEmpty()?"":"\n"+item.optString("bio")));
+                        details.setText(name+"  ·  "+item.optString("accountId","ID pending")+(role.equals("admin")?"  🛡 ADMIN":"")+"\nCreated: "+date+"\nStatus: "+(banned?"BANNED":"Active")+(item.optString("bio").isEmpty()?"":"\n"+item.optString("bio")));
                         details.setTextColor(Color.WHITE); row.addView(details);
                         if(!"samuel".equalsIgnoreCase(name)) row.addView(trgConnectUiButton(banned?"UNBAN ACCOUNT":"BAN ACCOUNT",()->new AlertDialog.Builder(this)
                             .setTitle(banned?"Unban "+name+"?":"Ban "+name+"?")
@@ -3239,11 +3221,18 @@ public final class MainActivity extends Activity {
                         LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(8);list.addView(row,rp);
                     }
                     scroll.addView(list); page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+                    page.addView(trgConnectUiButton("REMOTE CONNECT UI SETTINGS",()->{screen.dismiss();trgConnectEditRemoteUi();}));
                     page.addView(trgConnectUiButton("CLOSE",screen::dismiss));
                     screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
                 });
             } catch(Exception e) { runOnUiThread(() -> Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show()); }
         }).start();
+    }
+
+    private void trgConnectEditRemoteUi() {
+        final String token=trgConnectToken();new Thread(() -> {try{JSONObject config=TrgConnectClient.request("GET","/api/connect/config",null,token);runOnUiThread(() -> {
+            EditText input=trgConnectInput("Remote UI configuration JSON");input.setSingleLine(false);input.setMinLines(12);input.setGravity(Gravity.TOP|Gravity.START);input.setText(config.toString(2));
+            new AlertDialog.Builder(this).setTitle("REMOTE CONNECT UI").setMessage("Edit the server-delivered menu. Only built-in action IDs are accepted; downloaded code is never executed.").setView(input).setNegativeButton("CANCEL",null).setPositiveButton("PUBLISH",(d,w)->new Thread(() -> {try{JSONObject next=new JSONObject(input.getText().toString());JSONObject result=TrgConnectClient.request("POST","/api/admin/connect-config",TrgConnectClient.object("config",next),token);JSONObject saved=result.optJSONObject("config");runOnUiThread(()->Toast.makeText(this,"Remote UI published · version "+(saved==null?"?":saved.optInt("version")),Toast.LENGTH_LONG).show());}catch(Exception ex){runOnUiThread(()->Toast.makeText(this,ex.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show();});}catch(Exception ex){runOnUiThread(()->Toast.makeText(this,ex.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
 
     private void trgConnectManageTwoFactor() {
