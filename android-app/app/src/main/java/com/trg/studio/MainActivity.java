@@ -2965,21 +2965,76 @@ public final class MainActivity extends Activity {
                 JSONObject data = TrgConnectClient.object("username", user.trim(), "password", pass);
                 if (register) TrgConnectClient.request("POST", "/api/auth/register", data, null);
                 JSONObject result = TrgConnectClient.request("POST", "/api/auth/login", data, null);
-                getPreferences(MODE_PRIVATE).edit().putString("trg_connect_token", result.getString("token"))
-                    .putString("trg_connect_username", result.optString("username", user.trim())).apply();
-                runOnUiThread(() -> {
-                    status.setText("TRG Connect · Signed in as " + result.optString("username", user.trim()));
-                    showTrgConnectRooms();
-                    trgConnectCheckInvitations();
-                    trgConnectHandler.removeCallbacks(trgConnectInvitePoll);
-                    trgConnectHandler.postDelayed(trgConnectInvitePoll, 25000);
-                });
+                if (result.optBoolean("twoFactorRequired")) {
+                    runOnUiThread(() -> trgConnectPromptTwoFactor(user.trim(), pass));
+                    return;
+                }
+                trgConnectFinishLogin(result, user.trim());
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     status.setText("TRG Connect · Account error");
                     Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
                 });
             }
+        }).start();
+    }
+
+    private void trgConnectPromptTwoFactor(String user, String pass) {
+        EditText code = trgConnectInput("6-digit authenticator code");
+        code.setInputType(InputType.TYPE_CLASS_NUMBER);
+        new AlertDialog.Builder(this).setTitle("TWO-FACTOR VERIFICATION")
+            .setMessage("Enter the current code from your authenticator app.")
+            .setView(code).setPositiveButton("VERIFY", (d,w) -> new Thread(() -> {
+                try {
+                    JSONObject data = TrgConnectClient.object("username", user, "password", pass, "totp", code.getText().toString().trim());
+                    JSONObject result = TrgConnectClient.request("POST", "/api/auth/login", data, null);
+                    if (result.optBoolean("twoFactorRequired")) throw new Exception("The authenticator code was incorrect.");
+                    trgConnectFinishLogin(result, user);
+                } catch (Exception e) {
+                    runOnUiThread(() -> Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show());
+                }
+            }).start()).setNegativeButton("CANCEL", null).show();
+    }
+
+    private void trgConnectFinishLogin(JSONObject result, String fallbackUser) {
+        String token = result.optString("token", "");
+        String username = result.optString("username", fallbackUser);
+        if (token.isEmpty()) {
+            runOnUiThread(() -> Toast.makeText(this, "The server did not issue a login token.", Toast.LENGTH_LONG).show());
+            return;
+        }
+        boolean admin = result.optBoolean("admin");
+        try {
+            if ("samuel".equalsIgnoreCase(username)) {
+                try { TrgConnectClient.request("POST", "/api/admin/bootstrap", new JSONObject(), token); } catch (Exception ignored) {}
+            }
+            JSONObject identity = TrgConnectClient.request("GET", "/api/auth/identity", null, token);
+            admin = identity.optBoolean("admin", admin);
+        } catch (Exception ignored) {}
+        getPreferences(MODE_PRIVATE).edit().putString("trg_connect_token", token)
+            .putString("trg_connect_username", username).putBoolean("trg_connect_is_admin", admin).apply();
+        final boolean finalAdmin = admin;
+        runOnUiThread(() -> {
+            status.setText("TRG Connect · Signed in as " + username);
+            showTrgConnectRooms();
+            trgConnectCheckInvitations();
+            trgConnectHandler.removeCallbacks(trgConnectInvitePoll);
+            trgConnectHandler.postDelayed(trgConnectInvitePoll, 25000);
+        });
+    }
+
+    private void trgConnectSyncIdentity() {
+        new Thread(() -> {
+            String token = trgConnectToken();
+            if (token.isEmpty()) return;
+            String username = getPreferences(MODE_PRIVATE).getString("trg_connect_username", "");
+            try {
+                if ("samuel".equalsIgnoreCase(username)) {
+                    try { TrgConnectClient.request("POST", "/api/admin/bootstrap", new JSONObject(), token); } catch (Exception ignored) {}
+                }
+                JSONObject identity = TrgConnectClient.request("GET", "/api/auth/identity", null, token);
+                getPreferences(MODE_PRIVATE).edit().putBoolean("trg_connect_is_admin", identity.optBoolean("admin")).apply();
+            } catch (Exception ignored) {}
         }).start();
     }
 
@@ -3006,15 +3061,20 @@ public final class MainActivity extends Activity {
     }
 
     private void showTrgConnectRooms() {
+        trgConnectSyncIdentity();
         final Dialog screen = new Dialog(this);
         LinearLayout page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(18),dp(20),dp(18),dp(16)); page.setBackgroundColor(Color.rgb(15,11,26));
         TextView title = new TextView(this); title.setText("TRG CONNECT"); title.setTextColor(Color.WHITE);
         title.setTextSize(24); title.setTypeface(fixedUiFontBold); page.addView(title);
-        TextView account = new TextView(this); account.setText("Signed in as " + getPreferences(MODE_PRIVATE).getString("trg_connect_username","User"));
+        String connectUsername = getPreferences(MODE_PRIVATE).getString("trg_connect_username","User");
+        boolean connectAdmin = getPreferences(MODE_PRIVATE).getBoolean("trg_connect_is_admin", false);
+        TextView account = new TextView(this); account.setText("Signed in as " + connectUsername + (connectAdmin ? "   🛡 ADMIN" : ""));
         account.setTextColor(Color.rgb(180,165,205)); account.setPadding(0,dp(5),0,dp(14)); page.addView(account);
         ScrollView scroll = new ScrollView(this); LinearLayout actions = new LinearLayout(this); actions.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(actions); page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        actions.addView(trgConnectUiButton("MY PROFILE", this::trgConnectShowProfile));
+        if (connectAdmin) actions.addView(trgConnectUiButton("🛡 ADMIN PANEL", this::trgConnectShowAdmin));
         actions.addView(trgConnectUiButton("FRIENDS · LIST & REQUESTS", this::trgConnectShowFriends));
         actions.addView(trgConnectUiButton("MESSAGES · DIRECT & GROUP CHATS", this::trgConnectShowChats));
         actions.addView(trgConnectUiButton("CREATE ROOM", () -> trgConnectCreateRoomScreen()));
@@ -3025,7 +3085,7 @@ public final class MainActivity extends Activity {
         actions.addView(trgConnectUiButton("LEAVE CURRENT ROOM", this::trgConnectLeaveRoom));
         actions.addView(trgConnectUiButton("LOG OUT", () -> {
             trgConnectLeaveRoom();
-            getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").apply();
+            getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_is_admin").apply();
             screen.dismiss(); showTrgConnectDialog();
         }));
         actions.addView(trgConnectUiButton("CLOSE",screen::dismiss));
@@ -3043,13 +3103,127 @@ public final class MainActivity extends Activity {
         username.setTextColor(Color.WHITE);username.setTextSize(17);username.setPadding(0,dp(18),0,dp(12));page.addView(username);
         TextView state=new TextView(this);state.setText("Account status: signed in\nAuthentication is handled by the TRG Connect server.");
         state.setTextColor(Color.LTGRAY);state.setPadding(0,0,0,dp(18));page.addView(state);
+        page.addView(trgConnectUiButton("TWO-FACTOR AUTHENTICATION",()->{screen.dismiss();trgConnectManageTwoFactor();}));
         page.addView(trgConnectUiButton("DELETE ACCOUNT",()->{screen.dismiss();trgConnectStartAccountDeletion();}));
         page.addView(trgConnectUiButton("LOG OUT",()->{
-            trgConnectLeaveRoom();getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").apply();
+            trgConnectLeaveRoom();getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_is_admin").apply();
             screen.dismiss();showTrgConnectDialog();
         }));
         page.addView(trgConnectUiButton("BACK TO CONNECT",screen::dismiss));
         screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+    }
+
+    private void trgConnectShowProfile() {
+        final String token = trgConnectToken();
+        new Thread(() -> {
+            try {
+                JSONObject result = TrgConnectClient.request("GET", "/api/profile/me", null, token);
+                JSONObject profile = result.optJSONObject("profile");
+                runOnUiThread(() -> {
+                    final Dialog screen = new Dialog(this);
+                    LinearLayout page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL);
+                    page.setPadding(dp(20),dp(22),dp(20),dp(18)); page.setBackgroundColor(Color.rgb(15,11,26));
+                    TextView title = new TextView(this); title.setText("MY PROFILE"); title.setTextColor(Color.WHITE);
+                    title.setTextSize(22); title.setTypeface(fixedUiFontBold); page.addView(title);
+                    EditText display = trgConnectInput("Display name"); display.setText(profile.optString("displayName","")); page.addView(display);
+                    EditText bio = trgConnectInput("About me (240 characters)"); bio.setSingleLine(false); bio.setMinLines(3); bio.setText(profile.optString("bio","")); page.addView(bio);
+                    EditText email = trgConnectInput("Private email address"); email.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS); email.setText(profile.optString("email","")); page.addView(email);
+                    EditText avatar = trgConnectInput("Profile image HTTPS URL (optional)"); avatar.setText(profile.optString("avatarUrl","")); page.addView(avatar);
+                    TextView note = new TextView(this); note.setText("Your email address is private and is not shown on public profiles. Profile images must be hosted at an HTTPS URL."); note.setTextColor(Color.LTGRAY); note.setPadding(0,dp(8),0,dp(12)); page.addView(note);
+                    page.addView(trgConnectUiButton("SAVE PROFILE", () -> new Thread(() -> {
+                        try {
+                            JSONObject data = new JSONObject(); data.put("displayName",display.getText().toString()); data.put("bio",bio.getText().toString());
+                            data.put("email",email.getText().toString()); data.put("avatarUrl",avatar.getText().toString());
+                            TrgConnectClient.request("POST","/api/profile/update",data,token);
+                            runOnUiThread(() -> { Toast.makeText(this,"Profile saved.",Toast.LENGTH_SHORT).show(); screen.dismiss(); });
+                        } catch(Exception e) { runOnUiThread(() -> Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show()); }
+                    }).start()));
+                    page.addView(trgConnectUiButton("CLOSE",screen::dismiss));
+                    ScrollView scroll = new ScrollView(this); scroll.addView(page); screen.setContentView(scroll); screen.show();
+                    if(screen.getWindow()!=null) screen.getWindow().setLayout(-1,-1);
+                });
+            } catch(Exception e) { runOnUiThread(() -> Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show()); }
+        }).start();
+    }
+
+    private void trgConnectShowAdmin() {
+        final String token = trgConnectToken();
+        new Thread(() -> {
+            try {
+                JSONObject result = TrgConnectClient.request("GET","/api/admin/users",null,token);
+                org.json.JSONArray users = result.optJSONArray("users");
+                runOnUiThread(() -> {
+                    final Dialog screen = new Dialog(this);
+                    LinearLayout page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL);
+                    page.setPadding(dp(18),dp(20),dp(18),dp(16)); page.setBackgroundColor(Color.rgb(15,11,26));
+                    TextView title = new TextView(this); title.setText("🛡 ADMIN · ACCOUNTS"); title.setTextColor(Color.WHITE);
+                    title.setTextSize(22); title.setTypeface(fixedUiFontBold); page.addView(title);
+                    ScrollView scroll = new ScrollView(this); LinearLayout list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
+                    for(int i=0;users!=null&&i<users.length();i++) {
+                        JSONObject item = users.optJSONObject(i); if(item==null) continue;
+                        String name=item.optString("username"), role=item.optString("role","user");
+                        long created=item.optLong("createdAt",0); boolean banned=item.optBoolean("banned");
+                        LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.VERTICAL);
+                        row.setPadding(dp(10),dp(10),dp(10),dp(10)); row.setBackgroundColor(Color.rgb(35,27,49));
+                        TextView details = new TextView(this);
+                        String date=created>0?java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(created)):"Unknown";
+                        details.setText(name+(role.equals("admin")?"  🛡 ADMIN":"")+"\nCreated: "+date+"\nStatus: "+(banned?"BANNED":"Active")+(item.optString("bio").isEmpty()?"":"\n"+item.optString("bio")));
+                        details.setTextColor(Color.WHITE); row.addView(details);
+                        if(!"samuel".equalsIgnoreCase(name)) row.addView(trgConnectUiButton(banned?"UNBAN ACCOUNT":"BAN ACCOUNT",()->new AlertDialog.Builder(this)
+                            .setTitle(banned?"Unban "+name+"?":"Ban "+name+"?")
+                            .setMessage(banned?"This account will be able to sign in again.":"This revokes the account's sessions and removes its active room memberships.")
+                            .setNegativeButton("CANCEL",null).setPositiveButton("CONFIRM",(d,w)->new Thread(()->{
+                                try { TrgConnectClient.request("POST",banned?"/api/admin/unban":"/api/admin/ban",TrgConnectClient.object("username",name),token);
+                                    runOnUiThread(()->{screen.dismiss();trgConnectShowAdmin();});
+                                } catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
+                            }).start()).show()));
+                        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(8);list.addView(row,rp);
+                    }
+                    scroll.addView(list); page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+                    page.addView(trgConnectUiButton("CLOSE",screen::dismiss));
+                    screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+                });
+            } catch(Exception e) { runOnUiThread(() -> Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show()); }
+        }).start();
+    }
+
+    private void trgConnectManageTwoFactor() {
+        final String token=trgConnectToken();
+        new Thread(() -> {
+            try {
+                JSONObject state=TrgConnectClient.request("GET","/api/profile/me",null,token).optJSONObject("profile");
+                if(state!=null&&state.optBoolean("twoFactorEnabled")) {
+                    runOnUiThread(() -> {
+                        LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);
+                        EditText password=trgConnectInput("Current password");password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                        EditText code=trgConnectInput("Current 6-digit authenticator code");code.setInputType(InputType.TYPE_CLASS_NUMBER);
+                        fields.addView(password);fields.addView(code);
+                        new AlertDialog.Builder(this).setTitle("DISABLE TWO-FACTOR AUTHENTICATION")
+                            .setMessage("Disabling 2FA reduces account security.").setView(fields)
+                            .setNegativeButton("CANCEL",null).setPositiveButton("DISABLE",(d,w)->new Thread(()->{
+                                try {JSONObject data=new JSONObject();data.put("password",password.getText().toString());data.put("code",code.getText().toString());
+                                    TrgConnectClient.request("POST","/api/security/2fa/disable",data,token);
+                                    runOnUiThread(()->Toast.makeText(this,"Two-factor authentication disabled.",Toast.LENGTH_LONG).show());
+                                }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
+                            }).start()).show();
+                    });
+                } else {
+                    JSONObject setup=TrgConnectClient.request("POST","/api/security/2fa/setup",new JSONObject(),token);
+                    String secret=setup.optString("secret");
+                    runOnUiThread(() -> {
+                        LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);
+                        TextView instruction=new TextView(this);instruction.setText("Add this secret to an authenticator app as a time-based (TOTP) account.\n\n"+secret+"\n\nEmail codes are not enabled yet because TRG Connect has no verified outbound email domain configured.");instruction.setTextColor(Color.WHITE);instruction.setPadding(0,0,0,dp(12));fields.addView(instruction);
+                        EditText code=trgConnectInput("6-digit authenticator code");code.setInputType(InputType.TYPE_CLASS_NUMBER);fields.addView(code);
+                        new AlertDialog.Builder(this).setTitle("ENABLE TWO-FACTOR AUTHENTICATION").setView(fields)
+                            .setNegativeButton("CANCEL",null).setPositiveButton("VERIFY & ENABLE",(d,w)->new Thread(()->{
+                                try {TrgConnectClient.request("POST","/api/security/2fa/verify",TrgConnectClient.object("code",code.getText().toString()),token);
+                                    runOnUiThread(()->Toast.makeText(this,"Two-factor authentication enabled. Keep your secret private.",Toast.LENGTH_LONG).show());
+                                }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
+                            }).start()).show();
+                    });
+                }
+            } catch(Exception e) { runOnUiThread(() -> Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show()); }
+        }).start();
     }
 
     private void trgConnectCreateRoomScreen() {
@@ -3570,7 +3744,7 @@ public final class MainActivity extends Activity {
                         TrgConnectClient.object("challenge",challenge,"confirmation",phrase),trgConnectToken());
                     runOnUiThread(()->{
                         trgConnectLeaveRoom();
-                        getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").apply();
+                        getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_is_admin").apply();
                         Toast.makeText(this,"TRG Connect account deleted.",Toast.LENGTH_LONG).show();
                         showTrgConnectDialog();
                     });
