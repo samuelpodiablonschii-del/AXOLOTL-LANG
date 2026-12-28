@@ -82,7 +82,7 @@ if errorlevel 1 goto :failed
 
 echo.
 echo [8/8] Building TRG Connect for Windows...
-g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode "%ROOT%TRG-Connect-Windows.cpp" -lwinhttp -lcomctl32 -lcomdlg32 -o "%ROOT%TRG-Connect.exe"
+g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode "%ROOT%TRG-Connect-Windows.cpp" -lwinhttp -lcomctl32 -lcomdlg32 -lgdi32 -luser32 -o "%ROOT%TRG-Connect.exe"
 if errorlevel 1 goto :failed
 goto :check_output
 
@@ -136,7 +136,7 @@ if errorlevel 1 goto :failed
 
 echo.
 echo [8/8] Building TRG Connect for Windows...
-cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG-Connect-Windows.cpp" /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib /OUT:"%ROOT%TRG-Connect.exe"
+cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG-Connect-Windows.cpp" /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib gdi32.lib user32.lib /OUT:"%ROOT%TRG-Connect.exe"
 if errorlevel 1 goto :failed
 
 :check_output
