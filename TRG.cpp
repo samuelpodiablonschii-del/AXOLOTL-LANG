@@ -21306,7 +21306,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 }
                 refreshCollisionWatches(uiVariables, uiTypes);
                 if (flow.stopped) everyTasks.clear();
-                if (!uiAnimations.empty() || !everyTasks.empty()) SetTimer(window, 1, 16, nullptr);
+                if (!uiAnimations.empty() || !everyTasks.empty()) SetTimer(window, 1, 1, nullptr);
                 InvalidateRect(window, nullptr, TRUE);
                 return 0;
             }
@@ -21336,7 +21336,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         saveDesktopAutosave();
         return 0;
     }
-    if (message == WM_TIMER) {
+    if (message == WM_TIMER && wParam == 1) {
         const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - uiStart).count();
         const auto now = std::chrono::steady_clock::now();
         bool taskExecuted = false;
@@ -22094,12 +22094,25 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         return 0;
     }
     if (message == WM_CLOSE) {
+        // Stop scheduled script work before shutdown so a busy every-task
+        // cannot keep the application alive while the window is closing.
+        KillTimer(window, 1);
         KillTimer(window, 2);
-        saveDesktopAutosave();
+        KillTimer(window, 3);
+        KillTimer(window, 4);
+        everyTasks.clear();
+        uiAnimations.clear();
+        if (!standaloneAppMode && !standaloneTerminalMode)
+            saveDesktopAutosave();
         DestroyWindow(window);
         return 0;
     }
     if (message == WM_DESTROY) {
+        KillTimer(window, 1);
+        KillTimer(window, 2);
+        KillTimer(window, 3);
+        KillTimer(window, 4);
+        everyTasks.clear();
         mainWindow = nullptr;
         codeEditor = nullptr;
         openButton = saveButton = runButton = previewButton = newButton = buildButton = dictionaryButton = nullptr;
@@ -22268,7 +22281,8 @@ bool runUi(bool showImmediately = true, bool restoreEditorState = true) {
     uiStart = std::chrono::steady_clock::now();
     int fps = 60;
     for (const UiAnimation& animation : uiAnimations) fps = std::max(fps, animation.fps);
-    if (!uiAnimations.empty() || !everyTasks.empty()) SetTimer(mainWindow, 1, static_cast<UINT>(std::max(1, 1000 / fps)), nullptr);
+    if (!uiAnimations.empty() || !everyTasks.empty())
+        SetTimer(mainWindow, 1, static_cast<UINT>(std::max(1, 1000 / fps)), nullptr);
     if (showImmediately) {
         ShowWindow(mainWindow, SW_SHOWNORMAL);
         SetWindowPos(mainWindow, HWND_TOP, 0, 0, 0, 0,
