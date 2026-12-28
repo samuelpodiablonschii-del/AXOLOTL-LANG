@@ -26,6 +26,7 @@ constexpr UINT uiAppResourceId = 207;
 constexpr UINT consoleAppResourceId = 208;
 constexpr UINT checkerResourceId = 209;
 constexpr UINT rulesResourceId = 210;
+constexpr UINT connectResourceId = 211;
 constexpr UINT exampleResourceId = 202;
 constexpr UINT readmeResourceId = 203;
 constexpr UINT iconResourceId = 204;
@@ -42,6 +43,7 @@ std::filesystem::path editorPath;
 std::filesystem::path uiAppPath;
 std::filesystem::path consoleAppPath;
 std::filesystem::path checkerPath;
+std::filesystem::path connectPath;
 std::filesystem::path examplePath;
 std::filesystem::path shortcutPath;
 std::uint64_t requiredStorage = 0;
@@ -287,6 +289,7 @@ void installPackage() {
         writeEmbeddedFile(uiAppResourceId, uiAppPath, L"UI-app.exe");
         writeEmbeddedFile(consoleAppResourceId, consoleAppPath, L"Console-app.exe");
         writeEmbeddedFile(checkerResourceId, checkerPath, L"Checker.exe");
+        writeEmbeddedFile(connectResourceId, connectPath, L"TRG-Connect.exe");
         writeEmbeddedFile(rulesResourceId, installDirectory / L"checker.txt", L"checker.txt");
         std::error_code legacyRuntimeError;
         std::filesystem::remove(installDirectory / L"Runtime.exe", legacyRuntimeError);
@@ -458,6 +461,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     uiAppPath = installDirectory / L"UI-app.exe";
     consoleAppPath = installDirectory / L"Console-app.exe";
     checkerPath = installDirectory / L"Checker.exe";
+    connectPath = installDirectory / L"TRG-Connect.exe";
     try {
         shortcutPath = desktopShortcutPath(desktop);
         examplePath = desktopExamplePath(desktop);
@@ -468,7 +472,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     }
     try {
         requiredStorage = embeddedSize(editorResourceId) + embeddedSize(uiAppResourceId) +
-            embeddedSize(consoleAppResourceId) + embeddedSize(checkerResourceId) + embeddedSize(rulesResourceId) +
+            embeddedSize(consoleAppResourceId) + embeddedSize(checkerResourceId) + embeddedSize(connectResourceId) + embeddedSize(rulesResourceId) +
             embeddedSize(readmeResourceId) + embeddedSize(iconResourceId) +
             embeddedSize(exampleResourceId) + embeddedSize(editor2DResourceId) +
             embeddedSize(editor3DResourceId) + 4096;
