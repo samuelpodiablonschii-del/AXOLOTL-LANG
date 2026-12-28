@@ -3046,8 +3046,9 @@ public final class MainActivity extends Activity {
                 .putBoolean("trg_connect_identity_checked", verified)
                 .putInt("trg_connect_admin_ui_version", verified ? 3 : prefs.getInt("trg_connect_admin_ui_version", 0))
                 .putBoolean("trg_connect_identity_checking", false).apply();
+            final boolean identityVerified = verified;
             runOnUiThread(() -> {
-                if (verified) showTrgConnectRooms();
+                if (identityVerified) showTrgConnectRooms();
                 else Toast.makeText(this, "Couldn't verify your TRG Connect account. Check your connection and try again.", Toast.LENGTH_LONG).show();
             });
         }).start();
@@ -3233,7 +3234,7 @@ public final class MainActivity extends Activity {
 
     private void trgConnectEditRemoteUi() {
         final String token=trgConnectToken();new Thread(() -> {try{JSONObject config=TrgConnectClient.request("GET","/api/connect/config",null,token);runOnUiThread(() -> {
-            EditText input=trgConnectInput("Remote UI configuration JSON");input.setSingleLine(false);input.setMinLines(12);input.setGravity(Gravity.TOP|Gravity.START);input.setText(config.toString(2));
+            EditText input=trgConnectInput("Remote UI configuration JSON");input.setSingleLine(false);input.setMinLines(12);input.setGravity(Gravity.TOP|Gravity.START);input.setText(config.toString());
             new AlertDialog.Builder(this).setTitle("REMOTE CONNECT UI").setMessage("Edit the server-delivered menu. Only built-in action IDs are accepted; downloaded code is never executed.").setView(input).setNegativeButton("CANCEL",null).setPositiveButton("PUBLISH",(d,w)->new Thread(() -> {try{JSONObject next=new JSONObject(input.getText().toString());JSONObject payload=new JSONObject();payload.put("config",next);JSONObject result=TrgConnectClient.request("POST","/api/admin/connect-config",payload,token);JSONObject saved=result.optJSONObject("config");runOnUiThread(()->Toast.makeText(this,"Remote UI published · version "+(saved==null?"?":saved.optInt("version")),Toast.LENGTH_LONG).show());}catch(Exception ex){runOnUiThread(()->Toast.makeText(this,ex.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show();});}catch(Exception ex){runOnUiThread(()->Toast.makeText(this,ex.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
 
