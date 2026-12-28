@@ -17310,27 +17310,72 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         [&](const UiText& item) { return item.name == text.name; }));
                 }
             }
+            const auto isTextProperty = [](const std::string& token) {
+                const std::string key = lower(token);
+                return key == "x" || key == "y" || key == "size" ||
+                    key == "color" || key == "font" || key == "align" ||
+                    key == "parent" || key == "z" || key == "placeholder" ||
+                    key == "value" || key == "text" || key == "background" ||
+                    key == "w" || key == "h" || key == "name" ||
+                    key == "bold" || key == "opacity" || key == "noclip" ||
+                    key == "no_clip";
+            };
             const bool explicitTextName = !isInput && lower(tokens[1]) == "name" && tokens.size() >= 4;
-            const bool named = !isInput && !explicitTextName && tokens.size() >= 3 && validName(tokens[1]) &&
-                lower(tokens[2]) != "x" && lower(tokens[2]) != "y" &&
-                lower(tokens[2]) != "size" && lower(tokens[2]) != "color" &&
-                lower(tokens[2]) != "font" && lower(tokens[2]) != "align" &&
-                lower(tokens[2]) != "parent" && lower(tokens[2]) != "z" &&
-                lower(tokens[2]) != "placeholder" && lower(tokens[2]) != "value" &&
-                lower(tokens[2]) != "background" && lower(tokens[2]) != "w" &&
-                lower(tokens[2]) != "h" && lower(tokens[2]) != "name";
+            const bool leadingTextProperties = !isInput && isTextProperty(tokens[1]);
             if (explicitTextName) {
                 text.name = valueFor(tokens[2], variables);
                 text.value = valueFor(tokens[3], variables);
                 firstProperty = 4;
-            } else if (named) {
-                text.name = valueFor(tokens[1], variables);
-                text.value = valueFor(tokens[2], variables);
-                firstProperty = 3;
-            } else if (!isInput) {
-                text.name = "text_" + std::to_string(uiTexts.size());
-                text.value = valueFor(tokens[1], variables);
-                firstProperty = 2;
+            } else if (leadingTextProperties) {
+                // Unnamed text supports coordinates/options before its content:
+                // text x 7 "Hello" or text x 7 y 12 "Hello".
+                std::size_t part = 1;
+                while (part + 1 < tokens.size() && isTextProperty(tokens[part])) {
+                    const std::string key = lower(tokens[part]);
+                    if (key == "name" || key == "value" || key == "text") break;
+                    const std::string value = valueFor(tokens[part + 1], variables);
+                    if (key == "x") validText = parseUiMeasurement(value, 0, text.x);
+                    else if (key == "y") validText = parseUiMeasurement(value, 1, text.y);
+                    else if (key == "size") validText = parseUiMeasurement(value, 2, text.size) && text.size > 0;
+                    else if (key == "color") { text.color = value; validText = parseColor(value, red, green, blue); }
+                    else if (key == "font") {
+                        text.font = lower(value);
+                        if (text.font == "monospace") text.font = "mono";
+                        validText = text.font == "sans" || text.font == "serif" || text.font == "mono";
+                    } else if (key == "align") {
+                        text.align = lower(value);
+                        validText = text.align == "left" || text.align == "center" || text.align == "right";
+                    } else if (key == "parent") text.parent = value;
+                    else if (key == "z") { double layer = 0; validText = parseNumber(value, layer) && layer >= -50000 && layer <= 50000; if (validText) text.z = static_cast<int>(layer); }
+                    else if (key == "bold") text.bold = lower(value) == "true" || value == "1";
+                    else if (key == "opacity") validText = parseNumber(value, text.opacity) && text.opacity >= 0 && text.opacity <= 1;
+                    else if (key == "noclip" || key == "no_clip") {
+                        const std::string flag = lower(value);
+                        validText = flag == "true" || flag == "false" || flag == "1" || flag == "0";
+                        text.noClip = flag == "true" || flag == "1";
+                    } else validText = false;
+                    if (!validText) break;
+                    part += 2;
+                }
+                if (validText && part < tokens.size()) {
+                    text.name = "text_" + std::to_string(uiTexts.size());
+                    text.value = valueFor(tokens[part], variables);
+                    firstProperty = part + 1;
+                } else {
+                    validText = false;
+                }
+            } else {
+                const bool named = !isInput && tokens.size() >= 3 && validName(tokens[1]) &&
+                    !isTextProperty(tokens[1]) && !isTextProperty(tokens[2]);
+                if (named) {
+                    text.name = valueFor(tokens[1], variables);
+                    text.value = valueFor(tokens[2], variables);
+                    firstProperty = 3;
+                } else if (!isInput) {
+                    text.name = "text_" + std::to_string(uiTexts.size());
+                    text.value = valueFor(tokens[1], variables);
+                    firstProperty = 2;
+                }
             }
             unsigned red = 0, green = 0, blue = 0;
             bool validText = ((tokens.size() - firstProperty) % 2 == 0);
