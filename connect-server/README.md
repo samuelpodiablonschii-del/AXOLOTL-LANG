@@ -17,9 +17,9 @@ Cloudflare Worker + SQLite Durable Objects backend for TRG Studio collaboration.
 
 ## Rooms
 
-- Create a room with `POST /api/rooms` and `{ "name": "...", "visibility": "public|friends|private" }`.
-- Join with `POST /api/rooms/{roomId}/join` and the account bearer token.
-- Room IDs are eight characters.
+- Create a room with `POST /api/rooms` and `{ "name": "...", "visibility": "public|friends|private" }`. Private rooms may include an optional `password` (8–128 characters); only a salted PBKDF2-SHA-256 hash is stored. Invited/whitelisted members can join without the password, while other users must provide it.
+- Join with `POST /api/rooms/{roomId}/join` and the account bearer token. For password-protected private rooms, include `{ "password": "..." }`; invitations bypass the password.
+- Room IDs are eight characters. Owners can rename a room with `POST /api/rooms/{roomId}/admin/rename` and `{ "name": "New room name" }`, authenticated with the room owner token.
 - Public rooms are discoverable to signed-in users. Friends-only rooms are shown to friends of the owner. Private rooms are shown to their owner and require an invitation for other users.
 - `GET /api/rooms/list` returns rooms available to the signed-in user.
 - `GET /api/rooms/{roomId}/data` returns the shared project for a room member.
@@ -44,6 +44,7 @@ Messages use the envelope:
 - Edits and snapshots are persisted before being relayed to other participants.
 - Cursor and presence messages identify the participant and cursor color.
 - The relay assigns increasing sequence numbers to collaboration messages.
+- `file_create`, `file_delete`, and `folder_create` synchronise project-tree changes. Windows Connect currently supports sending individual files up to 48 KiB and live synchronisation of the active source file.
 - The Worker rejects oversized messages.
 
 The Android editor applies incoming document updates while suppressing echo broadcasts, and sends local text and cursor changes over the authenticated WebSocket.
@@ -137,3 +138,10 @@ All routes below require a valid administrator bearer token. The server verifies
 - `POST /api/admin/room/delete` accepts `{ "id": "ROOMCODE" }`. This permanently deletes the room's Durable Object data, shared project files, memberships and invitations.
 
 The Android admin panel exposes these actions under **ROOM MANAGEMENT** and the account controls on each user row.
+
+
+## Windows desktop client
+
+The repository builds `TRG-Connect.exe` from `TRG-Connect-Windows.cpp` as a native Win32/WinHTTP application. The TRG Studio toolbar opens it with the current source file. It supports account registration and login, optional TOTP codes, room listing/creation/joining (including private-room passwords), owner room renaming, active-file WebSocket sync, and sending individual files to room members. Shared file transfers from this first Windows client are limited to 48 KiB per file. Multi-file project navigation, chat, friend/profile management, presence/cursor UI, and the full Android administration interface remain future parity work.
+
+Build the Windows suite with `build.bat`; build the self-contained installer with `build-installer.bat`. The installer places `TRG-Connect.exe` beside `TRG.exe`.
