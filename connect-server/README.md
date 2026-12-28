@@ -124,3 +124,16 @@ All messaging endpoints require the account bearer token.
 - `GET /api/connect/config` returns the versioned declarative Connect menu and announcement. The Android app downloads this configuration when opening Connect and caches it for offline fallback.
 - Administrators publish configuration with `POST /api/admin/connect-config` and `{ "config": { "announcement": "...", "menu": [...] } }`. Menu actions are restricted to a fixed allowlist in the native app; the server cannot send executable code.
 - Remote menu labels, visibility and announcements can change without an APK update. Changes to native screens or Android capabilities still require an app update. This is the first server-driven UI layer; individual native screens can be migrated progressively.
+
+## Administrator account and room management
+
+All routes below require a valid administrator bearer token. The server verifies the admin role for every action.
+
+- `POST /api/admin/rename-account` accepts `{ "username": "oldName", "newUsername": "newName" }`. It preserves the permanent account ID and migrates sessions, friend/block lists, direct-message history, group membership, invitations, room ownership and room participants.
+- `POST /api/admin/temp-ban` accepts `{ "username": "name", "hours": 24 }`. Durations must be 1–8760 hours. Sessions and active room memberships are revoked; the ban expires automatically.
+- `POST /api/admin/ban` and `POST /api/admin/unban` remain available for permanent bans and reinstatement. The primary `Samuel` administrator account is protected.
+- `GET /api/admin/rooms` lists all registered rooms, including private rooms.
+- `POST /api/admin/room/rename` accepts `{ "id": "ROOMCODE", "name": "New room name" }` and updates room listings and pending invitations.
+- `POST /api/admin/room/delete` accepts `{ "id": "ROOMCODE" }`. This permanently deletes the room's Durable Object data, shared project files, memberships and invitations.
+
+The Android admin panel exposes these actions under **ROOM MANAGEMENT** and the account controls on each user row.
