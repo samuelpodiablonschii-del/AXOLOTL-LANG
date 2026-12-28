@@ -3329,6 +3329,7 @@ public final class MainActivity extends Activity {
                     TextView details=new TextView(this);details.setText(name+"\n"+id+"  ·  "+room.optString("visibility","private").toUpperCase(Locale.ROOT)+"\nOwner: "+owner);
                     details.setTextColor(Color.WHITE);row.addView(details);
                     row.addView(trgConnectUiButton("RENAME ROOM",()->trgConnectAdminRenameRoom(id,name,screen)));
+                    final TextView[] deleteButtonRef=new TextView[1];
                     TextView deleteButton=trgConnectUiButton("DELETE ROOM",()->{
                         row.removeAllViews();
                         TextView confirmText=new TextView(this);
@@ -3337,12 +3338,12 @@ public final class MainActivity extends Activity {
                         confirmText.setPadding(dp(6),dp(8),dp(6),dp(12));
                         row.addView(confirmText);
                         row.addView(trgConnectUiButton("CONFIRM DELETE",()->{
-                            deleteButton.setEnabled(false);
+                            deleteButtonRef[0].setEnabled(false);
                             new Thread(()->{try{
                                 JSONObject deletion=TrgConnectClient.request("POST","/api/admin/room/delete",TrgConnectClient.object("id",id),token);
                                 if(!deletion.optBoolean("deleted"))throw new IllegalStateException(deletion.optString("error","Server did not confirm room deletion."));
                                 runOnUiThread(()->{screen.dismiss();Toast.makeText(this,"Room "+id+" deleted.",Toast.LENGTH_LONG).show();trgConnectAdminRooms();});
-                            }catch(Exception e){runOnUiThread(()->{deleteButton.setEnabled(true);Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();});}},"trg-connect-delete-room").start();
+                            }catch(Exception e){runOnUiThread(()->{deleteButtonRef[0].setEnabled(true);Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();});}},"trg-connect-delete-room").start();
                         }));
                         row.addView(trgConnectUiButton("CANCEL",()->{
                             row.removeAllViews();row.addView(details);
@@ -3350,6 +3351,7 @@ public final class MainActivity extends Activity {
                             row.addView(deleteButton);
                         }));
                     });
+                    deleteButtonRef[0]=deleteButton;
                     row.addView(deleteButton);
                     LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(8);list.addView(row,rp);
                 }
