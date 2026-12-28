@@ -19,6 +19,7 @@ async function digest(password,salt){const key=await crypto.subtle.importKey("ra
 export default {async fetch(req,env){const u=new URL(req.url),p=u.pathname.split("/").filter(Boolean);if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});if(u.pathname==="/"||u.pathname==="/health")return json({service:"TRG Connect",status:"online",protocol:2});
 const global=env.ROOMS.get(env.ROOMS.idFromName("__trg_connect_accounts_v2"));
 if(p[0]==="api"&&p[1]==="auth"&&req.method==="POST")return global.fetch(new Request("https://global/"+p.slice(2).join("/"),req));
+if(p[0]==="api"&&p[1]==="auth"&&p[2]==="identity"&&req.method==="GET")return global.fetch("https://global/identity",{headers:{Authorization:"Bearer "+auth(req)}});
 if(p[0]==="api"&&p[1]==="friends")return global.fetch(new Request("https://global/friends/"+p.slice(2).join("/"),req));
 if(p[0]==="api"&&p[1]==="chat")return global.fetch(new Request("https://global/chat/"+p.slice(2).join("/")+u.search,req));
 if(p[0]==="api"&&p[1]==="account"&&p[2]==="delete")return global.fetch(new Request("https://global/account/delete/"+(p[3]||"prepare"),req));
