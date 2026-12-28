@@ -1,3 +1,5 @@
+function equalHash(a,b){if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;}
+function usersForChatName(key,users){return users?.[key]?.username||key;}
 const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Cache-Control":"no-store"};
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json; charset=utf-8",...CORS}});
 const enc=new TextEncoder();
@@ -11,6 +13,8 @@ export default {async fetch(req,env){const u=new URL(req.url),p=u.pathname.split
 const global=env.ROOMS.get(env.ROOMS.idFromName("__trg_connect_accounts_v2"));
 if(p[0]==="api"&&p[1]==="auth"&&req.method==="POST")return global.fetch(new Request("https://global/"+p.slice(2).join("/"),req));
 if(p[0]==="api"&&p[1]==="friends")return global.fetch(new Request("https://global/friends/"+p.slice(2).join("/"),req));
+if(p[0]==="api"&&p[1]==="chat")return global.fetch(new Request("https://global/chat/"+p.slice(2).join("/")+u.search,req));
+if(p[0]==="api"&&p[1]==="account"&&p[2]==="delete")return global.fetch(new Request("https://global/account/delete/"+(p[3]||"prepare"),req));
 if(p[0]==="api"&&p[1]==="users")return global.fetch(new Request("https://global/users/"+p.slice(2).join("/"),req));
 if(p[0]==="api"&&p[1]==="rooms"&&p.length===2&&req.method==="POST"){const d=await body(req),user=await global.fetch("https://global/identity",{headers:{Authorization:"Bearer "+auth(req)}});if(!user.ok)return json({error:"Sign in required"},401);const identity=await user.json(),name=String(d.name||"Room").trim().slice(0,48)||"Room",visibility=["private","friends","public"].includes(d.visibility)?d.visibility:"private",id=roomCode(),ownerToken=rand(32),stub=env.ROOMS.get(env.ROOMS.idFromName(id));const init=await stub.fetch("https://room/init",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,name,visibility,owner:identity.username,ownerToken})});if(!init.ok)return init;await global.fetch("https://global/rooms/add",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+auth(req)},body:JSON.stringify({id,name,visibility,owner:identity.username,ownerToken})});return json({roomId:id,name,visibility,ownerToken},201);}
 if(p[0]==="api"&&p[1]==="invitations"&&req.method==="GET")return global.fetch("https://global/invitations/list",{headers:{Authorization:"Bearer "+auth(req)}});
@@ -37,6 +41,87 @@ export class TrgConnectRoom{
  if(path==="invitations/accept"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const id=String(d.roomId||"").toUpperCase(),invites=await this.ctx.storage.get("invitations")||{},list=invites[username.toLowerCase()]||[],item=list.find(x=>x.roomId===id);if(!item)return json({error:"Invitation not found"},404);const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(id)),accepted=await stub.fetch("https://room/invite/accept",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target:username})});if(!accepted.ok)return accepted;invites[username.toLowerCase()]=list.filter(x=>x.roomId!==id);await this.ctx.storage.put("invitations",invites);return json({accepted:true,roomId:id});}
  if(path==="invitations/decline"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const id=String(d.roomId||"").toUpperCase(),invites=await this.ctx.storage.get("invitations")||{};invites[username.toLowerCase()]=(invites[username.toLowerCase()]||[]).filter(x=>x.roomId!==id);await this.ctx.storage.put("invitations",invites);return json({declined:true});}
  if(path==="identity"){if(!username)return json({error:"Sign in required"},401);return json({username});}
+ if(path==="account/delete/prepare"&&req.method==="POST"){
+  if(!username)return json({error:"Sign in required"},401);
+  const users=await this.ctx.storage.get("users")||{},user=users[username.toLowerCase()],password=String(d.password||"");
+  if(!user||password.length>128||!equalHash(await digest(password,user.salt),user.hash))return json({error:"Password verification failed."},403);
+  const challenges=await this.ctx.storage.get("deleteChallenges")||{},challenge=rand(24);
+  challenges[token]={username:user.username,challenge,expiresAt:Date.now()+300000};
+  await this.ctx.storage.put("deleteChallenges",challenges);
+  return json({challenge,expiresInSeconds:300,message:"Password verified. Confirm deletion within five minutes."});
+ }
+ if(path==="account/delete/confirm"&&req.method==="POST"){
+  if(!username)return json({error:"Sign in required"},401);
+  const challenges=await this.ctx.storage.get("deleteChallenges")||{},pending=challenges[token];
+  if(!pending||pending.username.toLowerCase()!==username.toLowerCase()||pending.expiresAt<Date.now()||!equalHash(String(d.challenge||""),pending.challenge)||String(d.confirmation||"")!=="DELETE MY ACCOUNT")return json({error:"Deletion confirmation is invalid or expired. Start again."},403);
+  const key=username.toLowerCase(),users=await this.ctx.storage.get("users")||{},friends=await this.ctx.storage.get("friends")||{},requests=await this.ctx.storage.get("friendRequests")||{},sessionsNow=await this.ctx.storage.get("sessions")||{},invitations=await this.ctx.storage.get("invitations")||{},owned=await this.ctx.storage.get("ownedRooms")||{},allRooms=await this.ctx.storage.get("allRooms")||{},direct=await this.ctx.storage.get("directMessages")||{},groups=await this.ctx.storage.get("chatGroups")||{},groupMessages=await this.ctx.storage.get("groupMessages")||{};
+  if(!users[key])return json({error:"Account no longer exists."},404);
+  for(const room of (owned[key]||[])){try{const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(room.id));await stub.fetch("https://room/delete",{method:"POST",headers:{Authorization:"Bearer "+room.ownerToken}});}catch{}}
+  delete owned[key];
+  for(const id of Object.keys(allRooms))if((allRooms[id].owner||"").toLowerCase()===key)delete allRooms[id];
+  for(const k of Object.keys(friends)){friends[k]=(friends[k]||[]).filter(x=>x!==key);}
+  delete friends[key];
+  for(const k of Object.keys(requests)){const item=requests[k];if(item&&((item.from||"").toLowerCase()===key||(item.to||"").toLowerCase()===key))delete requests[k];}
+  for(const k of Object.keys(sessionsNow))if((sessionsNow[k]?.username||"").toLowerCase()===key)delete sessionsNow[k];
+  for(const k of Object.keys(invitations)){invitations[k]=(invitations[k]||[]).filter(x=>(x.owner||"").toLowerCase()!==key);}
+  delete invitations[key];
+  for(const k of Object.keys(direct)){const pair=k.split("|");if(pair.includes(key))delete direct[k];}
+  for(const id of Object.keys(groups)){const group=groups[id];if(!group)continue;group.members=(group.members||[]).filter(x=>x!==key);if(group.owner===key){group.owner=group.members[0]||"";if(group.owner)group.admins=[...new Set([...(group.admins||[]).filter(x=>x!==key),group.owner])];}
+   if(group.members.length===0){delete groups[id];delete groupMessages[id];}
+  }
+  for(const id of Object.keys(groupMessages))groupMessages[id]=(groupMessages[id]||[]).filter(message=>(message.from||"").toLowerCase()!==key);
+  delete users[key];delete challenges[token];
+  await this.ctx.storage.put("users",users);await this.ctx.storage.put("friends",friends);await this.ctx.storage.put("friendRequests",requests);await this.ctx.storage.put("sessions",sessionsNow);await this.ctx.storage.put("invitations",invitations);await this.ctx.storage.put("ownedRooms",owned);await this.ctx.storage.put("allRooms",allRooms);await this.ctx.storage.put("directMessages",direct);await this.ctx.storage.put("chatGroups",groups);await this.ctx.storage.put("groupMessages",groupMessages);await this.ctx.storage.put("deleteChallenges",challenges);
+  return json({deleted:true,username:pending.username});
+ }
+ if(path==="chat/direct/list"&&req.method==="GET"){
+  if(!username)return json({error:"Sign in required"},401);
+  const messages=await this.ctx.storage.get("directMessages")||{},allUsers=await this.ctx.storage.get("users")||{},items=[];
+  for(const id of Object.keys(messages)){const pair=id.split("|");if(!pair.includes(username.toLowerCase()))continue;const peer=pair.find(x=>x!==username.toLowerCase());const list=messages[id]||[];if(peer&&list.length)items.push({username:usersForChatName(peer,allUsers),lastMessage:list[list.length-1]});}
+  return json({conversations:items});
+ }
+ if(path==="chat/direct/history"&&req.method==="GET"){
+  if(!username)return json({error:"Sign in required"},401);
+  const peerKey=String(new URL(req.url).searchParams.get("with")||"").toLowerCase(),allUsers=await this.ctx.storage.get("users")||{},friends=await this.ctx.storage.get("friends")||{};
+  if(!allUsers[peerKey]||!(friends[username.toLowerCase()]||[]).includes(peerKey))return json({error:"You can message friends only."},403);
+  const id=[username.toLowerCase(),peerKey].sort().join("|"),messages=await this.ctx.storage.get("directMessages")||{};
+  return json({messages:(messages[id]||[]).slice(-100),with:allUsers[peerKey].username});
+ }
+ if(path==="chat/direct/send"&&req.method==="POST"){
+  if(!username)return json({error:"Sign in required"},401);
+  const peerKey=String(d.to||"").trim().toLowerCase(),text=String(d.text||"").trim(),allUsers=await this.ctx.storage.get("users")||{},friends=await this.ctx.storage.get("friends")||{},me=allUsers[username.toLowerCase()],peer=allUsers[peerKey];
+  if(!peer||peerKey===username.toLowerCase()||!(friends[username.toLowerCase()]||[]).includes(peerKey))return json({error:"You can message friends only."},403);
+  if((me.blocked||[]).includes(peerKey)||(peer.blocked||[]).includes(username.toLowerCase()))return json({error:"Messaging is unavailable because one account has blocked the other."},403);
+  if(!text||text.length>2000)return json({error:"Messages must contain 1–2000 characters."},400);
+  const id=[username.toLowerCase(),peerKey].sort().join("|"),messages=await this.ctx.storage.get("directMessages")||{},list=messages[id]||[];
+  list.push({id:rand(12),from:me.username,to:peer.username,text,createdAt:Date.now()});messages[id]=list.slice(-500);await this.ctx.storage.put("directMessages",messages);
+  return json({sent:true,message:list[list.length-1]},201);
+ }
+ if(path==="chat/groups/list"&&req.method==="GET"){
+  if(!username)return json({error:"Sign in required"},401);
+  const groups=await this.ctx.storage.get("chatGroups")||{},allUsers=await this.ctx.storage.get("users")||{};
+  return json({groups:Object.values(groups).filter(g=>(g.members||[]).includes(username.toLowerCase())).map(g=>({id:g.id,name:g.name,owner:g.owner,members:g.members.map(k=>usersForChatName(k,allUsers)),memberCount:g.members.length}))});
+ }
+ if(path==="chat/groups/create"&&req.method==="POST"){
+  if(!username)return json({error:"Sign in required"},401);
+  const key=username.toLowerCase(),allUsers=await this.ctx.storage.get("users")||{},friends=await this.ctx.storage.get("friends")||{},requested=Array.isArray(d.members)?d.members:[],members=[key];
+  for(const value of requested){const target=String(value||"").trim().toLowerCase();if(target&&target!==key&&(friends[key]||[]).includes(target)&&allUsers[target]&&!members.includes(target))members.push(target);}
+  if(members.length<2)return json({error:"Add at least one existing friend to create a group."},400);
+  const id=rand(12),name=String(d.name||"Group chat").trim().slice(0,48)||"Group chat",groups=await this.ctx.storage.get("chatGroups")||{};
+  groups[id]={id,name,owner:key,admins:[key],members,createdAt:Date.now()};await this.ctx.storage.put("chatGroups",groups);
+  return json({group:{id,name,members:members.map(k=>allUsers[k].username)}},201);
+ }
+ if(path.startsWith("chat/groups/")){
+  if(!username)return json({error:"Sign in required"},401);
+  const parts=path.split("/"),id=parts[2],action=parts[3]||"messages",groups=await this.ctx.storage.get("chatGroups")||{},group=groups[id],key=username.toLowerCase();
+  if(!group||!(group.members||[]).includes(key))return json({error:"Group not found or you are not a member."},404);
+  if(action==="messages"&&req.method==="GET"){const all=await this.ctx.storage.get("groupMessages")||{},allUsers=await this.ctx.storage.get("users")||{};return json({group:{id:group.id,name:group.name,members:(group.members||[]).map(k=>usersForChatName(k,allUsers))},messages:(all[id]||[]).slice(-100)});}
+  if(action==="send"&&req.method==="POST"){const text=String(d.text||"").trim();if(!text||text.length>2000)return json({error:"Messages must contain 1–2000 characters."},400);const all=await this.ctx.storage.get("groupMessages")||{},list=all[id]||[];const message={id:rand(12),from:username,text,createdAt:Date.now()};list.push(message);all[id]=list.slice(-1000);await this.ctx.storage.put("groupMessages",all);return json({sent:true,message},201);}
+  if(action==="add"&&req.method==="POST"){if(!(group.admins||[]).includes(key))return json({error:"Only group admins can add members."},403);const target=String(d.username||"").trim().toLowerCase(),allUsers=await this.ctx.storage.get("users")||{},friends=await this.ctx.storage.get("friends")||{};if(!allUsers[target]||!(friends[key]||[]).includes(target))return json({error:"You can add friends only."},403);group.members=[...new Set([...group.members,target])];await this.ctx.storage.put("chatGroups",groups);return json({added:true});}
+  if(action==="rename"&&req.method==="POST"){if(!(group.admins||[]).includes(key))return json({error:"Only group admins can rename this chat."},403);group.name=String(d.name||"").trim().slice(0,48)||group.name;await this.ctx.storage.put("chatGroups",groups);return json({renamed:true,name:group.name});}
+  if(action==="leave"&&req.method==="POST"){group.members=group.members.filter(x=>x!==key);group.admins=(group.admins||[]).filter(x=>x!==key);if(group.owner===key){group.owner=group.members[0]||"";if(group.owner)group.admins=[...new Set([...group.admins,group.owner])];}if(!group.members.length){delete groups[id];const all=await this.ctx.storage.get("groupMessages")||{};delete all[id];await this.ctx.storage.put("groupMessages",all);}await this.ctx.storage.put("chatGroups",groups);return json({left:true});}
+ }
+
  if(path.startsWith("friends/")){if(!username)return json({error:"Sign in required"},401);const users=await this.ctx.storage.get("users")||{},key=username.toLowerCase(),me=users[key],target=String(d.username||"").toLowerCase();if(path==="friends/request"&&req.method==="POST"){if(!users[target]||target===key)return json({error:"User not found"},404);const reqs=await this.ctx.storage.get("friendRequests")||{};reqs[target+":"+key]={from:username,to:users[target].username,status:"pending"};await this.ctx.storage.put("friendRequests",reqs);return json({status:"pending"});}
  if(path==="friends/accept"&&req.method==="POST"){const reqs=await this.ctx.storage.get("friendRequests")||{},k=key+":"+target;if(!reqs[k])return json({error:"Friend request not found"},404);const friends=await this.ctx.storage.get("friends")||{};friends[key]=[...new Set([...(friends[key]||[]),target])];friends[target]=[...new Set([...(friends[target]||[]),key])];delete reqs[k];await this.ctx.storage.put("friends",friends);await this.ctx.storage.put("friendRequests",reqs);return json({status:"friends"});}
  if(path==="friends/list"){const friends=await this.ctx.storage.get("friends")||{},reqs=await this.ctx.storage.get("friendRequests")||{};return json({friends:(friends[key]||[]).map(k=>users[k]?.username).filter(Boolean),incoming:Object.values(reqs).filter(x=>x.to.toLowerCase()===key)});}
