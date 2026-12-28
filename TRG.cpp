@@ -21324,9 +21324,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             desktopConnectLastWriteTime = latestWrite;
             if (currentSourcePath == desktopConnectWatchedPath && !editorDirty) {
                 loadSourceFile(desktopConnectWatchedPath);
-                appendOutput("TRG Connect updated the active source file; Studio reloaded the changes.\\r\\n");
+                appendOutput("TRG Connect updated the active source file; Studio reloaded the changes.\r\n");
             } else if (currentSourcePath == desktopConnectWatchedPath && editorDirty) {
-                appendOutput("TRG Connect changed the source file on disk, but Studio has unsaved edits. Save or reload before continuing.\\r\\n");
+                appendOutput("TRG Connect changed the source file on disk, but Studio has unsaved edits. Save or reload before continuing.\r\n");
             }
         }
         return 0;
