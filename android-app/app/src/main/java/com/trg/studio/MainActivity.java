@@ -2955,8 +2955,9 @@ public final class MainActivity extends Activity {
     }
 
     private void trgConnectAccount(String user, String pass, boolean register) {
-        if (user.trim().isEmpty() || pass.length() < 10) {
-            Toast.makeText(this, "Enter a valid username and a password of at least 10 characters.", Toast.LENGTH_LONG).show();
+        String normalizedUsername = user == null ? "" : user.trim();
+        if (!normalizedUsername.matches("[A-Za-z0-9_]{3,20}") || pass == null || pass.length() < 10) {
+            Toast.makeText(this, "Username must be 3–20 characters using letters, numbers or underscores, and the password must be at least 10 characters.", Toast.LENGTH_LONG).show();
             return;
         }
         status.setText("TRG Connect · Connecting...");
