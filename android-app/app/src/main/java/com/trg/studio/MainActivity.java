@@ -3516,6 +3516,7 @@ public final class MainActivity extends Activity {
             @Override public void onFailure(String message) {
                 runOnUiThread(() -> {
                     if (generation != trgConnectSocketGeneration || !roomId.equals(trgConnectRoomId)) return;
+                    trgConnectSetEditPermission(false);
                     status.setText("TRG Connect · Reconnecting…");
                     trgConnectScheduleReconnect(roomId);
                 });
