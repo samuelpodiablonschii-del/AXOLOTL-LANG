@@ -3,12 +3,14 @@
 #include <windows.h>
 #include <winhttp.h>
 #include <commctrl.h>
+#include <commdlg.h>
 #include <shellapi.h>
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
 #include <thread>
+#include <memory>
 #include <mutex>
 #include <atomic>
 #include <algorithm>
