@@ -4171,7 +4171,8 @@ public final class MainActivity extends Activity {
                             String id=room.optString("id"),name=room.optString("name","TRG Project");
                             String visibility=room.optString("visibility","private");
                             String ownerToken=room.optString("ownerToken","");
-                            int participantCount=room.optInt("participantCount",room.optInt("onlineCount",room.optInt("membersOnline",0)));\n                            list.addView(trgConnectUiButton(name+"\n"+id+"  ·  "+visibility.toUpperCase(Locale.ROOT)+"  ·  "+participantCount+" ONLINE"+(ownerToken.isEmpty()?"":"  ·  OWNER"),()->{
+                            int participantCount=room.optInt("participantCount",room.optInt("onlineCount",room.optInt("membersOnline",0)));
+                            list.addView(trgConnectUiButton(name+"\n"+id+"  ·  "+visibility.toUpperCase(Locale.ROOT)+"  ·  "+participantCount+" ONLINE"+(ownerToken.isEmpty()?"":"  ·  OWNER"),()->{
                                 screen.dismiss();if(!ownerToken.isEmpty())trgConnectOwnedRoomActions(room);else trgConnectJoin(id);
                             }));
                         }
