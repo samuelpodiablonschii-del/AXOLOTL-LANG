@@ -3374,6 +3374,7 @@ public final class MainActivity extends Activity {
         EditText password=trgConnectInput("Optional room password (6+ characters)");password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);page.addView(password);
         TextView visibilityLabel=new TextView(this);visibilityLabel.setText("Room visibility");visibilityLabel.setTextColor(Color.LTGRAY);visibilityLabel.setPadding(0,dp(12),0,dp(4));page.addView(visibilityLabel);
         Spinner visibility=new Spinner(this);visibility.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"public","friends","private"}));page.addView(visibility);
+        TextView accessHint=new TextView(this);accessHint.setText("Private rooms: add a password, or leave it blank and whitelist the accounts you want to allow. Passwords only apply to private rooms.");accessHint.setTextColor(Color.rgb(180,165,205));accessHint.setTextSize(12);accessHint.setPadding(0,dp(6),0,dp(8));page.addView(accessHint);
         page.addView(trgConnectUiButton("CREATE",()->{
             String roomName=name.getText().toString().trim();String mode=String.valueOf(visibility.getSelectedItem()),roomPassword=password.getText().toString();
             screen.dismiss();trgConnectCreate(roomName,mode,roomPassword);
