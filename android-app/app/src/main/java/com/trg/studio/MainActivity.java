@@ -557,7 +557,7 @@ public final class MainActivity extends Activity {
     private EditText editor;
     private volatile WebSocket trgConnectSocket;
     private volatile boolean trgConnectRemoteApplying = false;
-private volatile boolean trgConnectCanEdit = true;
+    private volatile boolean trgConnectCanEdit = true;
     private String trgConnectRoomId = "";
     private String trgConnectParticipantToken = "";
     private byte[] trgConnectPendingDownload = null;
@@ -3508,6 +3508,7 @@ private volatile boolean trgConnectCanEdit = true;
             @Override public void onClosed(String reason) {
                 runOnUiThread(() -> {
                     if (generation != trgConnectSocketGeneration || !roomId.equals(trgConnectRoomId)) return;
+                    trgConnectSetEditPermission(false);
                     status.setText("TRG Connect · Reconnecting…");
                     trgConnectScheduleReconnect(roomId);
                 });
@@ -4426,7 +4427,7 @@ private volatile boolean trgConnectCanEdit = true;
         trgConnectSocketGeneration++;
         if(trgConnectReconnectRunnable!=null){trgConnectHandler.removeCallbacks(trgConnectReconnectRunnable);trgConnectReconnectRunnable=null;}
         if(trgConnectSocket!=null){trgConnectSocket.close(1000,"Left room");trgConnectSocket=null;}
-        trgConnectRoomId="";trgConnectParticipantToken="";trgConnectRemoteCursors.clear();
+        trgConnectRoomId="";trgConnectParticipantToken="";trgConnectSetEditPermission(true);trgConnectRemoteCursors.clear();
         if(trgConnectCursorOverlay!=null)trgConnectCursorOverlay.removeAllViews();
         status.setText("TRG Connect · Disconnected"); Toast.makeText(this,"Left collaboration room.",Toast.LENGTH_SHORT).show();
     }
