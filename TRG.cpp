@@ -2458,13 +2458,57 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
         (trgCallStack.empty() ? 0 : trgCallStack.back().definitionLine);
     std::string msg = "line " + std::to_string(sourceLine) + ": " + reason;
     if (!part.empty()) msg += " \"" + part + "\"";
-    for (auto frame = trgCallStack.rbegin(); frame != trgCallStack.rend(); ++frame) {
-        msg += "\n  at " + frame->functionName + " (called from line " +
-               std::to_string(frame->callLine) + ")";
+    std::string why, fix, example;
+    if (reason == "missing block") {
+        why = "This command opens a block, but its matching closing parenthesis was not found.";
+        fix = "End the header with ( and close the body with ) on its own line.";
+        example = "if ready = true (\\n    say \\\"Ready\\\"\\n)";
+    } else if (reason == "TRG blocks use ( and ); braces are not supported") {
+        why = "TRG blocks use parentheses, not C/C++ curly braces.";
+        fix = "Replace { with ( and close the block with ) on its own line.";
+        example = "while running = true (\\n    say \\\"Running\\\"\\n)";
+    } else if (reason == "end commands are not used") {
+        why = "TRG blocks end with a closing parenthesis; there is no end keyword.";
+        fix = "Remove end and put ) on its own line at the end of the block.";
+        example = "if ready = true (\\n    say \\\"Ready\\\"\\n)";
+    } else if (reason == "add global needs a ( ... ) block") {
+        why = "Global declarations must be placed inside a parenthesized block.";
+        fix = "Put the declarations between an opening ( and a closing ).";
+        example = "add global (\\n    num score = 0\\n)";
+    } else if (reason == "unknown command") {
+        why = "The interpreter does not recognize this command name.";
+        const std::vector<std::string> known = {"say","ask","add","if","else","while","every","sync","for","repeat","try","code","num","word","toggle","color","block","button","text","sprite","play_audio","stop","exit","increase","decrease","wait","return","break","continue"};
+        auto distance = [](const std::string& a, const std::string& b) {
+            std::vector<std::size_t> row(b.size() + 1), next(b.size() + 1);
+            for (std::size_t j = 0; j <= b.size(); ++j) row[j] = j;
+            for (std::size_t i = 1; i <= a.size(); ++i) {
+                next[0] = i;
+                for (std::size_t j = 1; j <= b.size(); ++j)
+                    next[j] = std::min({row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] == b[j - 1] ? 0u : 1u)});
+                row.swap(next);
+            }
+            return row[b.size()];
+        };
+        const std::string typed = lower(part);
+        std::string nearest;
+        std::size_t best = std::numeric_limits<std::size_t>::max();
+        for (const std::string& candidate : known) {
+            const std::size_t score = distance(typed, candidate);
+            if (score < best) { best = score; nearest = candidate; }
+        }
+        if (!typed.empty() && best <= std::max<std::size_t>(1, typed.size() / 3)) {
+            fix = "Possible typo: replace " + part + " with " + nearest + ".";
+            example = nearest + " ...";
+        } else fix = "Check the spelling and use a command provided by the loaded TRG libraries.";
     }
+    if (!why.empty()) msg += "\\n  WHY: " + why;
+    if (!fix.empty()) msg += "\\n  FIX: " + fix;
+    if (!example.empty()) msg += "\\n  EXAMPLE:\\n    " + example;
+    for (auto frame = trgCallStack.rbegin(); frame != trgCallStack.rend(); ++frame)
+        msg += "\\n  at " + frame->functionName + " (called from line " + std::to_string(frame->callLine) + ")";
     ++errorCount;
     if (trgTryDepth > 0) throw TrgScriptException(msg);
-    appendOutput("ERROR " + msg + "\r\n");
+    appendOutput("ERROR " + msg + "\\r\\n");
 }
 
 void reportWarning(std::size_t lineNumber, const std::string& reason, const std::string& part = "") {
