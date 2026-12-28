@@ -51,3 +51,25 @@ The Android editor applies incoming document updates while suppressing echo broa
 ## Deploy/update
 
 This Worker uses the existing SQLite-backed `TrgConnectRoom` Durable Object namespace. Keep the existing binding and declarative export in `wrangler.toml` when deploying updates.
+
+## Direct and group messaging
+
+All messaging endpoints require the account bearer token.
+
+- `GET /api/chat/direct/list` returns the signed-in account's direct conversations.
+- `GET /api/chat/direct/history?with=username` loads the latest messages with an existing friend.
+- `POST /api/chat/direct/send` accepts `{ "to": "username", "text": "..." }`. Direct messages are limited to existing friends.
+- `GET /api/chat/groups/list` lists the groups the account belongs to.
+- `POST /api/chat/groups/create` accepts `{ "name": "...", "members": ["friend1", "friend2"] }`.
+- `GET /api/chat/groups/{groupId}/messages` loads group history.
+- `POST /api/chat/groups/{groupId}/send` accepts `{ "text": "..." }`.
+- Group admins can use `POST /api/chat/groups/{groupId}/add` with `{ "username": "..." }` and `POST /api/chat/groups/{groupId}/rename` with `{ "name": "..." }`.
+- Members can leave with `POST /api/chat/groups/{groupId}/leave`.
+- Message text is limited to 2,000 characters. Direct and group history is retained on the relay.
+
+## Account deletion
+
+- `POST /api/account/delete/prepare` requires the current bearer token and `{ "password": "..." }`. It verifies the password and returns a five-minute, single-session confirmation challenge.
+- `POST /api/account/delete/confirm` requires `{ "challenge": "...", "confirmation": "DELETE MY ACCOUNT" }` and the same bearer token.
+- Successful deletion revokes every session, removes the account and friend relationships, clears direct conversations and authored group messages, removes group membership, deletes rooms owned by the account, and transfers group ownership where possible.
+- Account deletion is permanent. Local TRG Studio project files are not part of the Connect account and are not deleted by this endpoint.
