@@ -7318,7 +7318,7 @@ public final class MainActivity extends Activity {
             float width = Math.max(1f, getWidth());
             float height = Math.max(1f, getHeight());
             return (float) ((height - (y + objectHeight) * width / 100.0)
-                    * 100.0 / height);
+                    * 100.0 / height - 50.0);
         }
 
         private void drawSelected2DOutline(Canvas canvas, float width, float height) {
@@ -7335,7 +7335,7 @@ public final class MainActivity extends Activity {
             double x = match.optDouble("x"), y = match.optDouble("y");
             double w = match.optDouble("w", match.optDouble("size") * 3);
             double h = match.optDouble("h", match.optDouble("size") * 1.4);
-            float top = (textObject ? height - (float) (y * width / 100.0) : screenTopPercent(y, h) * height / 100f);
+            float top = screenTopPercent(y, textObject ? 0 : h) * height / 100f;
             buttonRect.set((float) (x * width / 100 - dp(3)), top - dp(3),
                     (float) ((x + w) * width / 100 + dp(3)), top + (float) (h * width / 100) + dp(3));
             paint.setStyle(Paint.Style.STROKE);
@@ -7895,7 +7895,7 @@ public final class MainActivity extends Activity {
                 nativeSetMobileInput("mobile_hold", "press");
                 nativeSetPointer(event.getPointerId(0),
                         getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getWidth() == 0 ? 0 : (getHeight() - event.getY()) * 100f / getWidth(), true);
+                        getWidth() == 0 ? 0 : (getHeight() * 0.5f - event.getY()) * 100f / getWidth(), true);
                 updateJoystickTouch(event.getPointerId(0), event.getX(), event.getY(), true);
                 return true;
             }
@@ -7903,7 +7903,7 @@ public final class MainActivity extends Activity {
                 int index = event.getActionIndex();
                 nativeSetPointer(event.getPointerId(index),
                         getWidth() == 0 ? 0 : event.getX(index) * 100f / getWidth(),
-                        getWidth() == 0 ? 0 : (getHeight() - event.getY(index)) * 100f / getWidth(), true);
+                        getWidth() == 0 ? 0 : (getHeight() * 0.5f - event.getY(index)) * 100f / getWidth(), true);
                 updateJoystickTouch(event.getPointerId(index), event.getX(index), event.getY(index), true);
                 return true;
             }
@@ -7911,7 +7911,7 @@ public final class MainActivity extends Activity {
                 int index = event.getActionIndex();
                 nativeSetPointer(event.getPointerId(index),
                         getWidth() == 0 ? 0 : event.getX(index) * 100f / getWidth(),
-                        getWidth() == 0 ? 0 : (getHeight() - event.getY(index)) * 100f / getWidth(), false);
+                        getWidth() == 0 ? 0 : (getHeight() * 0.5f - event.getY(index)) * 100f / getWidth(), false);
                 updateJoystickTouch(event.getPointerId(index), event.getX(index), event.getY(index), false);
                 return true;
             }
@@ -7938,7 +7938,7 @@ public final class MainActivity extends Activity {
             if (event.getAction() == MotionEvent.ACTION_UP) {
                 nativeSetPointer(event.getPointerId(0),
                         getWidth() == 0 ? 0 : event.getX() * 100f / getWidth(),
-                        getWidth() == 0 ? 0 : (getHeight() - event.getY()) * 100f / getWidth(), false);
+                        getWidth() == 0 ? 0 : (getHeight() * 0.5f - event.getY()) * 100f / getWidth(), false);
                 updateJoystickTouch(event.getPointerId(0), event.getX(), event.getY(), false);
                 if (menuToolbar) {
                     int tappedButton = hitButton(event.getX(), event.getY());
