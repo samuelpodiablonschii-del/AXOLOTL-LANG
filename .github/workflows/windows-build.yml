@@ -6,6 +6,7 @@ on:
     paths:
       - "TRG.cpp"
       - "Checker.cpp"
+      - "TRG-Connect-Windows.cpp"
       - "build.bat"
       - "build-installer.bat"
       - "EditorSources.h"
@@ -58,6 +59,12 @@ jobs:
           cl.exe /nologo /std:c++17 /EHsc /O2 /MT Checker.cpp trg-resource.res /link /SUBSYSTEM:WINDOWS shell32.lib user32.lib /OUT:Checker.exe
           if errorlevel 1 exit /b 1
 
+      - name: Build TRG Connect
+        shell: cmd
+        run: |
+          cl.exe /nologo /std:c++17 /EHsc /O2 /MT /DUNICODE /D_UNICODE TRG-Connect-Windows.cpp /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib shell32.lib user32.lib gdi32.lib /OUT:TRG-Connect.exe
+          if errorlevel 1 exit /b 1
+
       - name: Build TRG installer
         shell: cmd
         run: |
@@ -69,6 +76,6 @@ jobs:
       - name: Verify generated executables
         shell: pwsh
         run: |
-          foreach ($file in @("TRG-build.exe", "TRG.exe", "UI-app.exe", "Console-app.exe", "Checker.exe", "TRG-Installer.exe")) {
+          foreach ($file in @("TRG-build.exe", "TRG.exe", "UI-app.exe", "Console-app.exe", "Checker.exe", "TRG-Connect.exe", "TRG-Installer.exe")) {
             if (!(Test-Path $file) -or (Get-Item $file).Length -eq 0) { throw "$file is missing or empty." }
           }
