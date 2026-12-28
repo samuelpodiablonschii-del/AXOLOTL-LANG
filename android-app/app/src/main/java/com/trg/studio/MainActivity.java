@@ -4188,14 +4188,16 @@ public final class MainActivity extends Activity {
     }
 
     private void trgConnectUploadSharedFile(Uri uri) {
+        final String transferRoom=transferRoom, transferToken=transferToken;
+        Toast.makeText(this,"Uploading file to the current room…",Toast.LENGTH_SHORT).show();
         new Thread(()->{
             try(InputStream in=getContentResolver().openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 if(in==null)throw new IOException("Could not open the selected file.");byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1){out.write(buffer,0,n);if(out.size()>10*1024*1024)throw new IOException("Files must be 10 MB or smaller.");}
                 byte[] bytes=out.toByteArray();if(bytes.length==0)throw new IOException("The selected file is empty.");String name=getDocumentName(uri);String mime=getContentResolver().getType(uri);if(mime==null)mime="application/octet-stream";
-                JSONObject start=TrgConnectClient.request("POST","/api/rooms/"+trgConnectRoomId+"/files/start",TrgConnectClient.object("name",name,"size",String.valueOf(bytes.length),"contentType",mime),trgConnectParticipantToken);
+                JSONObject start=TrgConnectClient.request("POST","/api/rooms/"+transferRoom+"/files/start",TrgConnectClient.object("name",name,"size",String.valueOf(bytes.length),"contentType",mime),transferToken);
                 String fileId=start.getString("fileId");int chunkSize=start.optInt("chunkSize",49152),count=start.optInt("chunkCount");
-                for(int i=0;i<count;i++){int from=i*chunkSize,to=Math.min(bytes.length,from+chunkSize);byte[] part=Arrays.copyOfRange(bytes,from,to);JSONObject chunk=new JSONObject();chunk.put("data",Base64.encodeToString(part,Base64.NO_WRAP));TrgConnectClient.request("POST","/api/rooms/"+trgConnectRoomId+"/files/chunk/"+fileId+"/"+i,chunk,trgConnectParticipantToken);}
-                TrgConnectClient.request("POST","/api/rooms/"+trgConnectRoomId+"/files/finish",TrgConnectClient.object("fileId",fileId),trgConnectParticipantToken);
+                for(int i=0;i<count;i++){int from=i*chunkSize,to=Math.min(bytes.length,from+chunkSize);byte[] part=Arrays.copyOfRange(bytes,from,to);JSONObject chunk=new JSONObject();chunk.put("data",Base64.encodeToString(part,Base64.NO_WRAP));TrgConnectClient.request("POST","/api/rooms/"+transferRoom+"/files/chunk/"+fileId+"/"+i,chunk,transferToken);}
+                TrgConnectClient.request("POST","/api/rooms/"+transferRoom+"/files/finish",TrgConnectClient.object("fileId",fileId),transferToken);
                 runOnUiThread(()->{Toast.makeText(this,"File sent to the room: "+name,Toast.LENGTH_LONG).show();trgConnectShowSharedFiles();});
             }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"File transfer failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}
         }).start();
@@ -4217,7 +4219,9 @@ public final class MainActivity extends Activity {
     }
 
     private void trgConnectDownloadSharedFile(String fileId,String fileName) {
-        new Thread(()->{try{JSONObject list=TrgConnectClient.request("GET","/api/rooms/"+trgConnectRoomId+"/files/list",null,trgConnectParticipantToken);JSONArray files=list.optJSONArray("files");long size=0;for(int i=0;files!=null&&i<files.length();i++){JSONObject f=files.optJSONObject(i);if(f!=null&&fileId.equals(f.optString("id")))size=f.optLong("size");}if(size<=0||size>10*1024*1024)throw new IOException("File size is invalid.");int count=(int)((size+49151)/49152);ByteArrayOutputStream out=new ByteArrayOutputStream();for(int i=0;i<count;i++){JSONObject chunk=TrgConnectClient.request("GET","/api/rooms/"+trgConnectRoomId+"/files/get/"+fileId+"/"+i,null,trgConnectParticipantToken);out.write(Base64.decode(chunk.getString("data"),Base64.DEFAULT));}byte[] bytes=out.toByteArray();if(bytes.length!=size)throw new IOException("Downloaded file size does not match.");runOnUiThread(()->{trgConnectPendingDownload=bytes;trgConnectPendingDownloadName=fileName;Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);save.addCategory(Intent.CATEGORY_OPENABLE);save.setType("*/*");save.putExtra(Intent.EXTRA_TITLE,fileName);startActivityForResult(save,REQUEST_CONNECT_FILE_SAVE);});}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Download failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+        final String transferRoom=transferRoom, transferToken=transferToken;
+        Toast.makeText(this,"Preparing download…",Toast.LENGTH_SHORT).show();
+        new Thread(()->{try{JSONObject list=TrgConnectClient.request("GET","/api/rooms/"+transferRoom+"/files/list",null,transferToken);JSONArray files=list.optJSONArray("files");long size=0;for(int i=0;files!=null&&i<files.length();i++){JSONObject f=files.optJSONObject(i);if(f!=null&&fileId.equals(f.optString("id")))size=f.optLong("size");}if(size<=0||size>10*1024*1024)throw new IOException("File size is invalid.");int count=(int)((size+49151)/49152);ByteArrayOutputStream out=new ByteArrayOutputStream();for(int i=0;i<count;i++){JSONObject chunk=TrgConnectClient.request("GET","/api/rooms/"+transferRoom+"/files/get/"+fileId+"/"+i,null,transferToken);out.write(Base64.decode(chunk.getString("data"),Base64.DEFAULT));}byte[] bytes=out.toByteArray();if(bytes.length!=size)throw new IOException("Downloaded file size does not match.");runOnUiThread(()->{trgConnectPendingDownload=bytes;trgConnectPendingDownloadName=fileName;Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);save.addCategory(Intent.CATEGORY_OPENABLE);save.setType("*/*");save.putExtra(Intent.EXTRA_TITLE,fileName);startActivityForResult(save,REQUEST_CONNECT_FILE_SAVE);});}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Download failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
 
     private void trgConnectProjectPathDialog(Dialog parent, boolean createFile) {
