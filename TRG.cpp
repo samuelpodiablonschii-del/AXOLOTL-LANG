@@ -17310,6 +17310,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         [&](const UiText& item) { return item.name == text.name; }));
                 }
             }
+            unsigned red = 0, green = 0, blue = 0;
+            bool validText = true;
             const auto isTextProperty = [](const std::string& token) {
                 const std::string key = lower(token);
                 return key == "x" || key == "y" || key == "size" ||
@@ -17377,8 +17379,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     firstProperty = 2;
                 }
             }
-            unsigned red = 0, green = 0, blue = 0;
-            bool validText = ((tokens.size() - firstProperty) % 2 == 0);
+            validText = validText && ((tokens.size() - firstProperty) % 2 == 0);
             for (std::size_t part = firstProperty; validText && part + 1 < tokens.size(); part += 2) {
                 std::string key = lower(tokens[part]);
                 if (key == "font_color" || key == "font-color") key = "color";
