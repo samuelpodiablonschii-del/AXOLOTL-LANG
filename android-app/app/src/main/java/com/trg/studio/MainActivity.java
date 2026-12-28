@@ -557,6 +557,7 @@ public final class MainActivity extends Activity {
     private EditText editor;
     private volatile WebSocket trgConnectSocket;
     private volatile boolean trgConnectRemoteApplying = false;
+private volatile boolean trgConnectCanEdit = true;
     private String trgConnectRoomId = "";
     private String trgConnectParticipantToken = "";
     private byte[] trgConnectPendingDownload = null;
@@ -3467,6 +3468,7 @@ public final class MainActivity extends Activity {
     private void trgConnectActivateRoom(String roomId, JSONObject joined) {
         if (trgConnectSocket != null) { trgConnectSocket.close(1000, "Switching rooms"); trgConnectSocket = null; }
         trgConnectRoomId = roomId;
+        trgConnectSetEditPermission(true);
         trgConnectParticipantToken = joined.optString("participantToken", "");
         trgConnectRemoteCursors.clear();
         trgConnectProject = joined.optJSONObject("project");
@@ -3671,9 +3673,15 @@ public final class MainActivity extends Activity {
             JSONObject packet = new JSONObject(raw);
             String type = packet.optString("type");
             if ("connected".equals(type)) {
+                trgConnectSetEditPermission(packet.optBoolean("canEdit", true));
                 JSONObject project = packet.optJSONObject("project");
                 if (project != null) { trgConnectProject = project; trgConnectLoadProjectDocument(project); }
                 trgConnectUpdateParticipants(packet.optJSONArray("participants"));
+            } else if ("edit_lock".equals(type)) {
+                trgConnectSetEditPermission(packet.optBoolean("canEdit", false));
+            } else if ("edit_rejected".equals(type)) {
+                trgConnectSetEditPermission(false);
+                Toast.makeText(this, "This room is currently being edited by another collaborator.", Toast.LENGTH_LONG).show();
             } else if ("presence".equals(type) || "participants".equals(type)) {
                 trgConnectUpdateParticipants(packet.optJSONArray("participants"));
             } else if ("edit".equals(type) || "snapshot".equals(type)) {
@@ -3712,6 +3720,19 @@ public final class MainActivity extends Activity {
                 }
             }
         } catch (Exception e) { android.util.Log.w("TRGConnect", "Invalid collaboration message", e); }
+    }
+
+    private void trgConnectSetEditPermission(boolean allowed) {
+        trgConnectCanEdit = allowed;
+        if (editor != null) {
+            editor.setEnabled(allowed);
+            editor.setAlpha(allowed ? 1.0f : 0.88f);
+        }
+        if (status != null && !trgConnectRoomId.isEmpty()) {
+            status.setText(allowed
+                    ? "TRG Connect · Live room " + trgConnectRoomId + " · Editing"
+                    : "TRG Connect · View only · Another collaborator is editing");
+        }
     }
 
     private void trgConnectUpdateParticipants(JSONArray participants) {
