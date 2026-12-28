@@ -1462,7 +1462,7 @@ constexpr int dictionaryButtonId = 107;
 constexpr int editor2DButtonId = 108;
 constexpr int editor3DButtonId = 109;
 constexpr int codeEditorId = 301;
-constexpr int themeButtonId=111, autocompleteListId=305;
+constexpr int themeButtonId=111, connectButtonId=112, autocompleteListId=305;
 HWND themeButton=nullptr, autocompletePopup=nullptr;
 int editorThemeIndex=0; bool applyingAutocomplete=false;
 HWND openButton = nullptr;
@@ -1475,6 +1475,7 @@ HWND dictionaryButton = nullptr;
 HWND editor2DButton = nullptr;
 HWND editor3DButton = nullptr;
 HWND exportButton = nullptr;
+HWND connectButton = nullptr;
 HWND codeEditor = nullptr;
 HWND outputControl = nullptr;
 HWND terminalInputControl = nullptr;
@@ -1665,14 +1666,14 @@ void layoutOutputControls(HWND window) {
     if (standaloneAppMode) {
         const HWND controls[] = {openButton, saveButton, runButton, previewButton,
             newButton, buildButton, dictionaryButton, editor2DButton, editor3DButton,
-            exportButton, themeButton, autocompletePopup, codeEditor, outputControl, terminalInputControl, terminalSendButton};
+            exportButton, connectButton, themeButton, autocompletePopup, codeEditor, outputControl, terminalInputControl, terminalSendButton};
         for (HWND control : controls) if (control) ShowWindow(control, SW_HIDE);
         return;
     }
     if (standaloneTerminalMode) {
         const HWND controls[] = {openButton, saveButton, runButton, previewButton,
             newButton, buildButton, dictionaryButton, editor2DButton, editor3DButton,
-            exportButton, themeButton, autocompletePopup, codeEditor};
+            exportButton, connectButton, themeButton, autocompletePopup, codeEditor};
         for (HWND control : controls) if (control) ShowWindow(control, SW_HIDE);
         const LONG terminalMargin = scaleForDpi(window, 16);
         const LONG header = scaleForDpi(window, 66);
@@ -1701,7 +1702,7 @@ void layoutOutputControls(HWND window) {
 
     if (previewMode) {
         const HWND controls[] = {openButton, saveButton, runButton, newButton, buildButton,
-            dictionaryButton, editor2DButton, editor3DButton, exportButton, themeButton, autocompletePopup};
+            dictionaryButton, editor2DButton, editor3DButton, exportButton, connectButton, themeButton, autocompletePopup};
         for (HWND control : controls) if (control) ShowWindow(control, SW_HIDE);
         if (previewButton) {
             if (standaloneAppMode) {
@@ -1719,7 +1720,7 @@ void layoutOutputControls(HWND window) {
         }
     } else {
         const HWND buttons[] = {openButton, saveButton, runButton, previewButton, newButton,
-            buildButton, dictionaryButton, editor2DButton, editor3DButton, exportButton, themeButton, autocompletePopup};
+            buildButton, dictionaryButton, editor2DButton, editor3DButton, exportButton, connectButton, themeButton, autocompletePopup};
         const LONG toolbarLeft = scaleForDpi(window, 170);
         const LONG usableWidth = std::max<LONG>(scaleForDpi(window, 5 * 58),
             width - toolbarLeft - margin);
@@ -20402,6 +20403,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         exportButton = CreateWindowExW(0, L"BUTTON", L"Export TRG",
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 100, 32, window,
             reinterpret_cast<HMENU>(exportButtonId), GetModuleHandleW(nullptr), nullptr);
+        connectButton = CreateWindowExW(0, L"BUTTON", L"TRG Connect",
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 100, 32, window,
+            reinterpret_cast<HMENU>(connectButtonId), GetModuleHandleW(nullptr), nullptr);
         themeButton=CreateWindowExW(0,L"BUTTON",L"Theme: Dark",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,0,0,100,32,window,(HMENU)themeButtonId,GetModuleHandleW(nullptr),nullptr);
         autocompletePopup=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,L"LISTBOX",L"",WS_POPUP|WS_BORDER|WS_VSCROLL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT,0,0,230,150,window,(HMENU)autocompleteListId,GetModuleHandleW(nullptr),nullptr);
         richEditModule = LoadLibraryW(L"Msftedit.dll");
@@ -20483,6 +20487,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 case editor2DButtonId:
                 case editor3DButtonId: fill = RGB(82, 55, 133); break;
                 case exportButtonId: fill = RGB(73, 55, 104); break;
+                case connectButtonId: fill = RGB(40, 100, 105); break;
                 case themeButtonId: fill = RGB(91, 67, 132); break;
                 default: break;
             }
@@ -20603,6 +20608,27 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
     }
     if (message == WM_COMMAND && LOWORD(wParam) == dictionaryButtonId) {
         showDesktopDictionary(window);
+        return 0;
+    }
+    if (message == WM_COMMAND && LOWORD(wParam) == connectButtonId) {
+        if (editorDirty && !saveSourceFile()) return 0;
+        wchar_t moduleFile[32768] = {};
+        const DWORD length = GetModuleFileNameW(nullptr, moduleFile, static_cast<DWORD>(std::size(moduleFile)));
+        if (!length || length >= std::size(moduleFile)) {
+            MessageBoxW(window, L"Could not locate the TRG Studio installation folder.", L"TRG Connect", MB_OK | MB_ICONERROR);
+            return 0;
+        }
+        const std::filesystem::path connectPath = std::filesystem::path(moduleFile).parent_path() / L"TRG-Connect.exe";
+        if (!std::filesystem::exists(connectPath)) {
+            MessageBoxW(window, L"TRG Connect is not installed. Rebuild or reinstall TRG Studio using the latest Windows installer.", L"TRG Connect", MB_OK | MB_ICONINFORMATION);
+            return 0;
+        }
+        std::wstring arguments;
+        if (!currentSourcePath.empty()) arguments = L"\"" + std::filesystem::absolute(currentSourcePath).wstring() + L"\"";
+        const HINSTANCE launched = ShellExecuteW(window, L"open", connectPath.c_str(),
+            arguments.empty() ? nullptr : arguments.c_str(), connectPath.parent_path().c_str(), SW_SHOWNORMAL);
+        if (reinterpret_cast<INT_PTR>(launched) <= 32)
+            MessageBoxW(window, L"Windows could not start TRG Connect.", L"TRG Connect", MB_OK | MB_ICONERROR);
         return 0;
     }
     if (message == WM_COMMAND && LOWORD(wParam) == exportButtonId) {
