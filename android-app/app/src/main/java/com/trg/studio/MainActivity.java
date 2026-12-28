@@ -4712,6 +4712,9 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < labels.length; i += 2) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
+            // Do not baseline-align menu tiles: multi-line labels otherwise
+            // shift their entire button downward relative to single-line tiles.
+            row.setBaselineAligned(false);
             for (int j = i; j < Math.min(i + 2, labels.length); j++) {
                 final String action = actions[j];
                 TextView item = new TextView(this);
