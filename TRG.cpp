@@ -2474,7 +2474,7 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
     } else if (reason.find("sync child is missing") == 0) {
         why = "A child block inside sync reaches the end of the sync body before it is closed.";
         fix = "Close the child block first, then close sync with its own ) on a separate line.";
-        example = "sync (\\n    while running = true (\\n        say Tick\\n    )\\n)";
+        example = "sync (\n    while running = true (\n        say Tick\n    )\n)";
     } else if (reason == "add global needs a ( ... ) block") {
         why = "Global declarations must be placed inside a parenthesized block.";
         fix = "Put the declarations between an opening ( and a closing ).";
