@@ -4878,7 +4878,7 @@ public final class MainActivity extends Activity {
         settingsScreen = new LinearLayout(this);
         settingsScreen.setOrientation(LinearLayout.VERTICAL);
         settingsScreen.setBackgroundColor(Color.rgb(15, 11, 26));
-        settingsScreen.setPadding(dp(16), dp(12), dp(16), dp(12));
+        settingsScreen.setPadding(dp(16), dp(2), dp(16), dp(8));
         ((android.view.ViewGroup) editorRoot).addView(settingsScreen,
                 new LinearLayout.LayoutParams(-1, -1));
 
@@ -4887,21 +4887,21 @@ public final class MainActivity extends Activity {
         header.setOrientation(LinearLayout.HORIZONTAL);
         TextView back = settingsButton("‹  EDITOR", true);
         back.setOnClickListener(v -> closeSettingsScreen());
-        header.addView(back, new LinearLayout.LayoutParams(dp(112), dp(48)));
+        header.addView(back, new LinearLayout.LayoutParams(dp(112), dp(42)));
         TextView title = new TextView(this);
         title.setText(page);
         title.setTextColor(Color.rgb(244, 236, 255));
         title.setTextSize(17);
         title.setTypeface(fixedUiFontBold);
         title.setGravity(Gravity.CENTER_VERTICAL);
-        header.addView(title, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
         settingsScreen.addView(header);
 
         TextView intro = new TextView(this);
         intro.setText(description);
         intro.setTextColor(Color.rgb(169, 154, 189));
         intro.setTextSize(12);
-        intro.setPadding(dp(4), dp(4), dp(4), dp(12));
+        intro.setPadding(dp(4), dp(2), dp(4), dp(4));
         settingsScreen.addView(intro);
 
         ScrollView scroll = new ScrollView(this);
@@ -4909,7 +4909,7 @@ public final class MainActivity extends Activity {
         scroll.setVerticalScrollBarEnabled(true);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(2), dp(4), dp(2), dp(20));
+        content.setPadding(dp(2), 0, dp(2), dp(16));
         scroll.addView(content);
         settingsScreen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
