@@ -110,6 +110,8 @@ public final class MainActivity extends Activity {
     private static final int REQUEST_POST_NOTIFICATIONS = 5;
     private static final int REQUEST_BACKGROUND_IMAGE = 6;
     private static final int REQUEST_BACKGROUND_VIDEO = 7;
+    private static final int REQUEST_CONNECT_FILE_PICK = 8;
+    private static final int REQUEST_CONNECT_FILE_SAVE = 9;
     private static final int MENU_RUN = 1;
     private static final int MENU_CODE = 2;
     private static final int MENU_EXAMPLE = 3;
@@ -556,6 +558,8 @@ public final class MainActivity extends Activity {
     private volatile boolean trgConnectRemoteApplying = false;
     private String trgConnectRoomId = "";
     private String trgConnectParticipantToken = "";
+    private byte[] trgConnectPendingDownload = null;
+    private String trgConnectPendingDownloadName = "download.bin";
     private final Handler trgConnectHandler = new Handler(Looper.getMainLooper());
     private final HashMap<String, JSONObject> trgConnectRemoteCursors = new HashMap<>();
     private final HashSet<String> trgConnectNotifiedInvites = new HashSet<>();
@@ -3367,11 +3371,12 @@ public final class MainActivity extends Activity {
         TextView title=new TextView(this);title.setText("CREATE ROOM");title.setTextColor(Color.WHITE);
         title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
         EditText name=trgConnectInput("Project room name");page.addView(name);
+        EditText password=trgConnectInput("Optional room password (6+ characters)");password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);page.addView(password);
         TextView visibilityLabel=new TextView(this);visibilityLabel.setText("Room visibility");visibilityLabel.setTextColor(Color.LTGRAY);visibilityLabel.setPadding(0,dp(12),0,dp(4));page.addView(visibilityLabel);
         Spinner visibility=new Spinner(this);visibility.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"public","friends","private"}));page.addView(visibility);
         page.addView(trgConnectUiButton("CREATE",()->{
-            String roomName=name.getText().toString().trim();String mode=String.valueOf(visibility.getSelectedItem());
-            screen.dismiss();trgConnectCreate(roomName,mode);
+            String roomName=name.getText().toString().trim();String mode=String.valueOf(visibility.getSelectedItem()),roomPassword=password.getText().toString();
+            screen.dismiss();trgConnectCreate(roomName,mode,roomPassword);
         }));
         page.addView(trgConnectUiButton("CANCEL",screen::dismiss));
         screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
@@ -3384,16 +3389,17 @@ public final class MainActivity extends Activity {
         TextView title=new TextView(this);title.setText("JOIN ROOM");title.setTextColor(Color.WHITE);
         title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
         EditText id=trgConnectInput("8-character room ID");page.addView(id);
-        page.addView(trgConnectUiButton("JOIN",()->{String roomId=id.getText().toString().trim();screen.dismiss();trgConnectJoin(roomId);}));
+        EditText password=trgConnectInput("Room password (leave blank if none)");password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);page.addView(password);
+        page.addView(trgConnectUiButton("JOIN",()->{String roomId=id.getText().toString().trim(),roomPassword=password.getText().toString();screen.dismiss();trgConnectJoin(roomId,roomPassword);}));
         page.addView(trgConnectUiButton("CANCEL",screen::dismiss));
         screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
     }
 
-    private void trgConnectCreate(String name, String visibility) {
+    private void trgConnectCreate(String name, String visibility, String password) {
         String token = trgConnectToken();
         new Thread(() -> {
             try {
-                JSONObject data = TrgConnectClient.object("name", name.isEmpty() ? "TRG Project" : name, "visibility", visibility);
+                JSONObject data = TrgConnectClient.object("name", name.isEmpty() ? "TRG Project" : name, "visibility", visibility, "password", password == null ? "" : password);
                 JSONObject result = TrgConnectClient.request("POST", "/api/rooms", data, token);
                 String roomId = result.optString("roomId");
                 getPreferences(MODE_PRIVATE).edit().putString("trg_connect_owner_" + roomId, result.optString("ownerToken")).apply();
@@ -3406,14 +3412,17 @@ public final class MainActivity extends Activity {
         }).start();
     }
 
-    private void trgConnectJoin(String id) {
+    private void trgConnectJoin(String id) { trgConnectJoin(id, ""); }
+
+    private void trgConnectJoin(String id, String password) {
         if (id == null || !id.matches("(?i)[A-HJ-NP-Z2-9]{8}")) {
             Toast.makeText(this, "Enter a valid 8-character room ID.", Toast.LENGTH_LONG).show(); return;
         }
         String token = trgConnectToken();
         new Thread(() -> {
             try {
-                JSONObject result = TrgConnectClient.request("POST", "/api/rooms/" + id.toUpperCase(Locale.ROOT) + "/join", new JSONObject(), token);
+                JSONObject joinData = new JSONObject(); joinData.put("password", password == null ? "" : password);
+                JSONObject result = TrgConnectClient.request("POST", "/api/rooms/" + id.toUpperCase(Locale.ROOT) + "/join", joinData, token);
                 runOnUiThread(() -> trgConnectActivateRoom(id.toUpperCase(Locale.ROOT), result));
             } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show()); }
         }).start();
@@ -4054,8 +4063,9 @@ public final class MainActivity extends Activity {
                             JSONObject room=rooms.optJSONObject(i);if(room==null)continue;
                             String id=room.optString("id"),name=room.optString("name","TRG Project");
                             String visibility=room.optString("visibility","private");
-                            list.addView(trgConnectUiButton(name+"\n"+id+"  ·  "+visibility.toUpperCase(Locale.ROOT),()->{
-                                screen.dismiss();trgConnectJoin(id);
+                            String ownerToken=room.optString("ownerToken","");
+                            list.addView(trgConnectUiButton(name+"\n"+id+"  ·  "+visibility.toUpperCase(Locale.ROOT)+(ownerToken.isEmpty()?"":"  ·  OWNER"),()->{
+                                screen.dismiss();if(!ownerToken.isEmpty())trgConnectOwnedRoomActions(room);else trgConnectJoin(id);
                             }));
                         }
                     }
@@ -4070,14 +4080,25 @@ public final class MainActivity extends Activity {
     private void trgConnectOwnedRoomActions(JSONObject room) {
         String id=room.optString("id");
         new AlertDialog.Builder(this).setTitle(room.optString("name"))
-            .setItems(new String[]{"Open room","Invite user","Delete room"},(d,w)->{
+            .setItems(new String[]{"Open room","Invite user","Rename room","Delete room"},(d,w)->{
                 if(w==0)trgConnectJoin(id);
                 else if(w==1)trgConnectInviteDialog(id);
+                else if(w==2)trgConnectRenameRoom(id,room.optString("ownerToken"));
                 else new AlertDialog.Builder(this).setTitle("Delete room permanently?")
                     .setMessage("Only the original owner can delete a room. This permanently deletes its stored project.")
                     .setPositiveButton("DELETE",(x,y)->trgConnectDeleteRoom(id,room.optString("ownerToken")))
                     .setNegativeButton("CANCEL",null).show();
             }).show();
+    }
+
+    private void trgConnectRenameRoom(String id, String ownerToken) {
+        EditText input=trgConnectInput("New room name");
+        new AlertDialog.Builder(this).setTitle("Rename room").setView(input)
+            .setNegativeButton("CANCEL",null).setPositiveButton("SAVE",(d,w)->new Thread(()->{
+                try{TrgConnectClient.request("POST","/api/rooms/"+id+"/admin/rename",TrgConnectClient.object("name",input.getText().toString().trim()),ownerToken);
+                    runOnUiThread(()->{Toast.makeText(this,"Room renamed.",Toast.LENGTH_SHORT).show();trgConnectShowMyRooms();});}
+                catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
+            }).start()).show();
     }
 
     private void trgConnectDeleteRoom(String id, String ownerToken) {
@@ -4139,6 +4160,8 @@ public final class MainActivity extends Activity {
             }
         }
         page.addView(trgConnectUiButton("+  NEW FILE",()->trgConnectProjectPathDialog(screen,true)));
+        page.addView(trgConnectUiButton("↑  SEND FILE TO ROOM",this::trgConnectPickSharedFile));
+        page.addView(trgConnectUiButton("↓  SHARED FILES",this::trgConnectShowSharedFiles));
         page.addView(trgConnectUiButton("+  NEW FOLDER",()->trgConnectProjectPathDialog(screen,false)));
         page.addView(trgConnectUiButton("DELETE PATH",()->{
             if(paths.isEmpty()){Toast.makeText(this,"No project paths to delete.",Toast.LENGTH_SHORT).show();return;}
@@ -4156,6 +4179,45 @@ public final class MainActivity extends Activity {
         page.addView(trgConnectUiButton("CLOSE",screen::dismiss));
         screen.setContentView(page); screen.show();
         if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+    }
+
+    private void trgConnectPickSharedFile() {
+        if(trgConnectRoomId.isEmpty())return;
+        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("*/*");
+        pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(pick,REQUEST_CONNECT_FILE_PICK);
+    }
+
+    private void trgConnectUploadSharedFile(Uri uri) {
+        new Thread(()->{
+            try(InputStream in=getContentResolver().openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                if(in==null)throw new IOException("Could not open the selected file.");byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1){out.write(buffer,0,n);if(out.size()>10*1024*1024)throw new IOException("Files must be 10 MB or smaller.");}
+                byte[] bytes=out.toByteArray();if(bytes.length==0)throw new IOException("The selected file is empty.");String name=getDocumentName(uri);String mime=getContentResolver().getType(uri);if(mime==null)mime="application/octet-stream";
+                JSONObject start=TrgConnectClient.request("POST","/api/rooms/"+trgConnectRoomId+"/files/start",TrgConnectClient.object("name",name,"size",String.valueOf(bytes.length),"contentType",mime),trgConnectParticipantToken);
+                String fileId=start.getString("fileId");int chunkSize=start.optInt("chunkSize",49152),count=start.optInt("chunkCount");
+                for(int i=0;i<count;i++){int from=i*chunkSize,to=Math.min(bytes.length,from+chunkSize);byte[] part=Arrays.copyOfRange(bytes,from,to);JSONObject chunk=new JSONObject();chunk.put("data",Base64.encodeToString(part,Base64.NO_WRAP));TrgConnectClient.request("POST","/api/rooms/"+trgConnectRoomId+"/files/chunk/"+fileId+"/"+i,chunk,trgConnectParticipantToken);}
+                TrgConnectClient.request("POST","/api/rooms/"+trgConnectRoomId+"/files/finish",TrgConnectClient.object("fileId",fileId),trgConnectParticipantToken);
+                runOnUiThread(()->{Toast.makeText(this,"File sent to the room: "+name,Toast.LENGTH_LONG).show();trgConnectShowSharedFiles();});
+            }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"File transfer failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}
+        }).start();
+    }
+
+    private void trgConnectShowSharedFiles() {
+        new Thread(()->{try{JSONObject response=TrgConnectClient.request("GET","/api/rooms/"+trgConnectRoomId+"/files/list",null,trgConnectParticipantToken);JSONArray files=response.optJSONArray("files");runOnUiThread(()->{
+            Dialog dialog=new Dialog(this);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(18),dp(20),dp(18),dp(16));page.setBackgroundColor(Color.rgb(15,11,26));
+            TextView title=new TextView(this);title.setText("SHARED FILES");title.setTextColor(Color.WHITE);title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
+            TextView subtitle=new TextView(this);subtitle.setText("Files shared with everyone in this room · 10 MB maximum per file");subtitle.setTextColor(Color.LTGRAY);subtitle.setPadding(0,dp(6),0,dp(12));page.addView(subtitle);
+            ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+            if(files==null||files.length()==0){TextView empty=new TextView(this);empty.setText("No shared files yet. Use SEND FILE TO ROOM to upload one.");empty.setTextColor(Color.LTGRAY);empty.setPadding(dp(8),dp(18),dp(8),dp(18));list.addView(empty);}else for(int i=0;i<files.length();i++){JSONObject file=files.optJSONObject(i);if(file==null)continue;String fileId=file.optString("id"),fileName=file.optString("name");long size=file.optLong("size");String detail=fileName+"\n"+String.format(Locale.ROOT,"%.1f KB",size/1024.0)+" · "+file.optString("uploadedBy");list.addView(trgConnectUiButton(detail,()->trgConnectSharedFileActions(fileId,fileName)));}
+            page.addView(trgConnectUiButton("SEND ANOTHER FILE",()->{dialog.dismiss();trgConnectPickSharedFile();}));page.addView(trgConnectUiButton("CLOSE",dialog::dismiss));dialog.setContentView(page);dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+        });}catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+    }
+
+    private void trgConnectSharedFileActions(String fileId,String fileName) {
+        new AlertDialog.Builder(this).setTitle(fileName).setItems(new String[]{"Download","Delete"},(d,w)->{if(w==0)trgConnectDownloadSharedFile(fileId,fileName);else new AlertDialog.Builder(this).setTitle("Delete shared file?").setMessage("This removes the file for everyone in the room.").setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(x,y)->new Thread(()->{try{TrgConnectClient.request("POST","/api/rooms/"+trgConnectRoomId+"/files/delete",TrgConnectClient.object("fileId",fileId),trgConnectParticipantToken);runOnUiThread(this::trgConnectShowSharedFiles);}catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show();}).show();
+    }
+
+    private void trgConnectDownloadSharedFile(String fileId,String fileName) {
+        new Thread(()->{try{JSONObject list=TrgConnectClient.request("GET","/api/rooms/"+trgConnectRoomId+"/files/list",null,trgConnectParticipantToken);JSONArray files=list.optJSONArray("files");long size=0;for(int i=0;files!=null&&i<files.length();i++){JSONObject f=files.optJSONObject(i);if(f!=null&&fileId.equals(f.optString("id")))size=f.optLong("size");}if(size<=0||size>10*1024*1024)throw new IOException("File size is invalid.");int count=(int)((size+49151)/49152);ByteArrayOutputStream out=new ByteArrayOutputStream();for(int i=0;i<count;i++){JSONObject chunk=TrgConnectClient.request("GET","/api/rooms/"+trgConnectRoomId+"/files/get/"+fileId+"/"+i,null,trgConnectParticipantToken);out.write(Base64.decode(chunk.getString("data"),Base64.DEFAULT));}byte[] bytes=out.toByteArray();if(bytes.length!=size)throw new IOException("Downloaded file size does not match.");runOnUiThread(()->{trgConnectPendingDownload=bytes;trgConnectPendingDownloadName=fileName;Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);save.addCategory(Intent.CATEGORY_OPENABLE);save.setType("*/*");save.putExtra(Intent.EXTRA_TITLE,fileName);startActivityForResult(save,REQUEST_CONNECT_FILE_SAVE);});}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Download failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
 
     private void trgConnectProjectPathDialog(Dialog parent, boolean createFile) {
@@ -7057,6 +7119,8 @@ public final class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
+        if(requestCode==REQUEST_CONNECT_FILE_PICK){trgConnectUploadSharedFile(uri);return;}
+        if(requestCode==REQUEST_CONNECT_FILE_SAVE){try(OutputStream output=getContentResolver().openOutputStream(uri)){if(output==null)throw new IOException("Could not create the destination file.");output.write(trgConnectPendingDownload);output.flush();Toast.makeText(this,"File downloaded: "+trgConnectPendingDownloadName,Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Could not save file: "+e.getMessage(),Toast.LENGTH_LONG).show();}finally{trgConnectPendingDownload=null;trgConnectPendingDownloadName="download.bin";}return;}
         if (requestCode == REQUEST_BACKGROUND_IMAGE || requestCode == REQUEST_BACKGROUND_VIDEO) {
             try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) {}
             editorBackgroundUri=uri.toString(); editorBackgroundType=requestCode==REQUEST_BACKGROUND_VIDEO?"video":"image";
