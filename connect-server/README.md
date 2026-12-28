@@ -100,3 +100,11 @@ All messaging endpoints require the account bearer token.
 - Subsequent logins require the current six-digit authenticator code in the login body as `totp`.
 - `POST /api/security/2fa/disable` requires the current password and authenticator code.
 - Email addresses can be stored privately on profiles, but email-delivered codes are not enabled. Cloudflare needs a verified sender domain and an Email Sending binding before it can send transactional codes; the Proton address is a recipient, not a sender domain.
+
+
+## Server-driven Connect interface and account IDs
+
+- Account IDs are permanent public identifiers such as `TRG-000001`. Existing accounts are assigned IDs on their next request in original creation-time order; new accounts receive the next sequence. IDs are returned by identity/profile APIs and shown in the admin account list.
+- `GET /api/connect/config` returns the versioned declarative Connect menu and announcement. The Android app downloads this configuration when opening Connect and caches it for offline fallback.
+- Administrators publish configuration with `POST /api/admin/connect-config` and `{ "config": { "announcement": "...", "menu": [...] } }`. Menu actions are restricted to a fixed allowlist in the native app; the server cannot send executable code.
+- Remote menu labels, visibility and announcements can change without an APK update. Changes to native screens or Android capabilities still require an app update. This is the first server-driven UI layer; individual native screens can be migrated progressively.
