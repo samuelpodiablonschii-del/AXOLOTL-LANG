@@ -145,6 +145,7 @@ export class TrgConnectRoom{
   if(Object.keys(users).some(key=>key!==oldKey&&key.normalize("NFKC").toLowerCase()===newKey))return json({error:"That username is already taken."},409);
   const oldName=victim.username;victim.username=newUsername;delete users[oldKey];users[newKey]=victim;await this.ctx.storage.put("users",users);
   const renameValue=value=>typeof value==="string"&&value.toLowerCase()===oldKey?newUsername:value;
+  for(const other of Object.values(users)){other.blocked=(other.blocked||[]).map(renameValue);other.allowed=(other.allowed||[]).map(renameValue);}await this.ctx.storage.put("users",users);
   const renameListObject=async storageKey=>{const source=await this.ctx.storage.get(storageKey)||{},next={};for(const [key,value] of Object.entries(source)){const mappedKey=key.toLowerCase()===oldKey?newKey:key;next[mappedKey]=Array.isArray(value)?value.map(renameValue):value;}await this.ctx.storage.put(storageKey,next);};
   await renameListObject("friends");await renameListObject("roomMemberships");
   const sessionsNow=await this.ctx.storage.get("sessions")||{};for(const session of Object.values(sessionsNow))if((session?.username||"").toLowerCase()===oldKey)session.username=newUsername;await this.ctx.storage.put("sessions",sessionsNow);
@@ -155,7 +156,7 @@ export class TrgConnectRoom{
   const direct=await this.ctx.storage.get("directMessages")||{};for(const list of Object.values(direct))for(const message of list||[]){message.from=renameValue(message.from);message.to=renameValue(message.to);}await this.ctx.storage.put("directMessages",direct);
   const groups=await this.ctx.storage.get("chatGroups")||{};for(const group of Object.values(groups)){group.owner=renameValue(group.owner);group.members=(group.members||[]).map(renameValue);group.admins=(group.admins||[]).map(renameValue);}await this.ctx.storage.put("chatGroups",groups);
   const groupMessages=await this.ctx.storage.get("groupMessages")||{};for(const list of Object.values(groupMessages))for(const message of list||[])message.from=renameValue(message.from);await this.ctx.storage.put("groupMessages",groupMessages);
-  const memberships=await this.ctx.storage.get("roomMemberships")||{},roomIds=new Set([...(owned[newKey]||[]),...(memberships[newKey]||[])].map(x=>x.id));
+  const memberships=await this.ctx.storage.get("roomMemberships")||{},renamedInvites=await this.ctx.storage.get("invitations")||{},roomIds=new Set([...(owned[newKey]||[]),...(memberships[newKey]||[]),...(renamedInvites[newKey]||[])].map(x=>x.id||x.roomId).filter(Boolean));
   for(const id of roomIds){try{const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(id));await stub.fetch("https://room/admin/rename-account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({oldName,newName:newUsername})});}catch{}}
   return json({renamed:true,oldUsername:oldName,username:newUsername,accountId:victim.accountId||""});
  }
