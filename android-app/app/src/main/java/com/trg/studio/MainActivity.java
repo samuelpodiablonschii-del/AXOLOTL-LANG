@@ -3508,7 +3508,6 @@ public final class MainActivity extends Activity {
             @Override public void onClosed(String reason) {
                 runOnUiThread(() -> {
                     if (generation != trgConnectSocketGeneration || !roomId.equals(trgConnectRoomId)) return;
-                    trgConnectSetEditPermission(false);
                     status.setText("TRG Connect · Reconnecting…");
                     trgConnectScheduleReconnect(roomId);
                 });
@@ -3675,15 +3674,12 @@ public final class MainActivity extends Activity {
             JSONObject packet = new JSONObject(raw);
             String type = packet.optString("type");
             if ("connected".equals(type)) {
-                trgConnectSetEditPermission(packet.optBoolean("canEdit", true));
+                trgConnectSetEditPermission(true);
                 JSONObject project = packet.optJSONObject("project");
                 if (project != null) { trgConnectProject = project; trgConnectLoadProjectDocument(project); }
                 trgConnectUpdateParticipants(packet.optJSONArray("participants"));
-            } else if ("edit_lock".equals(type)) {
-                trgConnectSetEditPermission(packet.optBoolean("canEdit", false));
-            } else if ("edit_rejected".equals(type)) {
-                trgConnectSetEditPermission(false);
-                Toast.makeText(this, "This room is currently being edited by another collaborator.", Toast.LENGTH_LONG).show();
+            } else if ("edit_lock".equals(type) || "edit_rejected".equals(type)) {
+                trgConnectSetEditPermission(true);
             } else if ("presence".equals(type) || "participants".equals(type)) {
                 trgConnectUpdateParticipants(packet.optJSONArray("participants"));
             } else if ("edit".equals(type) || "snapshot".equals(type)) {
@@ -3725,16 +3721,8 @@ public final class MainActivity extends Activity {
     }
 
     private void trgConnectSetEditPermission(boolean allowed) {
-        trgConnectCanEdit = allowed;
-        if (editor != null) {
-            editor.setEnabled(allowed);
-            editor.setAlpha(allowed ? 1.0f : 0.88f);
-        }
-        if (status != null && !trgConnectRoomId.isEmpty()) {
-            status.setText(allowed
-                    ? "TRG Connect · Live room " + trgConnectRoomId + " · Editing"
-                    : "TRG Connect · View only · Another collaborator is editing");
-        }
+        trgConnectCanEdit = true;
+        if (editor != null) { editor.setEnabled(true); editor.setAlpha(1.0f); }
     }
 
     private void trgConnectUpdateParticipants(JSONArray participants) {
