@@ -2462,15 +2462,15 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
     if (reason == "missing block") {
         why = "This command opens a block, but its matching closing parenthesis was not found.";
         fix = "End the header with ( and close the body with ) on its own line.";
-        example = "if ready = true (\\n    say \\\"Ready\\\"\\n)";
+        example = "if ready = true (\n    say Ready\n)";
     } else if (reason == "TRG blocks use ( and ); braces are not supported") {
         why = "TRG blocks use parentheses, not C/C++ curly braces.";
         fix = "Replace { with ( and close the block with ) on its own line.";
-        example = "while running = true (\\n    say \\\"Running\\\"\\n)";
+        example = "while running = true (\n    say Running\n)";
     } else if (reason == "end commands are not used") {
         why = "TRG blocks end with a closing parenthesis; there is no end keyword.";
         fix = "Remove end and put ) on its own line at the end of the block.";
-        example = "if ready = true (\\n    say \\\"Ready\\\"\\n)";
+        example = "if ready = true (\n    say Ready\n)";
     } else if (reason == "add global needs a ( ... ) block") {
         why = "Global declarations must be placed inside a parenthesized block.";
         fix = "Put the declarations between an opening ( and a closing ).";
@@ -2501,14 +2501,14 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
             example = nearest + " ...";
         } else fix = "Check the spelling and use a command provided by the loaded TRG libraries.";
     }
-    if (!why.empty()) msg += "\\n  WHY: " + why;
-    if (!fix.empty()) msg += "\\n  FIX: " + fix;
-    if (!example.empty()) msg += "\\n  EXAMPLE:\\n    " + example;
+    if (!why.empty()) msg += "\n  WHY: " + why;
+    if (!fix.empty()) msg += "\n  FIX: " + fix;
+    if (!example.empty()) msg += "\n  EXAMPLE:\n    " + example;
     for (auto frame = trgCallStack.rbegin(); frame != trgCallStack.rend(); ++frame)
-        msg += "\\n  at " + frame->functionName + " (called from line " + std::to_string(frame->callLine) + ")";
+        msg += "\n  at " + frame->functionName + " (called from line " + std::to_string(frame->callLine) + ")";
     ++errorCount;
     if (trgTryDepth > 0) throw TrgScriptException(msg);
-    appendOutput("ERROR " + msg + "\\r\\n");
+    appendOutput("ERROR " + msg + "\r\n");
 }
 
 void reportWarning(std::size_t lineNumber, const std::string& reason, const std::string& part = "") {
