@@ -3157,6 +3157,34 @@ public final class MainActivity extends Activity {
         }).start();
     }
 
+    private void trgConnectViewPublicProfile(String username) {
+        new Thread(() -> {
+            try {
+                JSONObject result=TrgConnectClient.request("GET","/api/profile/view?username="+android.net.Uri.encode(username),null,trgConnectToken());
+                JSONObject profile=result.optJSONObject("profile");
+                runOnUiThread(() -> {
+                    if(profile==null){Toast.makeText(this,"Profile not found.",Toast.LENGTH_LONG).show();return;}
+                    final Dialog screen=new Dialog(this);
+                    LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
+                    page.setPadding(dp(20),dp(22),dp(20),dp(18));page.setBackgroundColor(Color.rgb(15,11,26));
+                    TextView title=new TextView(this);
+                    title.setText(profile.optString("displayName",username)+(profile.optBoolean("admin")?"  🛡 ADMIN":""));
+                    title.setTextColor(Color.WHITE);title.setTextSize(23);title.setTypeface(fixedUiFontBold);page.addView(title);
+                    TextView handle=new TextView(this);handle.setText("@"+profile.optString("username",username));
+                    handle.setTextColor(Color.rgb(180,165,205));handle.setPadding(0,dp(4),0,dp(14));page.addView(handle);
+                    TextView bio=new TextView(this);bio.setText(profile.optString("bio").isEmpty()?"No profile description yet.":profile.optString("bio"));
+                    bio.setTextColor(Color.WHITE);bio.setTextSize(16);bio.setPadding(0,dp(8),0,dp(14));page.addView(bio);
+                    if(!profile.optString("avatarUrl").isEmpty()){
+                        TextView avatar=new TextView(this);avatar.setText("Profile image: "+profile.optString("avatarUrl"));
+                        avatar.setTextColor(Color.rgb(190,160,255));page.addView(avatar);
+                    }
+                    page.addView(trgConnectUiButton("CLOSE",screen::dismiss));
+                    screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+                });
+            }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
+        }).start();
+    }
+
     private void trgConnectShowAdmin() {
         final String token = trgConnectToken();
         new Thread(() -> {
@@ -3800,7 +3828,8 @@ public final class MainActivity extends Activity {
                     } else {
                         for (int i=0;i<friends.length();i++) {
                             final String friend=friends.optString(i);
-                            content.addView(trgConnectUiButton("●  "+friend,()->trgConnectUsernameAction("Manage access for "+friend,"manage")));
+                            content.addView(trgConnectUiButton("PROFILE  ·  "+friend,()->trgConnectViewPublicProfile(friend)));
+                            content.addView(trgConnectUiButton("MANAGE ACCESS  ·  "+friend,()->trgConnectUsernameAction("Manage access for "+friend,"manage")));
                         }
                     }
                     TextView requestsHeader = new TextView(this);
