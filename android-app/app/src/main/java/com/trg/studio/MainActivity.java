@@ -3449,15 +3449,11 @@ public final class MainActivity extends Activity {
         trgConnectProject = joined.optJSONObject("project");
         if (trgConnectProject == null) trgConnectProject = new JSONObject();
         trgConnectLoadProjectDocument(trgConnectProject);
-        boolean hasProjectFile = false;
-        java.util.Iterator<String> projectKeys = trgConnectProject.keys();
-        while (projectKeys.hasNext()) { JSONObject file = trgConnectProject.optJSONObject(projectKeys.next()); if (file != null && "file".equals(file.optString("type"))) { hasProjectFile = true; break; } }
-        final boolean projectWasEmpty = !hasProjectFile;
         status.setText("TRG Connect · Connecting to " + roomId + "...");
-        trgConnectConnectSocket(roomId, projectWasEmpty, true);
+        trgConnectConnectSocket(roomId, true);
     }
 
-    private void trgConnectConnectSocket(String roomId, boolean sendInitialSnapshot, boolean showConnectedToast) {
+    private void trgConnectConnectSocket(String roomId, boolean showConnectedToast) {
         if (roomId == null || roomId.isEmpty() || !roomId.equals(trgConnectRoomId)
                 || trgConnectParticipantToken.isEmpty() || isFinishing() || isDestroyed()) return;
         final int generation = ++trgConnectSocketGeneration;
@@ -3509,7 +3505,7 @@ public final class MainActivity extends Activity {
             trgConnectReconnectRunnable = null;
             if (roomId.equals(trgConnectRoomId) && !trgConnectParticipantToken.isEmpty()
                     && !isFinishing() && !isDestroyed()) {
-                trgConnectConnectSocket(roomId, false, false);
+                trgConnectConnectSocket(roomId, false);
             }
         };
         trgConnectHandler.postDelayed(trgConnectReconnectRunnable, 1800L);
