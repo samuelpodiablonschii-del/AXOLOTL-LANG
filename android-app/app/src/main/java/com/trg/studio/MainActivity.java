@@ -3332,7 +3332,8 @@ public final class MainActivity extends Activity {
                     row.addView(trgConnectUiButton("DELETE ROOM",()->new AlertDialog.Builder(this).setTitle("Delete room "+id+"?")
                         .setMessage("This permanently deletes the room, its shared project files, memberships and invitations.")
                         .setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(d,w)->new Thread(()->{try{
-                            TrgConnectClient.request("POST","/api/admin/room/delete",TrgConnectClient.object("id",id),token);
+                            JSONObject deletion=TrgConnectClient.request("POST","/api/admin/room/delete",TrgConnectClient.object("id",id),token);
+                            if(!deletion.optBoolean("deleted"))throw new IllegalStateException(deletion.optString("error","Server did not confirm room deletion."));
                             runOnUiThread(()->{screen.dismiss();Toast.makeText(this,"Room "+id+" deleted.",Toast.LENGTH_LONG).show();trgConnectAdminRooms();});
                         }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show()));
                     LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(8);list.addView(row,rp);
