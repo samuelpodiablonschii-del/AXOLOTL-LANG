@@ -117,7 +117,7 @@ export class TrgConnectRoom{
   const id=String(d.id||"").trim().toUpperCase(),name=String(d.name||"").trim().slice(0,48);
   if(!/^[A-HJ-NP-Z2-9]{8}$/.test(id)||!name)return json({error:"A valid room ID and a name of 1–48 characters are required."},400);
   const all=await this.ctx.storage.get("allRooms")||{},room=all[id];if(!room)return json({error:"Room not found."},404);
-  const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(id)),changed=await stub.fetch("https://room/admin/rename",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name})});
+  const ownedForRename=await this.ctx.storage.get("ownedRooms")||{};let ownerToken="";for(const items of Object.values(ownedForRename))for(const item of items||[])if(item.id===id)ownerToken=item.ownerToken||"";if(!ownerToken)return json({error:"Room owner credentials are unavailable for this rename."},409);const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(id)),changed=await stub.fetch("https://room/admin/rename",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+ownerToken},body:JSON.stringify({name})});
   if(!changed.ok)return changed;
   room.name=name;all[id]=room;await this.ctx.storage.put("allRooms",all);
   const owned=await this.ctx.storage.get("ownedRooms")||{};for(const key of Object.keys(owned))for(const item of owned[key]||[])if(item.id===id)item.name=name;await this.ctx.storage.put("ownedRooms",owned);
