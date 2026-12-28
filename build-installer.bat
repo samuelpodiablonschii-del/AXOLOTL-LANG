@@ -27,7 +27,7 @@ for %%F in ("TRG-build.exe" "UI-app.exe" "Console-app.exe" "Checker.exe" "TRG-Co
     echo ERROR: Required application was not built: %%~F.
     goto :failed
 )
-for %%F in ("TRG-build.exe" "UI-app.exe" "Console-app.exe" "Checker.exe") do if %%~zF LEQ 0 (
+for %%F in ("TRG-build.exe" "UI-app.exe" "Console-app.exe" "Checker.exe" "TRG-Connect.exe") do if %%~zF LEQ 0 (
     echo ERROR: %%~nxF is empty.
     goto :failed
 )
