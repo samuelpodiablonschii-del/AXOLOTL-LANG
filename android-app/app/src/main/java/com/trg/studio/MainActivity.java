@@ -3825,8 +3825,11 @@ public final class MainActivity extends Activity {
                 final String ownUsername = getPreferences(MODE_PRIVATE).getString("trg_connect_username", "");
                 if(messages!=null) for(int i=0;i<messages.length();i++) {
                     JSONObject existing=messages.optJSONObject(i);
-                    if(existing!=null) seenMessageKeys.add(existing.optString("id",
-                        existing.optString("from","")+"|"+existing.optLong("createdAt")+"|"+existing.optString("text","")));
+                    if(existing!=null) {
+                        String existingKey=existing.optString("id","");
+                        if(existingKey.isEmpty()) existingKey=existing.optString("from","")+"|"+existing.optLong("createdAt")+"|"+existing.optString("text","");
+                        seenMessageKeys.add(existingKey);
+                    }
                 }
                 final Runnable[] chatPoll = new Runnable[1];
                 chatPoll[0] = () -> {
@@ -3841,7 +3844,8 @@ public final class MainActivity extends Activity {
                                     if(item==null) continue;
                                     String sender=item.optString("from","Unknown");
                                     String body=item.optString("text","");
-                                    String key=item.optString("id",sender+"|"+item.optLong("createdAt")+"|"+body);
+                                    String key=item.optString("id","");
+                                    if(key.isEmpty()) key=sender+"|"+item.optLong("createdAt")+"|"+body;
                                     if(!seenMessageKeys.add(key)) continue;
                                     if(sender.equalsIgnoreCase(ownUsername)) continue;
                                     java.text.DateFormat time=java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT);
