@@ -3211,7 +3211,7 @@ public final class MainActivity extends Activity {
                         row.setPadding(dp(10),dp(10),dp(10),dp(10)); row.setBackgroundColor(Color.rgb(35,27,49));
                         TextView details = new TextView(this);
                         String date=created>0?java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(created)):"Unknown";
-                        details.setText(name+"  ·  "+item.optString("accountId","ID pending")+(role.equals("admin")?"  🛡 ADMIN":"")+"\nCreated: "+date+"\nStatus: "+(banned?"BANNED":"Active")+(item.optString("bio").isEmpty()?"":"\n"+item.optString("bio")));
+                        long bannedUntil=item.optLong("bannedUntil",0);String status=banned?(bannedUntil>System.currentTimeMillis()?"TEMPORARILY BANNED UNTIL "+java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(bannedUntil)):"BANNED"):"Active";\n                        details.setText(name+"  ·  "+item.optString("accountId","ID pending")+(role.equals("admin")?"  🛡 ADMIN":"")+"\nCreated: "+date+"\nStatus: "+status+(item.optString("bio").isEmpty()?"":"\n"+item.optString("bio")));
                         details.setTextColor(Color.WHITE); row.addView(details);
                         if(!"samuel".equalsIgnoreCase(name)) {
                             row.addView(trgConnectUiButton("RENAME ACCOUNT",()->trgConnectAdminRenameAccount(name)));
