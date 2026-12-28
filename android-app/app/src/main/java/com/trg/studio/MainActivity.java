@@ -3039,7 +3039,7 @@ public final class MainActivity extends Activity {
                 }
                 JSONObject identity = TrgConnectClient.request("GET", "/api/auth/identity", null, token);
                 admin = identity.optBoolean("admin");
-                prefs.edit().putString("trg_connect_account_id",identity.optString("accountId","")).apply();
+                prefs.edit().putString("trg_connect_account_id",identity.optString("accountId","")).putString("trg_connect_username",identity.optString("username",username)).apply();
                 verified = true;
             } catch (Exception ignored) {}
             prefs.edit().putBoolean("trg_connect_is_admin", admin)
@@ -3213,23 +3213,105 @@ public final class MainActivity extends Activity {
                         String date=created>0?java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(created)):"Unknown";
                         details.setText(name+"  ·  "+item.optString("accountId","ID pending")+(role.equals("admin")?"  🛡 ADMIN":"")+"\nCreated: "+date+"\nStatus: "+(banned?"BANNED":"Active")+(item.optString("bio").isEmpty()?"":"\n"+item.optString("bio")));
                         details.setTextColor(Color.WHITE); row.addView(details);
-                        if(!"samuel".equalsIgnoreCase(name)) row.addView(trgConnectUiButton(banned?"UNBAN ACCOUNT":"BAN ACCOUNT",()->new AlertDialog.Builder(this)
-                            .setTitle(banned?"Unban "+name+"?":"Ban "+name+"?")
-                            .setMessage(banned?"This account will be able to sign in again.":"This revokes the account's sessions and removes its active room memberships.")
-                            .setNegativeButton("CANCEL",null).setPositiveButton("CONFIRM",(d,w)->new Thread(()->{
-                                try { TrgConnectClient.request("POST",banned?"/api/admin/unban":"/api/admin/ban",TrgConnectClient.object("username",name),token);
-                                    runOnUiThread(()->{screen.dismiss();trgConnectShowAdmin();});
-                                } catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
-                            }).start()).show()));
+                        if(!"samuel".equalsIgnoreCase(name)) {
+                            row.addView(trgConnectUiButton("RENAME ACCOUNT",()->trgConnectAdminRenameAccount(name)));
+                            row.addView(trgConnectUiButton("TEMPORARY BAN",()->trgConnectAdminTempBan(name)));
+                            row.addView(trgConnectUiButton(banned?"UNBAN ACCOUNT":"PERMANENT BAN",()->new AlertDialog.Builder(this)
+                                .setTitle(banned?"Unban "+name+"?":"Permanently ban "+name+"?")
+                                .setMessage(banned?"This account will be able to sign in again.":"This permanently blocks sign-in and revokes active room access.")
+                                .setNegativeButton("CANCEL",null).setPositiveButton("CONFIRM",(d,w)->new Thread(()->{
+                                    try { TrgConnectClient.request("POST",banned?"/api/admin/unban":"/api/admin/ban",TrgConnectClient.object("username",name),token);
+                                        runOnUiThread(()->{screen.dismiss();trgConnectShowAdmin();});
+                                    } catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
+                                }).start()).show()));
+                        }
                         LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(8);list.addView(row,rp);
                     }
                     scroll.addView(list); page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+                    page.addView(trgConnectUiButton("ROOM MANAGEMENT",()->{screen.dismiss();trgConnectAdminRooms();}));
                     page.addView(trgConnectUiButton("REMOTE CONNECT UI SETTINGS",()->{screen.dismiss();trgConnectEditRemoteUi();}));
                     page.addView(trgConnectUiButton("CLOSE",screen::dismiss));
                     screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
                 });
             } catch(Exception e) { runOnUiThread(() -> Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show()); }
         }).start();
+    }
+
+    private void trgConnectAdminRenameAccount(String username) {
+        EditText input=trgConnectInput("New username (3–20 characters)");
+        input.setText(username);
+        new AlertDialog.Builder(this).setTitle("RENAME ACCOUNT")
+            .setMessage("The account ID and stored data stay the same. The user will sign in with the new username next time.")
+            .setView(input).setNegativeButton("CANCEL",null).setPositiveButton("RENAME",(d,w)->{
+                String next=input.getText().toString().trim();
+                new Thread(()->{try{
+                    TrgConnectClient.request("POST","/api/admin/rename-account",TrgConnectClient.object("username",username,"newUsername",next),trgConnectToken());
+                    runOnUiThread(()->{Toast.makeText(this,"Account renamed to "+next+".",Toast.LENGTH_LONG).show();trgConnectShowAdmin();});
+                }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+            }).show();
+    }
+
+    private void trgConnectAdminTempBan(String username) {
+        EditText input=trgConnectInput("Duration in hours (1–8760)");
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        new AlertDialog.Builder(this).setTitle("TEMPORARY BAN · "+username)
+            .setMessage("The account will be blocked until the selected duration expires. Active sessions and room access are revoked.")
+            .setView(input).setNegativeButton("CANCEL",null).setPositiveButton("APPLY",(d,w)->{
+                String hours=input.getText().toString().trim();
+                new Thread(()->{try{
+                    TrgConnectClient.request("POST","/api/admin/temp-ban",TrgConnectClient.object("username",username,"hours",hours),trgConnectToken());
+                    runOnUiThread(()->{Toast.makeText(this,"Temporary ban applied to "+username+".",Toast.LENGTH_LONG).show();trgConnectShowAdmin();});
+                }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+            }).show();
+    }
+
+    private void trgConnectAdminRooms() {
+        final String token=trgConnectToken();
+        new Thread(()->{try{
+            JSONObject result=TrgConnectClient.request("GET","/api/admin/rooms",null,token);
+            JSONArray rooms=result.optJSONArray("rooms");
+            runOnUiThread(()->{
+                Dialog screen=new Dialog(this);
+                LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
+                page.setPadding(dp(18),dp(20),dp(18),dp(16));page.setBackgroundColor(Color.rgb(15,11,26));
+                TextView title=new TextView(this);title.setText("🛡 ADMIN · ROOM MANAGEMENT");title.setTextColor(Color.WHITE);
+                title.setTextSize(21);title.setTypeface(fixedUiFontBold);page.addView(title);
+                ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
+                for(int i=0;rooms!=null&&i<rooms.length();i++){
+                    JSONObject room=rooms.optJSONObject(i);if(room==null)continue;
+                    String id=room.optString("id"),name=room.optString("name","TRG Room"),owner=room.optString("owner","Unknown");
+                    LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);
+                    row.setPadding(dp(10),dp(10),dp(10),dp(10));row.setBackgroundColor(Color.rgb(35,27,49));
+                    TextView details=new TextView(this);details.setText(name+"\n"+id+"  ·  "+room.optString("visibility","private").toUpperCase(Locale.ROOT)+"\nOwner: "+owner);
+                    details.setTextColor(Color.WHITE);row.addView(details);
+                    row.addView(trgConnectUiButton("RENAME ROOM",()->trgConnectAdminRenameRoom(id,name,screen)));
+                    row.addView(trgConnectUiButton("DELETE ROOM",()->new AlertDialog.Builder(this).setTitle("Delete room "+id+"?")
+                        .setMessage("This permanently deletes the room, its shared project files, memberships and invitations.")
+                        .setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(d,w)->new Thread(()->{try{
+                            TrgConnectClient.request("POST","/api/admin/room/delete",TrgConnectClient.object("id",id),token);
+                            runOnUiThread(()->{screen.dismiss();Toast.makeText(this,"Room "+id+" deleted.",Toast.LENGTH_LONG).show();trgConnectAdminRooms();});
+                        }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show()));
+                    LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(8);list.addView(row,rp);
+                }
+                if(rooms==null||rooms.length()==0){TextView empty=new TextView(this);empty.setText("No rooms are registered.");empty.setTextColor(Color.LTGRAY);list.addView(empty);}
+                scroll.addView(list);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+                page.addView(trgConnectUiButton("REFRESH",()->{screen.dismiss();trgConnectAdminRooms();}));
+                page.addView(trgConnectUiButton("BACK TO ADMIN",()->{screen.dismiss();trgConnectShowAdmin();}));
+                screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+            });
+        }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+    }
+
+    private void trgConnectAdminRenameRoom(String id,String oldName,Dialog parent) {
+        EditText input=trgConnectInput("New room name (1–48 characters)");input.setText(oldName);
+        new AlertDialog.Builder(this).setTitle("RENAME ROOM").setView(input)
+            .setNegativeButton("CANCEL",null).setPositiveButton("SAVE",(d,w)->{
+                String name=input.getText().toString().trim();
+                new Thread(()->{try{
+                    TrgConnectClient.request("POST","/api/admin/room/rename",TrgConnectClient.object("id",id,"name",name),trgConnectToken());
+                    runOnUiThread(()->{parent.dismiss();Toast.makeText(this,"Room renamed.",Toast.LENGTH_SHORT).show();trgConnectAdminRooms();});
+                }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+            }).show();
     }
 
     private void trgConnectEditRemoteUi() {
