@@ -3012,7 +3012,7 @@ public final class MainActivity extends Activity {
             admin = identity.optBoolean("admin", admin);
         } catch (Exception ignored) {}
         getPreferences(MODE_PRIVATE).edit().putString("trg_connect_token", token)
-            .putString("trg_connect_username", username).putBoolean("trg_connect_is_admin", admin).putBoolean("trg_connect_identity_checked", true).apply();
+            .putString("trg_connect_username", username).putBoolean("trg_connect_is_admin", admin).putBoolean("trg_connect_identity_checked", true).putInt("trg_connect_admin_ui_version", 3).apply();
         final boolean finalAdmin = admin;
         runOnUiThread(() -> {
             status.setText("TRG Connect · Signed in as " + username);
@@ -3042,6 +3042,7 @@ public final class MainActivity extends Activity {
             } catch (Exception ignored) {}
             prefs.edit().putBoolean("trg_connect_is_admin", admin)
                 .putBoolean("trg_connect_identity_checked", verified)
+                .putInt("trg_connect_admin_ui_version", verified ? 3 : prefs.getInt("trg_connect_admin_ui_version", 0))
                 .putBoolean("trg_connect_identity_checking", false).apply();
             runOnUiThread(() -> {
                 if (verified) showTrgConnectRooms();
@@ -3073,7 +3074,12 @@ public final class MainActivity extends Activity {
     }
 
     private void showTrgConnectRooms() {
-        if (!getPreferences(MODE_PRIVATE).getBoolean("trg_connect_identity_checked", false)) {
+        android.content.SharedPreferences connectPrefs = getPreferences(MODE_PRIVATE);
+        if (connectPrefs.getInt("trg_connect_admin_ui_version", 0) < 3) {
+            connectPrefs.edit().putInt("trg_connect_admin_ui_version", 3)
+                .putBoolean("trg_connect_identity_checked", false).apply();
+        }
+        if (!connectPrefs.getBoolean("trg_connect_identity_checked", false)) {
             trgConnectSyncIdentityAndShow();
             return;
         }
