@@ -6324,7 +6324,7 @@ public final class MainActivity extends Activity {
                     executor.execute(() -> {
                         String result = nativeRunEvery(index);
                         runOnUiThread(() -> {
-                            applyState(result);
+                            applyScheduledState(result);
                             if (showingOutput && signature.equals(everyScheduleSignature)
                                     && scheduledEveryTasks.get(index) == this) {
                                 everyHandler.postDelayed(this, interval);
@@ -6941,6 +6941,35 @@ public final class MainActivity extends Activity {
         } catch (JSONException exception) {
             status.setText("Could not read the interpreter result.");
             output.setText("Interpreter response error: " + exception.getMessage());
+        }
+    }
+
+
+    // Scheduled frames arrive frequently (including every 1ms). Do not run
+    // the full terminal update/auto-scroll path for every frame: that queues
+    // hundreds of redundant UI operations per second and can exhaust mobile
+    // memory. Update only the live scene and scheduler metadata here.
+    private void applyScheduledState(String rawState) {
+        try {
+            JSONObject state = new JSONObject(rawState);
+            lastRunState = state;
+            updateEverySchedules(state);
+            PreviewView target = activeProgramPreview;
+            if (target != null) {
+                target.setState(state);
+                target.invalidate();
+            }
+            if (state.optInt("errors") > 0) {
+                String[] lines = state.optString("output").split("\\R");
+                for (String line : lines) {
+                    if (line.startsWith("ERROR")) {
+                        lastRunError = line;
+                        break;
+                    }
+                }
+            }
+        } catch (JSONException exception) {
+            android.util.Log.e("TRGStudio", "Could not apply scheduled frame state", exception);
         }
     }
 
