@@ -4675,16 +4675,16 @@ public final class MainActivity extends Activity {
 
     private void showNativeStudioMenuFallback() {
         final String[] labels = {
-                "RUN PROGRAM", "BACK TO CODE", "LOAD EXAMPLE", "IMPORT FILE",
-                "EXPORT SOURCE", "CREATE TRGPACK",
-                "COMMAND DICTIONARY", "EDITOR SETTINGS", "WORKSPACE MODE SETTINGS",
-                "PROJECT MANAGER", "GIT WORKSPACE", "DEBUG CODE",
+                "RUN PROGRAM", "WORKSPACE MODE SETTINGS", "BACK TO CODE", "LOAD EXAMPLE",
+                "IMPORT FILE", "EXPORT SOURCE", "CREATE TRGPACK", "COMMAND DICTIONARY",
+                "EDITOR SETTINGS", "PROJECT MANAGER", "GIT WORKSPACE", "DEBUG CODE",
                 "COMPILE BYTECODE", "RUN BYTECODE", "CHECK FOR INTERPRETER UPDATES", "RECOVER PREVIOUS CODE"
         };
         final String[] actions = {
-                "run", "code", "example", "import", "export", "package",
-                "dictionary", "settings", "workspace_settings",
-                "project", "git", "debug", "vm_compile", "vm_run", "check_interpreter_updates", "recover_previous_code"
+                "run", "workspace_settings", "code", "example",
+                "import", "export", "package", "dictionary",
+                "settings", "project", "git", "debug",
+                "vm_compile", "vm_run", "check_interpreter_updates", "recover_previous_code"
         };
         Dialog dialog = new Dialog(this);
         studioMenuDialog = dialog;
