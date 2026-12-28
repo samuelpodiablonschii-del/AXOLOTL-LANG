@@ -2,6 +2,13 @@ function equalHash(a,b){if(typeof a!=="string"||typeof b!=="string"||a.length!==
 function usersForChatName(key,users){return users?.[key]?.username||key;}
 const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Cache-Control":"no-store"};
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json; charset=utf-8",...CORS}});
+
+const ADMIN_BOOTSTRAP_CUTOFF=1798422224770;
+function base32Encode(bytes){const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";let bits=0,value=0,out="";for(const b of bytes){value=(value<<8)|b;bits+=8;while(bits>=5){out+=alphabet[(value>>>(bits-5))&31];bits-=5;}}if(bits)out+=alphabet[(value<<(5-bits))&31];return out;}
+function base32Decode(text){const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";let bits=0,value=0,out=[];for(const ch of String(text||"").toUpperCase().replace(/=+$/,"")){const n=alphabet.indexOf(ch);if(n<0)continue;value=(value<<5)|n;bits+=5;if(bits>=8){out.push((value>>>(bits-8))&255);bits-=8;}}return new Uint8Array(out);}
+async function totpCode(secret,step){const key=await crypto.subtle.importKey("raw",base32Decode(secret),{name:"HMAC",hash:"SHA-1"},false,["sign"]);const counter=new Uint8Array(8);let n=BigInt(step);for(let i=7;i>=0;i--){counter[i]=Number(n&255n);n>>=8n;}const mac=new Uint8Array(await crypto.subtle.sign("HMAC",key,counter));const offset=mac[mac.length-1]&15;const value=((mac[offset]&127)<<24)|((mac[offset+1]&255)<<16)|((mac[offset+2]&255)<<8)|(mac[offset+3]&255);return String(value%1000000).padStart(6,"0");}
+async function verifyTotp(secret,code){if(!/^\d{6}$/.test(String(code||"")))return false;const step=Math.floor(Date.now()/30000);for(let drift=-1;drift<=1;drift++)if(await totpCode(secret,step+drift)===String(code))return true;return false;}
+
 const enc=new TextEncoder();
 const PBKDF2_ITERATIONS=100000;
 const rand=n=>{const b=crypto.getRandomValues(new Uint8Array(n));return btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");};
@@ -15,7 +22,10 @@ if(p[0]==="api"&&p[1]==="auth"&&req.method==="POST")return global.fetch(new Requ
 if(p[0]==="api"&&p[1]==="friends")return global.fetch(new Request("https://global/friends/"+p.slice(2).join("/"),req));
 if(p[0]==="api"&&p[1]==="chat")return global.fetch(new Request("https://global/chat/"+p.slice(2).join("/")+u.search,req));
 if(p[0]==="api"&&p[1]==="account"&&p[2]==="delete")return global.fetch(new Request("https://global/account/delete/"+(p[3]||"prepare"),req));
-if(p[0]==="api"&&p[1]==="users")return global.fetch(new Request("https://global/users/"+p.slice(2).join("/"),req));
+if(p[0]==="api"&&p[1]==="users")return global.fetch(new Request("https://global/users/"+p.slice(2).join("/")+u.search,req));
+if(p[0]==="api"&&p[1]==="profile")return global.fetch(new Request("https://global/profile/"+p.slice(2).join("/")+u.search,req));
+if(p[0]==="api"&&p[1]==="security")return global.fetch(new Request("https://global/security/"+p.slice(2).join("/"),req));
+if(p[0]==="api"&&p[1]==="admin")return global.fetch(new Request("https://global/admin/"+p.slice(2).join("/"),req));
 if(p[0]==="api"&&p[1]==="rooms"&&p.length===2&&req.method==="POST"){const d=await body(req),user=await global.fetch("https://global/identity",{headers:{Authorization:"Bearer "+auth(req)}});if(!user.ok)return json({error:"Sign in required"},401);const identity=await user.json(),name=String(d.name||"Room").trim().slice(0,48)||"Room",visibility=["private","friends","public"].includes(d.visibility)?d.visibility:"private",id=roomCode(),ownerToken=rand(32),stub=env.ROOMS.get(env.ROOMS.idFromName(id));const init=await stub.fetch("https://room/init",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,name,visibility,owner:identity.username,ownerToken})});if(!init.ok)return init;await global.fetch("https://global/rooms/add",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+auth(req)},body:JSON.stringify({id,name,visibility,owner:identity.username,ownerToken})});return json({roomId:id,name,visibility,ownerToken},201);}
 if(p[0]==="api"&&p[1]==="invitations"&&req.method==="GET")return global.fetch("https://global/invitations/list",{headers:{Authorization:"Bearer "+auth(req)}});
 if(p[0]==="api"&&p[1]==="invitations"&&p[2]&&req.method==="POST")return global.fetch(new Request("https://global/invitations/"+p[2],req));
@@ -30,8 +40,10 @@ export class TrgConnectRoom{
  constructor(ctx,env){this.ctx=ctx;this.env=env;}
  async fetch(req){const u=new URL(req.url),path=u.pathname.slice(1),d=await body(req);
  if(path==="register"&&req.method==="POST"){const username=String(d.username||"").trim(),password=String(d.password||"");if(!/^[A-Za-z0-9_]{3,20}$/.test(username)||password.length<10||password.length>128)return json({error:"Username must be 3–20 letters, numbers or underscores; password must be at least 10 characters."},400);const users=await this.ctx.storage.get("users")||{};const key=username.toLowerCase();if(users[key])return json({error:"Username already exists"},409);const salt=rand(16),hash=await digest(password,salt);users[key]={username,salt,hash,createdAt:Date.now(),blocked:[],allowed:[]};await this.ctx.storage.put("users",users);return json({username},201);}
- if(path==="login"&&req.method==="POST"){const users=await this.ctx.storage.get("users")||{},u=users[String(d.username||"").toLowerCase()];if(!u||await digest(String(d.password||""),u.salt)!==u.hash)return json({error:"Invalid username or password"},401);const sessions=await this.ctx.storage.get("sessions")||{},token=rand(32);sessions[token]={username:u.username,createdAt:Date.now()};await this.ctx.storage.put("sessions",sessions);return json({username:u.username,token});}
+ if(path==="login"&&req.method==="POST"){const users=await this.ctx.storage.get("users")||{},u=users[String(d.username||"").toLowerCase()];if(!u||await digest(String(d.password||""),u.salt)!==u.hash)return json({error:"Invalid username or password"},401);if(u.banned)return json({error:"This account has been banned. Contact TRG Connect support."},403);if(u.twoFactor?.enabled&&!await verifyTotp(u.twoFactor.secret,d.totp))return json({twoFactorRequired:true,error:"Enter the six-digit code from your authenticator app."});const sessions=await this.ctx.storage.get("sessions")||{},token=rand(32);sessions[token]={username:u.username,createdAt:Date.now()};await this.ctx.storage.put("sessions",sessions);return json({username:u.username,token,admin:u.role==="admin"});}
  const sessions=await this.ctx.storage.get("sessions")||{},token=auth(req),session=sessions[token],username=session?.username;
+ const currentUsers=await this.ctx.storage.get("users")||{},currentUser=username?currentUsers[username.toLowerCase()]:null;
+ if(username&&(!currentUser||currentUser.banned)){delete sessions[token];await this.ctx.storage.put("sessions",sessions);return json({error:"This account is unavailable or banned."},403);}
  if(path==="rooms/canjoin"&&req.method==="POST"){const owner=String(d.owner||"").toLowerCase(),visitor=String(d.username||"").toLowerCase(),users=await this.ctx.storage.get("users")||{},friends=await this.ctx.storage.get("friends")||{},o=users[owner],v=users[visitor];if(!o||!v)return json({allowed:false});if((o.blocked||[]).includes(visitor))return json({allowed:false,reason:"blocked"});if(owner!==visitor&&(o.allowed||[]).length&&!(o.allowed||[]).includes(visitor))return json({allowed:false,reason:"not_whitelisted"});if(d.visibility==="friends"&&owner!==visitor&&!(friends[owner]||[]).includes(visitor))return json({allowed:false,reason:"friends_only"});return json({allowed:true});}
  if(path==="rooms/member/add"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const key=username.toLowerCase(),members=await this.ctx.storage.get("roomMemberships")||{},list=(members[key]||[]).filter(x=>x.id!==d.roomId);list.push({id:d.roomId,participantToken:d.participantToken});members[key]=list;await this.ctx.storage.put("roomMemberships",members);return json({ok:true});}
  if(path==="rooms/add"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const rooms=await this.ctx.storage.get("ownedRooms")||{};rooms[username.toLowerCase()]=[...(rooms[username.toLowerCase()]||[]),{id:d.id,name:d.name,visibility:d.visibility,ownerToken:d.ownerToken}];await this.ctx.storage.put("ownedRooms",rooms);const all=await this.ctx.storage.get("allRooms")||{};all[d.id]={id:d.id,name:d.name,visibility:d.visibility,owner:d.owner,createdAt:Date.now()};await this.ctx.storage.put("allRooms",all);return json({ok:true});}
@@ -41,7 +53,64 @@ export class TrgConnectRoom{
  if(path==="invitations/list"&&req.method==="GET"){if(!username)return json({error:"Sign in required"},401);const invites=await this.ctx.storage.get("invitations")||{};return json({invitations:invites[username.toLowerCase()]||[]});}
  if(path==="invitations/accept"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const id=String(d.roomId||"").toUpperCase(),invites=await this.ctx.storage.get("invitations")||{},list=invites[username.toLowerCase()]||[],item=list.find(x=>x.roomId===id);if(!item)return json({error:"Invitation not found"},404);const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(id)),accepted=await stub.fetch("https://room/invite/accept",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target:username})});if(!accepted.ok)return accepted;invites[username.toLowerCase()]=list.filter(x=>x.roomId!==id);await this.ctx.storage.put("invitations",invites);return json({accepted:true,roomId:id});}
  if(path==="invitations/decline"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const id=String(d.roomId||"").toUpperCase(),invites=await this.ctx.storage.get("invitations")||{};invites[username.toLowerCase()]=(invites[username.toLowerCase()]||[]).filter(x=>x.roomId!==id);await this.ctx.storage.put("invitations",invites);return json({declined:true});}
- if(path==="identity"){if(!username)return json({error:"Sign in required"},401);return json({username});}
+ if(path==="identity"){if(!username)return json({error:"Sign in required"},401);const users=await this.ctx.storage.get("users")||{},user=users[username.toLowerCase()];return json({username,admin:user?.role==="admin",profile:{displayName:user?.displayName||user?.username||username,bio:user?.bio||"",avatarUrl:user?.avatarUrl||""}});}
+ if(path==="admin/bootstrap"&&req.method==="POST"){
+  if(!username||username.toLowerCase()!=="samuel")return json({error:"Administrator bootstrap is restricted."},403);
+  const users=await this.ctx.storage.get("users")||{},user=users[username.toLowerCase()];
+  if(!user||!Number.isFinite(user.createdAt)||user.createdAt>ADMIN_BOOTSTRAP_CUTOFF)return json({error:"This account was not registered before administrator setup."},403);
+  user.role="admin";user.adminGrantedAt=Date.now();await this.ctx.storage.put("users",users);return json({admin:true,username:user.username});
+ }
+ if(path==="admin/users"&&req.method==="GET"){
+  if(!currentUser||currentUser.role!=="admin")return json({error:"Administrator access required."},403);
+  const users=await this.ctx.storage.get("users")||{};
+  return json({users:Object.values(users).map(x=>({username:x.username,createdAt:x.createdAt,banned:!!x.banned,role:x.role==="admin"?"admin":"user",displayName:x.displayName||x.username,bio:x.bio||""})).sort((a,b)=>a.createdAt-b.createdAt)});
+ }
+ if((path==="admin/ban"||path==="admin/unban")&&req.method==="POST"){
+  if(!currentUser||currentUser.role!=="admin")return json({error:"Administrator access required."},403);
+  const target=String(d.username||"").trim().toLowerCase(),users=await this.ctx.storage.get("users")||{},victim=users[target];
+  if(!victim)return json({error:"Account not found."},404);
+  if(target==="samuel")return json({error:"The administrator account cannot be banned."},403);
+  victim.banned=path==="admin/ban";victim.bannedAt=victim.banned?Date.now():0;victim.bannedBy=currentUser.username;
+  await this.ctx.storage.put("users",users);
+  if(victim.banned){
+   const sessionsNow=await this.ctx.storage.get("sessions")||{};for(const k of Object.keys(sessionsNow))if((sessionsNow[k]?.username||"").toLowerCase()===target)delete sessionsNow[k];await this.ctx.storage.put("sessions",sessionsNow);
+   const memberships=await this.ctx.storage.get("roomMemberships")||{};for(const room of memberships[target]||[]){try{const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(room.id));await stub.fetch("https://room/remove-member",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:victim.username,participantToken:room.participantToken})});}catch{}}delete memberships[target];await this.ctx.storage.put("roomMemberships",memberships);
+  }
+  return json({ok:true,username:victim.username,banned:!!victim.banned});
+ }
+ if(path==="profile/view"&&req.method==="GET"){
+  const key=String(new URL(req.url).searchParams.get("username")||username||"").toLowerCase(),users=await this.ctx.storage.get("users")||{},user=users[key];
+  if(!user||user.banned)return json({error:"Profile not found."},404);
+  return json({profile:{username:user.username,displayName:user.displayName||user.username,bio:user.bio||"",avatarUrl:user.avatarUrl||"",createdAt:user.createdAt,admin:user.role==="admin"}});
+ }
+ if(path==="profile/update"&&req.method==="POST"){
+  if(!username)return json({error:"Sign in required."},401);
+  const users=await this.ctx.storage.get("users")||{},user=users[username.toLowerCase()];
+  const displayName=String(d.displayName??user.displayName??user.username).trim().slice(0,32),bio=String(d.bio??user.bio??"").trim().slice(0,240),email=String(d.email??user.email??"").trim().slice(0,254),avatarUrl=String(d.avatarUrl??user.avatarUrl??"").trim().slice(0,500);
+  if(!displayName)return json({error:"Display name cannot be empty."},400);
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"Enter a valid email address."},400);
+  if(avatarUrl&&(!/^https:\/\//i.test(avatarUrl)))return json({error:"Profile image URL must use HTTPS."},400);
+  user.displayName=displayName;user.bio=bio;user.email=email;user.avatarUrl=avatarUrl;await this.ctx.storage.put("users",users);
+  return json({saved:true,profile:{username:user.username,displayName,bio,avatarUrl}});
+ }
+ if(path==="security/2fa/setup"&&req.method==="POST"){
+  if(!username)return json({error:"Sign in required."},401);
+  const users=await this.ctx.storage.get("users")||{},user=users[username.toLowerCase()],secret=base32Encode(crypto.getRandomValues(new Uint8Array(20)));
+  user.twoFactorPending={secret,createdAt:Date.now()};await this.ctx.storage.put("users",users);
+  return json({secret,issuer:"TRG Connect",account:user.username,otpauth:"otpauth://totp/TRG%20Connect:"+encodeURIComponent(user.username)+"?secret="+secret+"&issuer=TRG%20Connect&algorithm=SHA1&digits=6&period=30"});
+ }
+ if(path==="security/2fa/verify"&&req.method==="POST"){
+  if(!username)return json({error:"Sign in required."},401);
+  const users=await this.ctx.storage.get("users")||{},user=users[username.toLowerCase()],pending=user.twoFactorPending;
+  if(!pending||Date.now()-pending.createdAt>600000||!await verifyTotp(pending.secret,d.code))return json({error:"Invalid or expired authenticator code."},403);
+  user.twoFactor={enabled:true,secret:pending.secret,enabledAt:Date.now()};delete user.twoFactorPending;await this.ctx.storage.put("users",users);return json({enabled:true});
+ }
+ if(path==="security/2fa/disable"&&req.method==="POST"){
+  if(!username)return json({error:"Sign in required."},401);
+  const users=await this.ctx.storage.get("users")||{},user=users[username.toLowerCase()];
+  if(!user.twoFactor?.enabled||!equalHash(await digest(String(d.password||""),user.salt),user.hash)||!await verifyTotp(user.twoFactor.secret,d.code))return json({error:"Password or authenticator code is incorrect."},403);
+  delete user.twoFactor;await this.ctx.storage.put("users",users);return json({disabled:true});
+ }
  if(path==="account/delete/prepare"&&req.method==="POST"){
   if(!username)return json({error:"Sign in required"},401);
   const users=await this.ctx.storage.get("users")||{},user=users[username.toLowerCase()],password=String(d.password||"");
