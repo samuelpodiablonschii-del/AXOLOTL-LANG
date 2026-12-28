@@ -23,7 +23,7 @@ if not exist "TRG-build.exe" (
     echo ERROR: TRG-build.exe was not produced by build.bat.
     goto :failed
 )
-for %%F in ("TRG-build.exe" "UI-app.exe" "Console-app.exe" "Checker.exe") do if not exist "%%~F" (
+for %%F in ("TRG-build.exe" "UI-app.exe" "Console-app.exe" "Checker.exe" "TRG-Connect.exe") do if not exist "%%~F" (
     echo ERROR: Required application was not built: %%~F.
     goto :failed
 )
@@ -31,7 +31,7 @@ for %%F in ("TRG-build.exe" "UI-app.exe" "Console-app.exe" "Checker.exe") do if 
     echo ERROR: %%~nxF is empty.
     goto :failed
 )
-for %%F in ("TRG-Example.trg" "2DEditor.trg" "3DEditor.trg" "trg.ico" "README.md" "checker.txt" "TRG-Installer.rc" "TRG-Installer.cpp" "resource.h") do if not exist "%%~F" (
+for %%F in ("TRG-Connect-Windows.cpp" "TRG-Example.trg" "2DEditor.trg" "3DEditor.trg" "trg.ico" "README.md" "checker.txt" "TRG-Installer.rc" "TRG-Installer.cpp" "resource.h") do if not exist "%%~F" (
     echo ERROR: Required installer file is missing: %%~F
     goto :failed
 )
