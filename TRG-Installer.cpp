@@ -130,7 +130,7 @@ void createDesktopShortcut() {
     result = shellLink->SetPath(editorPath.c_str());
     if (SUCCEEDED(result)) result = shellLink->SetWorkingDirectory(installDirectory.c_str());
     if (SUCCEEDED(result)) result = shellLink->SetIconLocation((installDirectory / L"trg.ico").c_str(), 0);
-    if (SUCCEEDED(result)) result = shellLink->SetDescription(L"Open Axolotl Studio");
+    if (SUCCEEDED(result)) result = shellLink->SetDescription(L"Open Phexora Axolotl Studio");
 
     IPersistFile* persistFile = nullptr;
     if (SUCCEEDED(result)) result = shellLink->QueryInterface(IID_IPersistFile,
@@ -294,6 +294,8 @@ void installPackage() {
         writeEmbeddedFile(consoleAppResourceId, consoleAppPath, L"Console-app.exe");
         writeEmbeddedFile(checkerResourceId, checkerPath, L"Checker.exe");
         writeEmbeddedFile(connectResourceId, connectPath, L"TRG-Connect.exe");
+        std::filesystem::copy_file(connectPath, installDirectory / L"Axolotl-Connect.exe", std::filesystem::copy_options::overwrite_existing, error);
+        if (error) throw std::runtime_error("Could not create the Axolotl Connect executable alias.");
         writeEmbeddedFile(rulesResourceId, installDirectory / L"checker.txt", L"checker.txt");
         std::error_code legacyRuntimeError;
         std::filesystem::remove(installDirectory / L"Runtime.exe", legacyRuntimeError);
@@ -476,7 +478,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     }
     try {
         requiredStorage = embeddedSize(editorResourceId) + embeddedSize(editorResourceId) + embeddedSize(uiAppResourceId) +
-            embeddedSize(consoleAppResourceId) + embeddedSize(checkerResourceId) + embeddedSize(connectResourceId) + embeddedSize(rulesResourceId) +
+            embeddedSize(consoleAppResourceId) + embeddedSize(checkerResourceId) + embeddedSize(connectResourceId) + embeddedSize(connectResourceId) + embeddedSize(rulesResourceId) +
             embeddedSize(readmeResourceId) + embeddedSize(iconResourceId) +
             embeddedSize(exampleResourceId) + embeddedSize(editor2DResourceId) +
             embeddedSize(editor3DResourceId) + 4096;
