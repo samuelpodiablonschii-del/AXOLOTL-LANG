@@ -1629,10 +1629,10 @@ bool openSourceDialog(std::filesystem::path& path, HWND owner) {
     OPENFILENAMEW dialog = {};
     dialog.lStructSize = sizeof(dialog);
     dialog.hwndOwner = owner;
-    dialog.lpstrFilter = L"TRG files (*.trg)\0*.trg\0All files (*.*)\0*.*\0";
+    dialog.lpstrFilter = L"Axolotl source (*.axo;*.trg)\0*.axo;*.trg\0All files (*.*)\0*.*\0";
     dialog.lpstrFile = fileName;
     dialog.nMaxFile = static_cast<DWORD>(sizeof(fileName) / sizeof(fileName[0]));
-    dialog.lpstrDefExt = L"trg";
+    dialog.lpstrDefExt = L"axo";
     dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
     if (!GetOpenFileNameW(&dialog)) return false;
     path = std::filesystem::path(fileName);
@@ -1648,10 +1648,10 @@ bool saveSourceDialog(std::filesystem::path& path, HWND owner) {
     OPENFILENAMEW dialog = {};
     dialog.lStructSize = sizeof(dialog);
     dialog.hwndOwner = owner;
-    dialog.lpstrFilter = L"TRG files (*.trg)\0*.trg\0Text files (*.txt)\0*.txt\0All files (*.*)\0*.*\0";
+    dialog.lpstrFilter = L"Axolotl source (*.axo;*.trg)\0*.axo;*.trg\0Text files (*.txt)\0*.txt\0All files (*.*)\0*.*\0";
     dialog.lpstrFile = fileName;
     dialog.nMaxFile = static_cast<DWORD>(sizeof(fileName) / sizeof(fileName[0]));
-    dialog.lpstrDefExt = L"trg";
+    dialog.lpstrDefExt = L"axo";
     dialog.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_OVERWRITEPROMPT;
     if (!GetSaveFileNameW(&dialog)) return false;
     path = std::filesystem::path(fileName);
@@ -1946,10 +1946,10 @@ LRESULT CALLBACK dictionaryWindowProc(HWND window, UINT message, WPARAM wParam, 
 
 void showDesktopDictionary(HWND owner) {
     desktopDictionaryText =
-        L"TRG LANGUAGE REFERENCE\r\n"
+        L"AXOLOTL LANGUAGE REFERENCE\r\n"
         L"=====================\r\n\r\n"
         L"PROGRAM STRUCTURE\r\n"
-        L"  TRG executes source from top to bottom. Commands are case-insensitive.\r\n"
+        L"  Axolotl executes source from top to bottom. Commands are case-insensitive.\r\n"
         L"  // comment\r\n"
         L"  Blocks use parentheses: if score > 0 ( ... )\r\n"
         L"  Libraries are declared at file scope: add (math), add (ui), add (3d)\r\n\r\n"
@@ -2186,9 +2186,9 @@ void showDesktopDictionary(HWND owner) {
         L"  the matching ) stays on its own line at the parent indentation level.\r\n"
         L"  Typing a closing bracket or quote skips over its existing pair.\r\n"
         L"  Select text and type (, \" or ' to wrap the selected text.\r\n"
-        L"  The code editor highlights comments, strings, numbers and TRG commands.\r\n"
-        L"  Build EXE creates a self-contained Windows TRG runtime package.\r\n"
-        L"  Export TRG saves the current source as a .trg file.\r\n"
+        L"  The code editor highlights comments, strings, numbers and Axolotl commands.\r\n"
+        L"  Build EXE creates a self-contained Windows Axolotl runtime package.\r\n"
+        L"  Export .AXO saves the current source as an Axolotl .axo file.\r\n"
         L"  Program output has vertical/horizontal scrollbars; select text and use\r\n"
         L"  Ctrl+C or right-click for Copy, Select All and Clear Output.\r\n"
         L"  ask PROMPT... VARIABLE writes all prompt words before the final variable and accepts the answer in\r\n"
@@ -2258,7 +2258,7 @@ void showDesktopDictionary(HWND owner) {
 void updateEditorWindowTitle() {
     if (!mainWindow) return;
     std::wstring title = L"Axolotl Studio - ";
-    title += currentSourcePath.empty() ? L"Untitled.trg" : currentSourcePath.filename().wstring();
+    title += currentSourcePath.empty() ? L"Untitled.axo" : currentSourcePath.filename().wstring();
     if (editorDirty) title += L" *";
     SetWindowTextW(mainWindow, title.c_str());
 }
@@ -4301,7 +4301,7 @@ std::string httpGet(const std::string& url, std::string& error) {
         return {};
     }
 
-    HINTERNET session = WinHttpOpen(L"TRG/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+    HINTERNET session = WinHttpOpen(L"Axolotl/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                     WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session) { error = "could not open WinHTTP session"; return {}; }
     WinHttpSetTimeouts(session, 5000, 5000, 10000, 10000);
