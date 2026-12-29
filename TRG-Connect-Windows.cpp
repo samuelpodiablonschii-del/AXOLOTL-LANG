@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include "resource.h"
 #include <winhttp.h>
 #include <commctrl.h>
 #include <commdlg.h>
@@ -467,7 +468,10 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR commandLine,int) {
     INITCOMMONCONTROLSEX controls{sizeof(controls),ICC_STANDARD_CLASSES};InitCommonControlsEx(&controls);
     WNDCLASSEXW wc{sizeof(wc)};wc.lpfnWndProc=proc;wc.hInstance=instance;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);
     wc.hbrBackground=CreateSolidBrush(RGB(20,15,30));wc.lpszClassName=L"TRGConnectWindows";
-    wc.hIcon=LoadIconW(nullptr,IDI_APPLICATION);RegisterClassExW(&wc);
+    wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(IDI_AXOLOTL));
+    wc.hIconSm=LoadIconW(instance,MAKEINTRESOURCEW(IDI_AXOLOTL));
+    if(!wc.hIcon) wc.hIcon=LoadIconW(nullptr,IDI_APPLICATION);
+    RegisterClassExW(&wc);
     HWND w=CreateWindowExW(0,wc.lpszClassName,L"Axolotl Connect for Windows",
         WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,1050,760,nullptr,nullptr,instance,nullptr);
     if(!w)return 1;
