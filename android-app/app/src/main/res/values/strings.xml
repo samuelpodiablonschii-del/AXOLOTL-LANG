@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">Bolt Studio</string>
-    <string name="trg_accessibility_description">Allows Bolt programs to perform user-requested taps, swipes and basic accessibility actions after the user explicitly enables the service.</string>
+    <string name="app_name">Axolotl Studio</string>
+    <string name="trg_accessibility_description">Allows Axolotl-LANG programs to perform user-requested taps, swipes and basic accessibility actions after the user explicitly enables the service.</string>
 </resources>
