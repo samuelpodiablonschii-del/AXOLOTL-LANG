@@ -17,7 +17,8 @@ on:
       - "2DEditor.trg"
       - "3DEditor.trg"
       - "resource.h"
-      - "trg.ico"
+      - "tools/generate-studio-icon.cpp"
+      - "android-app/app/src/main/assets/axolotl-icon.svg"
       - ".github/workflows/windows-build.yml"
   workflow_dispatch:
 
@@ -34,6 +35,10 @@ jobs:
       - name: Build TRG Studio
         shell: cmd
         run: |
+          cl.exe /nologo /std:c++17 /EHsc /O2 tools\generate-studio-icon.cpp /Fe:generate-studio-icon.exe
+          if errorlevel 1 exit /b 1
+          generate-studio-icon.exe android-app\app\src\main\assets\axolotl-icon.svg axolotl.ico
+          if errorlevel 1 exit /b 1
           rc.exe /nologo /fo trg-resource.res TRG.rc
           if errorlevel 1 exit /b 1
           cl.exe /nologo /bigobj /std:c++17 /EHsc /O2 /MT TRG.cpp trg-resource.res /link /SUBSYSTEM:WINDOWS comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winmm.lib /OUT:TRG-build.exe
@@ -62,7 +67,7 @@ jobs:
       - name: Build TRG Connect
         shell: cmd
         run: |
-          cl.exe /nologo /std:c++17 /EHsc /O2 /MT /DUNICODE /D_UNICODE TRG-Connect-Windows.cpp /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib shell32.lib user32.lib gdi32.lib /OUT:TRG-Connect.exe
+          cl.exe /nologo /std:c++17 /EHsc /O2 /MT /DUNICODE /D_UNICODE TRG-Connect-Windows.cpp trg-resource.res /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib shell32.lib user32.lib gdi32.lib /OUT:TRG-Connect.exe
           if errorlevel 1 exit /b 1
 
       - name: Build TRG installer
@@ -78,6 +83,35 @@ jobs:
         run: |
           foreach ($file in @("TRG-build.exe", "TRG.exe", "UI-app.exe", "Console-app.exe", "Checker.exe", "TRG-Connect.exe", "TRG-Installer.exe")) {
             if (!(Test-Path $file) -or (Get-Item $file).Length -eq 0) { throw "$file is missing or empty." }
+          }
+      - name: Smoke-test Axolotl UI launch and window lifecycle
+        shell: pwsh
+        run: |
+          $uiSmoke = @"
+          add (ui)
+          text "Axolotl UI smoke test" x 10 y 10 size 8 color #FFFFFF
+          "@
+          Set-Content -Path .\ui-smoke.axo -Value $uiSmoke -Encoding ascii
+          $source = (Resolve-Path .\ui-smoke.axo).Path
+          $process = Start-Process -FilePath ".\UI-app.exe" -ArgumentList ('"' + $source + '"') -PassThru
+          try {
+            if (!$process.WaitForInputIdle(15000)) { throw "Axolotl UI did not become ready within 15 seconds." }
+            $deadline = (Get-Date).AddSeconds(10)
+            $title = ""
+            do {
+              $process.Refresh()
+              if ($process.HasExited) { throw "Axolotl UI exited immediately after launch." }
+              $title = $process.MainWindowTitle
+              if ($title -like "Axolotl App*") { break }
+              Start-Sleep -Milliseconds 200
+            } while ((Get-Date) -lt $deadline)
+            if ($title -notlike "Axolotl App*") { throw "Axolotl UI window was not created. Last title: $title" }
+            if (!$process.CloseMainWindow()) { throw "Axolotl UI did not accept a normal close request." }
+            if (!$process.WaitForExit(5000)) { $process.Kill(); throw "Axolotl UI did not shut down cleanly." }
+            if ($process.ExitCode -ne 0) { throw "Axolotl UI exited with code $($process.ExitCode)." }
+          } finally {
+            $process.Refresh()
+            if (!$process.HasExited) { $process.Kill() }
           }
       - name: Smoke-test Axolotl Connect startup and shutdown
         shell: pwsh
