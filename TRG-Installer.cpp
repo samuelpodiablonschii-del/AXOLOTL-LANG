@@ -235,9 +235,11 @@ void registerTrgFileType() {
 #ifdef TRG_INSTALLER_TEST
     return;
 #else
-    const std::wstring applicationId = L"TRG.SourceFile";
-    setRegistryString(HKEY_LOCAL_MACHINE, L"Software\\Classes\\.trg", L"", applicationId);
-    setRegistryString(HKEY_LOCAL_MACHINE, L"Software\\Classes\\" + applicationId, L"", L"TRG source file");
+    const std::wstring applicationId = L"Axolotl.SourceFile";
+    setRegistryString(HKEY_LOCAL_MACHINE, L"Software\\Classes\\.axo", L"", applicationId);
+    setRegistryString(HKEY_LOCAL_MACHINE, L"Software\\Classes\\.axo", L"", applicationId);
+    setRegistryString(HKEY_CURRENT_USER, L"Software\\Classes\\.trg", L"", applicationId);
+    setRegistryString(HKEY_LOCAL_MACHINE, L"Software\\Classes\\" + applicationId, L"", L"Axolotl-LANG source file");
     setRegistryString(HKEY_LOCAL_MACHINE,
         L"Software\\Classes\\" + applicationId + L"\\DefaultIcon", L"",
         L"\"" + checkerPath.wstring() + L"\",0");
@@ -245,7 +247,7 @@ void registerTrgFileType() {
         L"Software\\Classes\\" + applicationId + L"\\shell\\open\\command", L"",
         L"\"" + checkerPath.wstring() + L"\" \"%1\"");
     setRegistryString(HKEY_LOCAL_MACHINE,
-        L"Software\\Classes\\" + applicationId + L"\\shell\\Edit in TRG\\command", L"",
+        L"Software\\Classes\\" + applicationId + L"\\shell\\Edit in Axolotl\\command", L"",
         L"\"" + editorPath.wstring() + L"\" edit \"%1\"");
 
     // Per-user file associations take precedence over machine-wide classes.
