@@ -1944,7 +1944,7 @@ LRESULT CALLBACK codeEditorWindowProc(HWND control, UINT message, WPARAM wParam,
         }
     }
     const LRESULT result = previousCodeEditorProc ? CallWindowProcW(previousCodeEditorProc, control, message, wParam, lParam) : DefWindowProcW(control, message, wParam, lParam);
-    if (mainWindow && (message == WM_VSCROLL || message == WM_MOUSEWHEEL || message == WM_KEYUP || message == WM_CHAR)) InvalidateRect(mainWindow, &editorGutterRect, FALSE);
+    if (mainWindow && (message == WM_VSCROLL || message == WM_MOUSEWHEEL || message == WM_KEYUP || message == WM_CHAR || message == WM_LBUTTONUP)) InvalidateRect(mainWindow, nullptr, FALSE);
     return result;
 }
 
@@ -20650,7 +20650,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             updateEditorWindowTitle();
             SetTimer(window, 2, 500, nullptr);
             applyEditorSyntaxHighlighting(); updateWindowsAutocomplete();
-            InvalidateRect(window, &editorGutterRect, FALSE);
+            InvalidateRect(window, nullptr, FALSE);
         }
         return 0;
     }
@@ -20683,6 +20683,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 {std::lock_guard<std::mutex> lk(trgStudioDebugMutex);trgStudioDebugStepMode=wParam==VK_F5?0:(wParam==VK_F10?1:(lParam?3:2));trgStudioDebugStepDepth=trgCallStack.size();trgStudioDebugPaused=false;}
                 trgStudioDebugCondition.notify_all();
             }else if(wParam==VK_F5)runEditorSource();
+            InvalidateRect(window, nullptr, FALSE);
         }
         return 0;
     }
