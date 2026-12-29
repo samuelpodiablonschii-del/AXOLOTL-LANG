@@ -30,7 +30,7 @@ Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning
 
 Axolotl's `unit` type accepts measurement literals from the built-in dimensional registry, including length, time, mass, speed, acceleration, temperature, area, volume, digital storage, frequency, angles, mechanics, electricity, chemistry, light, data rates, and ratios. Unit conversion is available through `units convert VALUE FROM_UNIT TO_UNIT RESULT` after `add (units)`, or `unitsx_convert VALUE FROM_UNIT TO_UNIT RESULT` after `add (unitsx)`. Conversions reject incompatible dimensions.
 
-Run `bash tests/build-measurement-units.sh` to compile and execute the standalone C++ unit-registry regression tests. The UI layout parser retains its existing viewport-specific interpretation of `px`, `vw`, `vh`, and `s`.
+Run `bash tests/build-measurement-units.sh` to compile and execute the standalone C++ unit-registry and CSS-layout regression tests. The UI layout parser supports CSS absolute lengths (`px`, `in`, `cm`, `mm`, `Q`, `pt`, `pc`), percentages, the complete physical/logical small/large/dynamic viewport families (`vw`, `vh`, `vmin`, `vmax`, `sv*`, `lv*`, `dv*`, `vi`, `vb`), font-relative units (`em`, `rem`, `ex`, `rex`, `ch`, `rch`, `cap`, `rcap`, `ic`, `ric`, `lh`, `rlh`), container-query units (`cq*`), and the legacy Axolotl `s` unit. Native `sv*`, `lv*`, and `dv*` currently resolve against the live viewport; container-query units use the CSS small-viewport fallback when no explicit query-container context exists. Font-relative units use a 16 CSS-pixel default root font. `fr`, `auto`, `min-content`, `max-content`, and `fit-content` are layout sizing values/keywords, not scalar length units.
 
 ## Easy game library
 
