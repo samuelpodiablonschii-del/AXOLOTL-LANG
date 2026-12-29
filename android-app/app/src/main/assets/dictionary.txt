@@ -470,7 +470,7 @@ TRGVM PORTABLE BYTECODE COMPILER AND RUNTIME
 Build Windows: build-portable-vm.bat (creates TRGVM.exe and runs regression tests).
 Build Linux/SteamOS: bash build-portable-vm.sh (creates ./trgvm and runs the same tests).
 Android NDK builds the same TRG-VM.cpp into libtrg.so; JNI exposes compile/run entry points.
-Compile: TRGVM compile program.trg [-o program.trgb]
+Compile: TRGVM compile program.axo [-o program.trgb]
 Run:     TRGVM run program.trgb
 The compiler emits architecture-neutral, versioned TRGBYTE1 bytecode (.trgb).
 This is compiled bytecode for TRGVM, not a native .exe, ELF, .so, or .dll.
@@ -1457,7 +1457,7 @@ Example:
 // STANDALONE INTERPRETER
 Windows: run build-interpreter.bat to create TRG-interpreter.exe.
 Linux / SteamOS: build-linux.sh or build-steamos.sh also creates
-trg-interpreter. The target runs .trg programs without opening TRG Studio,
+Axolotl interpreter. The target runs .axo and legacy .trg programs without opening Axolotl Studio,
 excludes bundled editor-source assets, and strips unreachable IDE-only
 functions and data during linking.
 
@@ -1498,7 +1498,7 @@ ads hide
 
 **Purchases:** the integration uses Google Play Billing for one-time products (`inapp`) and subscriptions (`subs`). Product IDs must exist in the app's Play Console catalogue. `purchase buy` reports `purchased_unverified` for a completed device-side purchase; this is deliberately not an entitlement grant. Send the returned token from `purchase token PRODUCT_ID RESULT` to a secure backend and verify it with Google Play before unlocking content. Only then acknowledge a non-consumable/subscription purchase with `purchase acknowledge`, or consume a verified consumable with `purchase consume`. `purchase restore` checks currently owned products; it does not prove server-side validity. Test purchases with Play's test environment, not real customer transactions.
 
-The Android monetization bridge is not available in desktop or Linux builds. Build the Android app with the repository's Gradle wrapper to include the Mobile Ads SDK 25.5.0, UMP 4.0.0, and Play Billing 9.2.1. See `examples/android-monetization.trg` for a complete source example.
+The Android monetization bridge is not available in desktop or Linux builds. Build the Android app with the repository's Gradle wrapper to include the Mobile Ads SDK 25.5.0, UMP 4.0.0, and Play Billing 9.2.1. See `examples/android-monetization.axo` for a complete source example.
 
 ## AI library: neural networks, HBL, language models, and tensors
 
