@@ -4604,7 +4604,7 @@ public final class MainActivity extends Activity {
             openDocuments.put(currentDocumentName, source);
         }
         final File sourceFile = new File(getCacheDir(), "axolotl-current.axo");
-        final File bytecodeFile = new File(getCacheDir(), "axolotl-current.axob");
+        final File bytecodeFile = new File(getCacheDir(), "axolotl-current.trgb");
         status.setText(execute ? "Compiling and running bytecode..." : "Compiling bytecode...");
         executor.execute(() -> {
             String result;
