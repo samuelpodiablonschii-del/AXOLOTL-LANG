@@ -1,2 +1,2 @@
 #include "resource.h"
-IDI_TRG ICON "trg.ico"
+IDI_AXOLOTL ICON "axolotl.ico"
