@@ -79,3 +79,19 @@ jobs:
           foreach ($file in @("TRG-build.exe", "TRG.exe", "UI-app.exe", "Console-app.exe", "Checker.exe", "TRG-Connect.exe", "TRG-Installer.exe")) {
             if (!(Test-Path $file) -or (Get-Item $file).Length -eq 0) { throw "$file is missing or empty." }
           }
+      - name: Smoke-test Axolotl Connect startup and shutdown
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath ".\\TRG-Connect.exe" -PassThru
+          try {
+            if (!$process.WaitForInputIdle(10000)) { throw "Axolotl Connect did not become ready within 10 seconds." }
+            Start-Sleep -Milliseconds 500
+            $process.Refresh()
+            if ($process.HasExited) { throw "Axolotl Connect exited immediately after launch." }
+            if (!$process.CloseMainWindow()) { throw "Axolotl Connect did not accept a normal window-close request." }
+            if (!$process.WaitForExit(5000)) { $process.Kill(); throw "Axolotl Connect did not shut down cleanly within 5 seconds." }
+            if ($process.ExitCode -ne 0) { throw "Axolotl Connect exited with code $($process.ExitCode)." }
+          } finally {
+            $process.Refresh()
+            if (!$process.HasExited) { $process.Kill() }
+          }
