@@ -7426,7 +7426,7 @@ public final class MainActivity extends Activity {
             }
         } catch (Exception ignored) {}
         String segment = uri.getLastPathSegment();
-        return segment == null || segment.isEmpty() ? "program.trg" : segment;
+        return segment == null || segment.isEmpty() ? "program.axo" : segment;
     }
 
     private boolean isProjectAsset(String name) {
