@@ -8,7 +8,7 @@ int main(int argc, char** argv) {
     const char* output = argc > 1 ? argv[1] : "android-app/app/src/main/assets/axolotl-icon.svg";
     std::ofstream file(output, std::ios::binary);
     if (!file) {
-        std::cerr << "Cannot write " << output << '\\n';
+        std::cerr << "Cannot write " << output << '\n';
         return 1;
     }
     file << R"SVG(<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
@@ -32,9 +32,9 @@ int main(int argc, char** argv) {
 </svg>
 )SVG";
     if (!file) {
-        std::cerr << "Failed writing " << output << '\\n';
+        std::cerr << "Failed writing " << output << '\n';
         return 1;
     }
-    std::cout << "Generated Axolotl icon: " << output << '\\n';
+    std::cout << "Generated Axolotl icon: " << output << '\n';
     return 0;
 }
