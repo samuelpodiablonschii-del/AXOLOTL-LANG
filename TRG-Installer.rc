@@ -9,11 +9,11 @@
 #define IDR_CONSOLE_APP 208
 #define IDR_CHECKER 209
 
-IDI_TRG ICON "trg.ico"
+IDI_AXOLOTL ICON "axolotl.ico"
 IDR_EDITOR RCDATA "TRG-build.exe"
 IDR_EXAMPLE RCDATA "Axolotl-Example.axo"
 IDR_README RCDATA "README.md"
-IDR_ICON RCDATA "trg.ico"
+IDR_ICON RCDATA "axolotl.ico"
 IDR_2D_EDITOR RCDATA "2DEditor.axo"
 IDR_3D_EDITOR RCDATA "3DEditor.axo"
 IDR_UI_APP RCDATA "UI-app.exe"
