@@ -19,7 +19,7 @@ android {
         versionName providers.gradleProperty("TRG_VERSION_NAME").getOrElse("1.0.2")
 
         ndk {
-            // TRG Studio targets current Android phones/tablets; avoid bundling unused 32-bit and emulator binaries.
+            // Axolotl Studio targets current Android phones/tablets; avoid bundling unused 32-bit and emulator binaries.
             abiFilters "arm64-v8a"
         }
 
@@ -38,7 +38,7 @@ android {
     }
 
     // Optional stable signing for CI update APKs. The key must match the key
-    // used by the currently installed TRG Studio; Android rejects mismatched updates.
+    // used by the currently installed Axolotl Studio; Android rejects mismatched updates.
     def trgUpdateSigningConfigured = System.getenv("TRG_UPDATE_KEYSTORE") &&
             System.getenv("TRG_UPDATE_STORE_PASSWORD") &&
             System.getenv("TRG_UPDATE_KEY_ALIAS") &&
