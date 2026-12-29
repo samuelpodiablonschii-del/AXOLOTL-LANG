@@ -2327,6 +2327,18 @@ bool confirmDiscardEditorChanges(HWND owner) {
                        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
 }
 
+void applyOutputCharacterFormat(HWND control, WPARAM scope) {
+    if (!control || !richEditModule) return;
+    CHARFORMAT2W format = {};
+    format.cbSize = sizeof(format);
+    format.dwMask = CFM_COLOR | CFM_FACE | CFM_SIZE;
+    format.crTextColor = RGB(255, 255, 255);
+    format.yHeight = 180;
+    std::wcsncpy(format.szFaceName, L"Consolas", LF_FACESIZE - 1);
+    format.szFaceName[LF_FACESIZE - 1] = L'\0';
+    SendMessageW(control, EM_SETCHARFORMAT, scope, reinterpret_cast<LPARAM>(&format));
+}
+
 void appendOutput(const std::string& text) {
 #ifdef TRG_TEST_CONSOLE
     std::cout << text;
@@ -2344,8 +2356,13 @@ void appendOutput(const std::string& text) {
     if (outputControl) {
         if (trimmed) {
             SetWindowTextW(outputControl, outputBuffer.c_str());
+            applyOutputCharacterFormat(outputControl, SCF_ALL);
         } else {
             SendMessageW(outputControl, EM_SETSEL, static_cast<WPARAM>(-1), static_cast<LPARAM>(-1));
+            // RichEdit has a separate default insertion format. SCF_ALL alone
+            // only recolours existing text, so explicitly colour new output too.
+            applyOutputCharacterFormat(outputControl, SCF_DEFAULT);
+            applyOutputCharacterFormat(outputControl, SCF_SELECTION);
             SendMessageW(outputControl, EM_REPLACESEL, FALSE, reinterpret_cast<LPARAM>(addition.c_str()));
         }
         SendMessageW(outputControl, EM_SETSEL, static_cast<WPARAM>(-1), static_cast<LPARAM>(-1));
@@ -20482,14 +20499,10 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         if (projectExplorerList) SendMessageW(projectExplorerList,LB_SETITEMHEIGHT,0,scaleForDpi(window,25));
         if (outputControl && richEditModule) {
             SendMessageW(outputControl, EM_SETBKGNDCOLOR, 0, RGB(8, 7, 12));
-            CHARFORMAT2W outputFormat = {};
-            outputFormat.cbSize = sizeof(outputFormat);
-            outputFormat.dwMask = CFM_COLOR | CFM_FACE | CFM_SIZE;
-            outputFormat.crTextColor = RGB(255, 255, 255);
-            outputFormat.yHeight = 180;
-            std::wcsncpy(outputFormat.szFaceName, L"Consolas", LF_FACESIZE - 1);
-            outputFormat.szFaceName[LF_FACESIZE - 1] = L'\0';
-            SendMessageW(outputControl, EM_SETCHARFORMAT, SCF_ALL, reinterpret_cast<LPARAM>(&outputFormat));
+            // Set both the document text and the insertion default so that
+            // output written after window creation cannot fall back to black.
+            applyOutputCharacterFormat(outputControl, SCF_DEFAULT);
+            applyOutputCharacterFormat(outputControl, SCF_ALL);
         }
         if (terminalInputControl && codeEditorFont)
             SendMessageW(terminalInputControl, WM_SETFONT, reinterpret_cast<WPARAM>(codeEditorFont), TRUE);
