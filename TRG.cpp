@@ -21557,7 +21557,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const LONG line=codeEditor?static_cast<LONG>(SendMessageW(codeEditor,EM_LINEFROMCHAR,caret,0))+1:1;
             const LONG lineStart=codeEditor?static_cast<LONG>(SendMessageW(codeEditor,EM_LINEINDEX,line-1,0)):0;
             const LONG column=std::max<LONG>(1,static_cast<LONG>(caret)-lineStart+1);
-            wchar_t statusText[160];swprintf(statusText,160,L"  Axolotl  |  .AXO  |  Ln %ld, Col %ld  |  %ls  |  UTF-8",line,column,editorDirty?L"Modified":L"Ready");
+            const std::wstring activeExtension=currentSourcePath.empty()?L".AXO":currentSourcePath.extension().wstring();wchar_t statusText[160];swprintf(statusText,160,L"  Axolotl  |  %ls  |  Ln %ld, Col %ld  |  %ls  |  UTF-8",activeExtension.c_str(),line,column,editorDirty?L"Modified":L"Ready");
             label(statusText,{scaleForDpi(window,8),height-status,width-scaleForDpi(window,10),height},RGB(255,255,255),9);
             EndPaint(window,&paint);return 0;
         }
