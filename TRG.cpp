@@ -2807,44 +2807,14 @@ bool parseNumber(const std::string& text, double& value) {
     return input && (input >> std::ws).eof();
 }
 
-// UI measurements are stored as viewport percentages. px converts from
-// physical pixels to the selected axis; s explicitly means screen-relative
-// percentage (for example, 10s is one tenth of the relevant screen axis).
+// UI measurements resolve through the shared Axolotl CSS/layout unit engine.
+// Results remain in the legacy 0..100 viewport coordinate system.
 bool parseUiMeasurement(const std::string& source, int axis, double& value) {
-    std::string raw = trim(source);
-    if (raw.empty()) return false;
-    const std::string suffix = lower(raw.substr(raw.size() > 2 ? raw.size() - 2 : 0));
-    if (suffix == "vw" || suffix == "vh") {
-        raw.resize(raw.size() - 2);
-        double amount = 0;
-        if (!parseNumber(raw, amount) || !std::isfinite(amount)) return false;
-        const double width = static_cast<double>(std::max(1, trgScreenWidth));
-        const double height = static_cast<double>(std::max(1, trgScreenHeight));
-        if (suffix == "vw") value = axis == 1 ? amount * width / height : amount;
-        else value = axis == 0 ? amount * height / width : amount;
-        return std::isfinite(value);
-    }
-    if (suffix == "px") {
-        raw.resize(raw.size() - 2);
-        double pixels = 0;
-        if (!parseNumber(raw, pixels)) return false;
-        const double dimension = axis == 0 ? static_cast<double>(std::max(1, trgScreenWidth))
-            : axis == 1 ? static_cast<double>(std::max(1, trgScreenHeight))
-            : static_cast<double>(std::max(1, std::min(trgScreenWidth, trgScreenHeight)));
-        value = pixels * 100.0 / dimension;
-        return std::isfinite(value);
-    }
-    if (!raw.empty() && (raw.back() == 's' || raw.back() == 'S')) {
-        raw.pop_back();
-        if (!parseNumber(raw, value) || !std::isfinite(value)) return false;
-        // Text uses the viewport's shorter axis for pixel sizing, but s is
-        // explicitly a fraction of screen height (10s on a 10 cm-tall screen
-        // therefore represents 1 cm).
-        if (axis == 2) value *= static_cast<double>(std::max(1, trgScreenHeight)) /
-            static_cast<double>(std::max(1, std::min(trgScreenWidth, trgScreenHeight)));
-        return std::isfinite(value);
-    }
-    return parseNumber(raw, value) && std::isfinite(value);
+    return axolotl_units::parse_layout_measurement(
+        source, axis,
+        static_cast<double>(std::max(1, trgScreenWidth)),
+        static_cast<double>(std::max(1, trgScreenHeight)),
+        value);
 }
 
 bool parseDurationMilliseconds(const std::string& source, long long& milliseconds) {
