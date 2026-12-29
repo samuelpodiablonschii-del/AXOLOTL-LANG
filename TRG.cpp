@@ -4833,7 +4833,7 @@ std::vector<std::string> expandSimpleGameSyntax(const std::vector<std::string>& 
 
 void scanLibraries(const std::vector<std::string>& program, LibraryState& libraries) {
     static const std::unordered_set<std::string> uiDisplayCommands = {
-        "text", "button", "block", "rectangle", "circle", "image", "sprite", "gif",
+        "text", "input", "button", "block", "background", "rectangle", "circle", "image", "sprite", "gif",
         "art", "joystick", "animate", "scroll", "particle", "box", "sphere", "camera", "spawn",
         "plane", "3d", "set_text", "set_color", "pixel_buffer"
     };
@@ -22454,14 +22454,15 @@ bool runUi(bool showImmediately = true, bool restoreEditorState = true) {
     Gdiplus::GdiplusStartupInput gdiplusInput;
     Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusInput, nullptr);
     const wchar_t* className = L"TRGMainWindow";
-    WNDCLASSW windowClass = {};
+    WNDCLASSEXW windowClass = {};
+    windowClass.cbSize = sizeof(windowClass);
     windowClass.lpfnWndProc = mainWindowProc;
     windowClass.hInstance = GetModuleHandleW(nullptr);
     windowClass.lpszClassName = className;
     windowClass.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
     windowClass.hIcon = LoadIconW(windowClass.hInstance, MAKEINTRESOURCEW(IDI_AXOLOTL));
     windowClass.hIconSm = LoadIconW(windowClass.hInstance, MAKEINTRESOURCEW(IDI_AXOLOTL));
-    if (!RegisterClassW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
+    if (!RegisterClassExW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
     const int dpi = systemDpi();
     const DWORD windowStyle = WS_OVERLAPPEDWINDOW |
         (showImmediately ? WS_VISIBLE : 0);
