@@ -66,30 +66,78 @@ if register_height != 12px (
     passed = false
 )
 
-if viewport_min != 15vmin ( passed = false )
-if viewport_max != 15vmax ( passed = false )
-if small_width != 15svw ( passed = false )
-if small_height != 15svh ( passed = false )
-if large_width != 15lvw ( passed = false )
-if large_height != 15lvh ( passed = false )
-if dynamic_width != 15dvw ( passed = false )
-if dynamic_height != 15dvh ( passed = false )
-if inline_viewport != 15vi ( passed = false )
-if block_viewport != 15vb ( passed = false )
-if small_inline != 15svi ( passed = false )
-if small_block != 15svb ( passed = false )
-if large_inline != 15lvi ( passed = false )
-if large_block != 15lvb ( passed = false )
-if dynamic_inline != 15dvi ( passed = false )
-if dynamic_block != 15dvb ( passed = false )
-if relative_font != 2em ( passed = false )
-if root_font != 2rem ( passed = false )
-if character_width != 2ch ( passed = false )
-if line_height != 2lh ( passed = false )
-if container_width != 15cqw ( passed = false )
-if container_height != 15cqh ( passed = false )
-if physical_inches != 1in ( passed = false )
-if physical_points != 12pt ( passed = false )
+if viewport_min != 15vmin (
+    passed = false
+)
+if viewport_max != 15vmax (
+    passed = false
+)
+if small_width != 15svw (
+    passed = false
+)
+if small_height != 15svh (
+    passed = false
+)
+if large_width != 15lvw (
+    passed = false
+)
+if large_height != 15lvh (
+    passed = false
+)
+if dynamic_width != 15dvw (
+    passed = false
+)
+if dynamic_height != 15dvh (
+    passed = false
+)
+if inline_viewport != 15vi (
+    passed = false
+)
+if block_viewport != 15vb (
+    passed = false
+)
+if small_inline != 15svi (
+    passed = false
+)
+if small_block != 15svb (
+    passed = false
+)
+if large_inline != 15lvi (
+    passed = false
+)
+if large_block != 15lvb (
+    passed = false
+)
+if dynamic_inline != 15dvi (
+    passed = false
+)
+if dynamic_block != 15dvb (
+    passed = false
+)
+if relative_font != 2em (
+    passed = false
+)
+if root_font != 2rem (
+    passed = false
+)
+if character_width != 2ch (
+    passed = false
+)
+if line_height != 2lh (
+    passed = false
+)
+if container_width != 15cqw (
+    passed = false
+)
+if container_height != 15cqh (
+    passed = false
+)
+if physical_inches != 1in (
+    passed = false
+)
+if physical_points != 12pt (
+    passed = false
+)
 
 if passed = true (
     say "TRG_UNIT_VARIABLES_PASSED"
