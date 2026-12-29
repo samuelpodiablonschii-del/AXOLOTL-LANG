@@ -1,4 +1,4 @@
-# TRG Studio Workspace Mode and Git
+# Axolotl Studio Workspace Mode and Git
 
 Workspace Mode is enabled from **Editor Settings → Workspace Mode**. When enabled, the editor action bar includes a Git shortcut.
 
