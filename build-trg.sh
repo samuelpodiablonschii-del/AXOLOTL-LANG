@@ -171,7 +171,12 @@ printf 'Commit: %s\n' "$(git -C "$SOURCE" rev-parse --short HEAD)"
 printf 'APK: %s\n' "$OUTPUT/Axolotl.apk"
 printf 'Info folder: %s\n' "$OUTPUT/Info"
 printf '\nExported files:\n'
-find "$OUTPUT/Info" -maxdepth 1 -type f -printf '  %f (%k KB)\n' | sort
+for item in "$OUTPUT"/Info/*; do
+    [[ -f "$item" ]] || continue
+    printf '  %s (' "$(basename "$item")"
+    du -h "$item" | awk '{print $1}'
+    printf ')\\n'
+done
 printf '\nAPK size: '
 du -h "$OUTPUT/Axolotl.apk" | awk '{print $1}'
 printf 'Source bundle size: '
