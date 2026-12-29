@@ -136,7 +136,7 @@ void loadFile() {
 }
 bool saveFile() {
     if(g_file.empty()) {
-        wchar_t path[MAX_PATH]=L"program.trg";
+        wchar_t path[MAX_PATH]=L"program.axo";
         OPENFILENAMEW ofn{};ofn.lStructSize=sizeof(ofn);ofn.hwndOwner=g_window;
         ofn.lpstrFilter=L"TRG source (*.trg)\0*.trg\0All files (*.*)\0*.*\0";
         ofn.lpstrFile=path;ofn.nMaxFile=MAX_PATH;ofn.Flags=OFN_OVERWRITEPROMPT|OFN_PATHMUSTEXIST;
@@ -158,7 +158,7 @@ bool sendSocket(const std::string& packet) {
 }
 void sendSnapshot(const char* type) {
     if(g_socketStop) return;
-    std::string path=g_file.empty()?"main.trg":g_file.filename().u8string();
+    std::string path=g_file.empty()?"main.axo":g_file.filename().u8string();
     std::string text=controlText(g_editor);
     std::lock_guard<std::mutex> syncLock(g_syncMutex);
     if(std::string(type)=="edit" && text==g_lastSent) return;
