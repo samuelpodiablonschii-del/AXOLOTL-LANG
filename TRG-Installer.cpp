@@ -421,7 +421,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         }
         const HINSTANCE result = ShellExecuteW(nullptr, L"runas", executable, nullptr, nullptr, SW_SHOWNORMAL);
         if (reinterpret_cast<INT_PTR>(result) <= 32) {
-            MessageBoxW(nullptr, L"Administrator permission is required to install TRG under Program Files.",
+            MessageBoxW(nullptr, L"Administrator permission is required to install Axolotl under Program Files.",
                         L"Axolotl Installer", MB_OK | MB_ICONERROR);
             return 1;
         }
