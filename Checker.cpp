@@ -98,7 +98,7 @@ bool verifySource(const std::filesystem::path& path,const Rules& r,std::wstring&
             if(c=='"' || c=='\''){ if(r.strings){quoted=true;quote=c;} continue; }
             if(c=='/' && i+1<line.size() && line[i+1]=='/') break;
             if(r.noBraces && (c=='{' || c=='}')){
-                error=L"Rule violation at line "+std::to_wstring(lineNo)+L": TRG blocks use parentheses, not curly braces."; return false;
+                error=L"Rule violation at line "+std::to_wstring(lineNo)+L": Axolotl blocks use parentheses, not curly braces."; return false;
             }
             if(r.delimiters){
                 if(c=='(' || c=='[') stack.push_back({c,lineNo});
@@ -138,7 +138,7 @@ bool usesUi(const std::filesystem::path& path){
     while(std::getline(in,line)){if(uiDirective(line))return true;if(allDirective(line))all=true;if(uiCommand(line))display=true;}
     return all&&display;
 }
-void showError(const std::wstring& s){MessageBoxW(nullptr,s.c_str(),L"TRG Rule Checker",MB_OK|MB_ICONERROR);}
+void showError(const std::wstring& s){MessageBoxW(nullptr,s.c_str(),L"Axolotl Source Checker",MB_OK|MB_ICONERROR);}
 struct Search{DWORD pid=0;HWND hwnd=nullptr;};
 BOOL CALLBACK findWindow(HWND w,LPARAM p){
     auto*s=reinterpret_cast<Search*>(p);DWORD pid=0;GetWindowThreadProcessId(w,&pid);
@@ -155,9 +155,9 @@ void showApp(HANDLE h){
 int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int){
     int argc=0;LPWSTR* argv=CommandLineToArgvW(GetCommandLineW(),&argc);
     if(!argv){showError(L"Cannot read command line.");return 1;}
-    if(argc<2||!argv[1]||!*argv[1]){LocalFree(argv);showError(L"Open a .trg file through File Explorer.");return 2;}
+    if(argc<2||!argv[1]||!*argv[1]){LocalFree(argv);showError(L"Open an .axo or legacy .trg file through File Explorer.");return 2;}
     std::error_code ec;std::filesystem::path source=std::filesystem::absolute(argv[1],ec);if(ec)source=argv[1];LocalFree(argv);
-    if(!std::filesystem::is_regular_file(source,ec)||ec){showError(L"Cannot find selected TRG file:\n"+source.wstring());return 1;}
+    if(!std::filesystem::is_regular_file(source,ec)||ec){showError(L"Cannot find selected Axolotl source:\n"+source.wstring());return 1;}
     wchar_t exe[32768]={};DWORD len=GetModuleFileNameW(nullptr,exe,(DWORD)std::size(exe));
     if(!len||len>=std::size(exe)){showError(L"Cannot locate Checker installation folder.");return 1;}
     auto folder=std::filesystem::path(std::wstring(exe,len)).parent_path();
@@ -165,9 +165,9 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int){
     if(!std::filesystem::exists(rulesPath)) rulesPath=source.parent_path()/L"checker.txt";
     Rules rules;std::wstring error;
     if(!loadRules(rulesPath,rules,error)){showError(error);return 3;}
-    if(!verifySource(source,rules,error)){showError(L"TRG CHECK FAILED\n\n"+error+L"\n\nNo program was launched.");return 4;}
+    if(!verifySource(source,rules,error)){showError(L"AXOLOTL CHECK FAILED\n\n"+error+L"\n\nNo program was launched.");return 4;}
     auto app=folder/(usesUi(source)?L"UI-app.exe":L"Console-app.exe");
-    if(!std::filesystem::exists(app)){showError(L"Required TRG application is missing:\n"+app.wstring());return 1;}
+    if(!std::filesystem::exists(app)){showError(L"Required Axolotl application is missing:\n"+app.wstring());return 1;}
     std::wstring params=L"\""+source.wstring()+L"\"";auto cwd=source.parent_path();
     SHELLEXECUTEINFOW launch={};launch.cbSize=sizeof(launch);launch.fMask=SEE_MASK_NOCLOSEPROCESS|SEE_MASK_NOASYNC;
     launch.lpVerb=L"open";launch.lpFile=app.c_str();launch.lpParameters=params.c_str();launch.lpDirectory=cwd.c_str();launch.nShow=SW_SHOWNORMAL;
