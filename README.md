@@ -100,19 +100,19 @@ Run `build-game-engine.bat` on Windows or `bash build-game-engine.sh` on Linux/S
 
 ## Build and run
 
-For the dependency-free console VM on Linux, run `bash build-portable-vm.sh`; on Windows, run `build-portable-vm.bat`. These build the TRGVM executable and run its regression tests without SDL or Qt. For the graphical Linux runtime and Studio, run `bash build-linux.sh`; it builds/tests TRGVM first, then builds the optional SDL2 desktop apps when SDL2 and SDL2_ttf development packages are installed. Install those packages with `sudo apt install build-essential pkg-config libsdl2-dev libsdl2-ttf-dev fonts-dejavu-core`. The graphical build creates `libtrg.so` and `trg-linux`; keep them together. Run a program with `./trg-linux program.axo`. For Steam Deck / SteamOS, use [`STEAMOS.md`](STEAMOS.md), run `./build-steamos.sh`, then `./install-steamos.sh` from Desktop Mode. This creates a native x86-64 ELF build and adds TRG Studio to the application menu and Desktop.
+For the dependency-free console VM on Linux, run `bash build-portable-vm.sh`; on Windows, run `build-portable-vm.bat`. These build the TRGVM executable and run its regression tests without SDL or Qt. For the graphical Linux runtime and Studio, run `bash build-linux.sh`; it builds/tests TRGVM first, then builds the optional SDL2 desktop apps when SDL2 and SDL2_ttf development packages are installed. Install those packages with `sudo apt install build-essential pkg-config libsdl2-dev libsdl2-ttf-dev fonts-dejavu-core`. The graphical build creates `libtrg.so` and `trg-linux`; keep them together. Run a program with `./trg-linux program.axo`. For Steam Deck / SteamOS, use [`STEAMOS.md`](STEAMOS.md), run `./build-steamos.sh`, then `./install-steamos.sh` from Desktop Mode. This creates a native x86-64 ELF build and adds Axolotl Studio to the application menu and Desktop.
 
 Linux graphical programs open a native SDL2 window. The renderer supports 2D blocks and circles, text, buttons with executable TRG bodies, pixel buffers, BMP sprites, resize handling, pointer variables, repeating tasks, and physics updates. Buttons run their existing TRG code in the interpreter. The Linux renderer is independent of the Win32 renderer.
 
-Linux now includes a native TRG Studio source editor. Run `./trg-linux` or `./trg-linux --studio` to open it; use `./trg-linux edit path/to/file.axo` to open a source file directly. Studio provides a resizable dark-purple workspace, syntax-coloured source view with line numbers, keyboard editing, automatic indentation, clipboard shortcuts, undo/redo, open/save/save-as path prompts, an output panel, and F5 Run. A **2D Scene** toolbar action launches the built-in TRG 2D visual editor. Linux Studio supports F9 line breakpoints, F5 run/continue, F10 step over, F11 step into, Shift+F11 step out, and Ctrl+Space/Tab autocomplete. The runtime renderer draws TRG 3D boxes, spheres, and thin planes with rotation, face shading, depth ordering, and a ground grid; 3D objects render behind the 2D UI. Running code opens its SDL2 application preview; closing the preview returns to the editor. `.axo` files launch as Axolotl-LANG programs when double-clicked; legacy `.trg` files remain supported.
+Linux now includes a native Axolotl Studio source editor. Run `./trg-linux` or `./trg-linux --studio` to open it; use `./trg-linux edit path/to/file.axo` to open a source file directly. Studio provides a resizable dark-purple workspace, syntax-coloured source view with line numbers, keyboard editing, automatic indentation, clipboard shortcuts, undo/redo, open/save/save-as path prompts, an output panel, and F5 Run. A **2D Scene** toolbar action launches the built-in TRG 2D visual editor. Linux Studio supports F9 line breakpoints, F5 run/continue, F10 step over, F11 step into, Shift+F11 step out, and Ctrl+Space/Tab autocomplete. The runtime renderer draws TRG 3D boxes, spheres, and thin planes with rotation, face shading, depth ordering, and a ground grid; 3D objects render behind the 2D UI. Running code opens its SDL2 application preview; closing the preview returns to the editor. `.axo` files launch as Axolotl-LANG programs when double-clicked; legacy `.trg` files remain supported.
 
 The Linux-only library is enabled with `add (linux)`. It provides `linux info RESULT`, `linux home RESULT`, `linux user RESULT`, `linux cwd RESULT`, `linux temp RESULT`, `linux exists PATH RESULT`, and `linux open PATH_OR_URL`.
 
 To register `.axo` double-click launching, run `bash install-linux.sh` after building. The installer registers the `text/x-axolotl` MIME type and associates `.axo` files with Axolotl-LANG, while retaining `.trg` as a legacy alias. It also adds **Edit in Axolotl** and a separate Axolotl Studio application launcher. The source-file default action opens a terminal so text programs and inline `ask` input remain usable; graphical programs also open their SDL2 window.
 
-Run `build.bat` from the repository root to build the Windows desktop applications. The primary editor is `Axolotl.exe`; `TRG.exe` is also emitted as a legacy compatibility alias. It supports MinGW-w64 or MSVC from a Visual Studio Developer Command Prompt. It creates `Axolotl.exe` (the primary editor), `TRG.exe` (legacy alias), `UI-app.exe`, `Console-app.exe`, `Checker.exe`, `TRG-interpreter.exe`, `TRGVM.exe`, and `TRG-Connect.exe` (legacy filename for Axolotl Connect). The two app executables are compiled as separate UI and terminal launch modes. Axolotl Studio includes an **Axolotl Connect** toolbar action that opens the native Windows Connect client with the current source file.
+Run `build.bat` from the repository root to build the Windows desktop applications. The primary editor is `Axolotl.exe`; `TRG.exe` is also emitted as a legacy compatibility alias. It supports MinGW-w64 or MSVC from a Visual Studio Developer Command Prompt. It creates `Axolotl.exe` (the primary editor), `TRG.exe` (legacy alias), `UI-app.exe`, `Console-app.exe`, `Checker.exe`, `TRG-interpreter.exe`, `TRGVM.exe`, and `Axolotl-Connect.exe` (primary client) and `TRG-Connect.exe` (legacy alias). The two app executables are compiled as separate UI and terminal launch modes. Axolotl Studio includes an **Axolotl Connect** toolbar action that opens the native Windows Connect client with the current source file.
 
-Run `build-installer.bat` to build the applications and create `Axolotl-Installer.exe` in one step. `TRG-Installer.exe` is retained as a legacy installer filename. The installer embeds Checker, both app executables, TRG Studio, the native TRG Connect client, the purple icon, README, and the interactive example. It installs under `C:\Program Files\TRG Code`, registers `.axo` files to open with `Checker.exe`, retains `.trg` as a legacy alias, and adds **Edit in Axolotl** to the right-click menu. The Desktop shortcut opens Axolotl Studio; the example file is placed on the Desktop and launches through Checker. Existing Desktop files are preserved, and the installer does not download anything from the internet.
+Run `build-installer.bat` to build the applications and create `Axolotl-Installer.exe` in one step. `TRG-Installer.exe` is retained as a legacy installer filename. The installer embeds Checker, both app executables, Axolotl Studio, the native Axolotl Connect client, the purple icon, README, and the interactive example. It installs under `C:\Program Files\TRG Code`, registers `.axo` files to open with `Checker.exe`, retains `.trg` as a legacy alias, and adds **Edit in Axolotl** to the right-click menu. The Desktop shortcut opens Axolotl Studio; the example file is placed on the Desktop and launches through Checker. Existing Desktop files are preserved, and the installer does not download anything from the internet.
 
 ## Rule-driven source checker
 
@@ -124,7 +124,7 @@ When an `.axo` file (or legacy `.trg` file) is opened, `Checker.exe` reads the s
 
 The Windows desktop editor has **Open**, **Save**, **Run**, **Preview**, **New**, **Compile**, **Export .AXO**, **Dictionary**, **2D Editor**, and **3D Engine** buttons. The built-in visual editors are embedded in the TRG runtime, so opening them does not replace the current source tab or appear as a separate `.axo` document. The editor uses the purple Axolotl theme, a Consolas code editor, syntax highlighting for commands, strings, numbers, comments, and colours, automatic bracket pairing, and four-space block indentation. **Axolotl Connect** is a separate native Win32 client built with the Windows SDK and WinHTTP; it supports account registration/sign-in (including optional authenticator codes), room discovery/creation/joining, private-room passwords, owner room renaming, live WebSocket synchronisation of the active `.axo` file, and sending individual files (up to 48 KiB) to room members. When launched from Studio, the Windows client opens the active source file and Studio watches for remote disk changes, reloading automatically when there are no unsaved editor changes. The first Windows Connect milestone syncs one active source file per room; multi-file project navigation, presence/cursors, messaging, friend management, profile editing, and the full administration interface are not yet ported. **Compile** saves the active source and packages the TRG runtime plus program into a standalone `.exe` beside it; this is an interpreter package, not native machine-code compilation. **Export .AXO** saves a copy of the current source as an Axolotl-LANG source file. **Dictionary** opens a scrollable, selectable language reference. The output pane is a scrollable, selectable terminal that follows new output automatically; TRG `ask` prompts use its inline input field instead of a separate dialog.
 
-The desktop **3D Engine** opens its embedded native workspace directly in TRG Studio. Its Roblox Studio-inspired desktop layout has a TRG Engine title bar and Home/Model/Terrain/View/Plugins tabs, a tool ribbon, left Explorer, central perspective viewport with an XYZ orientation gizmo, right Properties inspector, bottom Toolbox/Assets dock, and Output terminal. The ribbon provides Select, Move, Rotate, Scale, Part, Sphere, Camera, Spawn, Plane, Play preview, Stop, Save, and Load. Assets can be clicked or dragged into the viewport. Select objects in the Explorer or viewport; right-drag to orbit, use the mouse wheel to zoom, use **W/A/S/D** to move the camera, **Q/E** to move vertically, and the arrow keys to look around. Click a Properties row to edit the object's name, absolute position, rotation, size, material color, texture, or visibility. Right-click an object for rename, duplicate, delete, texture, focus, and transform actions. Scene files use the versioned `.trgscene` format. The renderer is a TRG-native primitive editor, not full Unity, Unreal, or Roblox Studio feature parity.
+The desktop **3D Engine** opens its embedded native workspace directly in Axolotl Studio. Its Roblox Studio-inspired desktop layout has a TRG Engine title bar and Home/Model/Terrain/View/Plugins tabs, a tool ribbon, left Explorer, central perspective viewport with an XYZ orientation gizmo, right Properties inspector, bottom Toolbox/Assets dock, and Output terminal. The ribbon provides Select, Move, Rotate, Scale, Part, Sphere, Camera, Spawn, Plane, Play preview, Stop, Save, and Load. Assets can be clicked or dragged into the viewport. Select objects in the Explorer or viewport; right-drag to orbit, use the mouse wheel to zoom, use **W/A/S/D** to move the camera, **Q/E** to move vertically, and the arrow keys to look around. Click a Properties row to edit the object's name, absolute position, rotation, size, material color, texture, or visibility. Right-click an object for rename, duplicate, delete, texture, focus, and transform actions. Scene files use the versioned `.trgscene` format. The renderer is a TRG-native primitive editor, not full Unity, Unreal, or Roblox Studio feature parity.
 
 After installation, double-click an `.axo` file to open it with Axolotl-LANG. Legacy `.trg` files remain supported. Before installation, drag a file onto the app or click **Open .axo**. TRG displays output and errors in its window and stays open until you close it. `ask` opens an input dialog. You can also run a file from a command prompt:
 
@@ -187,9 +187,9 @@ cd android-app
 gradlew.bat assembleDebug
 ```
 
-The APK is written to `android-app\\app\\build\\outputs\\apk\\debug\\app-debug.apk`. TRG Studio's editor toolbar and file tabs are drawn by the C++ TRG UI renderer from `android-app\\app\\src\\main\\assets\\StudioChrome.axo` and use the reusable `add (style)` library. The toolbar provides menu/run, new, undo/redo, open/save, project, delete, format, theme, and breakpoint actions; file tabs are generated from the open-document list and support switching, closing, and long-press file actions. The workspace menu remains a TRG UI program in `StudioMenu.axo` / `StudioMenuMobile.axo`. The editor fills the main screen with line numbers. Choose **Run** from the menu to switch to a full-screen output view; reopen the same menu and choose **Back to code** to return. Android Java still hosts the native multiline code editor/IME, terminal text and `ask` input controls, status text, and operating-system integrations such as document pickers and lifecycle. It no longer constructs the Studio toolbar or file-tab visuals; those are TRG-rendered.
+The APK is written to `android-app\\app\\build\\outputs\\apk\\debug\\app-debug.apk`. Axolotl Studio's editor toolbar and file tabs are drawn by the C++ TRG UI renderer from `android-app\\app\\src\\main\\assets\\StudioChrome.axo` and use the reusable `add (style)` library. The toolbar provides menu/run, new, undo/redo, open/save, project, delete, format, theme, and breakpoint actions; file tabs are generated from the open-document list and support switching, closing, and long-press file actions. The workspace menu remains a TRG UI program in `StudioMenu.axo` / `StudioMenuMobile.axo`. The editor fills the main screen with line numbers. Choose **Run** from the menu to switch to a full-screen output view; reopen the same menu and choose **Back to code** to return. Android Java still hosts the native multiline code editor/IME, terminal text and `ask` input controls, status text, and operating-system integrations such as document pickers and lifecycle. It no longer constructs the Studio toolbar or file-tab visuals; those are TRG-rendered.
 
-**Package .trgpack** saves the current source and a short readme in an importable archive. It is not a standalone native executable, an APK compiler, or machine-code compilation; open the package in TRG Studio to edit or run it. Android keyboard/controller controls and Windows-only features are not available in this mobile runtime.
+**Package .trgpack** saves the current source and a short readme in an importable archive. It is not a standalone native executable, an APK compiler, or machine-code compilation; open the package in Axolotl Studio to edit or run it. Android keyboard/controller controls and Windows-only features are not available in this mobile runtime.
 
 ### Android editor workspace
 
@@ -214,7 +214,7 @@ The background defaults to opaque white, spans the full 100-by-100 UI canvas, an
 UI text labels can be declared inside `add (ui)`:
 
 ```text
-text "TRG Studio" x 8 y 10 size 8 color #FFFFFF
+text "Axolotl Studio" x 8 y 10 size 8 color #FFFFFF
 ```
 
 ### Orientation, screen dimensions, and automatic image sizing
@@ -607,7 +607,7 @@ add (all)
 
 ### Files library
 
-The files library works in the desktop runtime and in the Android app. On desktop, paths are relative to the TRG project folder. On Android, the native runtime sets the project folder to TRG Studio's private app storage, so scripts can read and write their own project files without requesting broad storage access. Use Studio's Import/Export document actions to bring files into or out of that app folder. Paths are kept inside the project folder.
+The files library works in the desktop runtime and in the Android app. On desktop, paths are relative to the TRG project folder. On Android, the native runtime sets the project folder to Axolotl Studio's private app storage, so scripts can read and write their own project files without requesting broad storage access. Use Studio's Import/Export document actions to bring files into or out of that app folder. Paths are kept inside the project folder.
 
 \`\`\`text
 add (files)
@@ -877,7 +877,7 @@ TRG Web is a simple, responsive website builder. Use short commands such as `pag
 ```text
 add (web)
 
-page "TRG Studio"
+page "Axolotl Studio"
 theme dark
 description "A website built with TRG."
 
@@ -964,7 +964,7 @@ add (animation)
 animate style x +10 y +10 fps 60 time 2s
 ```
 
-The name declared on a block, button, or sprite is a handle you can use on later lines. For example, `style y +10` moves the named UI item down by 10 percentage points; `style x 25` sets its x position. Use `edges round` or `edges square` on blocks and buttons. A sprite file must be in the project folder; Android users can import the image into TRG Studio first.
+The name declared on a block, button, or sprite is a handle you can use on later lines. For example, `style y +10` moves the named UI item down by 10 percentage points; `style x 25` sets its x position. Use `edges round` or `edges square` on blocks and buttons. A sprite file must be in the project folder; Android users can import the image into Axolotl Studio first.
 
 ### Easy library
 
@@ -1296,7 +1296,7 @@ The native C++17 runner builds a separate console-mode test executable from `TRG
 
 ## Android library
 
-Use `add (android)` in Android TRG Studio to enable the JNI-backed Android library.
+Use `add (android)` in Android Axolotl Studio to enable the JNI-backed Android library.
 
 ```trg
 add (android)
@@ -1314,7 +1314,7 @@ say device
 say "Battery:" battery
 ```
 
-Commands: `android_apps`, `android_installed PACKAGE RESULT`, `android_open PACKAGE`, `android_uninstall PACKAGE`, `android_install`, `android_settings PACKAGE`, `android_manage PACKAGE`, `android_notification TITLE MESSAGE`, `android_popup TITLE MESSAGE`, `android_text MESSAGE`, `android_monitor`, `android_foreground RESULT`, `android_events RESULT`, `android_device RESULT`, `android_battery RESULT`, and `android_close` / `android_terminate` (closes TRG Studio itself).
+Commands: `android_apps`, `android_installed PACKAGE RESULT`, `android_open PACKAGE`, `android_uninstall PACKAGE`, `android_install`, `android_settings PACKAGE`, `android_manage PACKAGE`, `android_notification TITLE MESSAGE`, `android_popup TITLE MESSAGE`, `android_text MESSAGE`, `android_monitor`, `android_foreground RESULT`, `android_events RESULT`, `android_device RESULT`, `android_battery RESULT`, and `android_close` / `android_terminate` (closes Axolotl Studio itself).
 
 App installation and removal always use Android's system picker, installer, or uninstaller and require user confirmation. `android_monitor` opens Usage Access settings; foreground history and recent events are available only after the user grants that special access. Ordinary Android apps cannot silently force-stop other apps or inject touches into unrelated apps. App discovery is limited to launcher-visible packages.
 
