@@ -1,8 +1,8 @@
 #pragma once
 
-// Built-in TRG Studio visual editors. Compiled into mobile and desktop builds.
+// Built-in Axolotl Studio visual editors. Compiled into mobile and desktop builds.
 namespace trg_builtin {
-inline constexpr const char* editor2D = R"TRGEDITOR2D(// TRG Studio — 2D scene editor
+inline constexpr const char* editor2D = R"TRGEDITOR2D(// Axolotl Studio — 2D scene editor
 // A canvas-first editor with a compact tool rail and an object inspector.
 add (ui)
 
@@ -225,7 +225,7 @@ get objects selectedIndex selectedName
 set_text object_label selectedName
 set_text object_count objectCount
 )TRGEDITOR2D";
-inline constexpr const char* editor3D = R"TRGEDITOR3D(// TRG Studio — mobile 3D editor, styled after the supplied reference
+inline constexpr const char* editor3D = R"TRGEDITOR3D(// Axolotl Studio — desktop and mobile 3D editor, styled after the supplied reference
 add (ui)
 add (3d)
 
