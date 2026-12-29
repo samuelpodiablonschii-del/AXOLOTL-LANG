@@ -949,6 +949,7 @@ Supported dimensions and suffixes:
   Light: lm, lx, cd, nit
   Data rates: bps, Kbps, Mbps, Gbps, Tbps
   Ratios: %, ppm, ppb, ppt
+Autocomplete suffixes: mm, cm, m, km, um, µm, nm, in, ft, yd, mi, px, dp, sp, vw, vh, dpi, ns, us, µs, ms, s, sec, min, h, hr, day, week, month, year, yr, ug, µg, mg, g, kg, t, lb, oz, mps, kmh, mph, knot, fps, mps2, gforce, C, F, K, degC, degF, mm2, cm2, m2, km2, ha, acre, ml, l, m3, cm3, gal, floz, bit, b, B, byte, KB, MB, GB, TB, KiB, MiB, GiB, TiB, Hz, kHz, MHz, GHz, THz, deg, rad, turn, arcmin, arcsec, N, kN, J, kJ, W, kW, MW, Pa, kPa, bar, atm, V, A, ohm, Ω, Coulomb, farad, mol, mmol, M, pH, lm, lx, cd, nit, bps, Kbps, Mbps, Gbps, Tbps, ppm, ppb, ppt
 
 Unit spelling is case-sensitive where SI symbols differ (for example B/bit,
 m/M, C/Coulomb, and degC). Use units convert VALUE FROM_UNIT TO_UNIT RESULT
