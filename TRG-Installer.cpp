@@ -93,7 +93,7 @@ std::filesystem::path desktopExamplePath(const std::filesystem::path& desktop) {
         return candidate;
     }
     for (unsigned suffix = 1; suffix <= 9999; ++suffix) {
-        candidate = desktop / (L"Axolotl-Example (Phexora " + std::to_wstring(suffix) + L").trg");
+        candidate = desktop / (L"Axolotl-Example (Phexora " + std::to_wstring(suffix) + L").axo");
         if (!std::filesystem::exists(candidate, error)) {
             if (error) throw std::runtime_error("Could not choose a Desktop example filename.");
             return candidate;
@@ -223,12 +223,12 @@ void writeEmbeddedFile(UINT resourceId, const std::filesystem::path& destination
     HKEY key = nullptr;
     const LONG openResult = RegCreateKeyExW(root, keyName.c_str(), 0, nullptr, 0,
         KEY_SET_VALUE | KEY_WOW64_64KEY, nullptr, &key, nullptr);
-    if (openResult != ERROR_SUCCESS) throw std::runtime_error("Could not register .trg file opening.");
+    if (openResult != ERROR_SUCCESS) throw std::runtime_error("Could not register Axolotl source file opening.");
     const LONG setResult = RegSetValueExW(key, valueName.empty() ? nullptr : valueName.c_str(), 0,
         REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
         static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
     RegCloseKey(key);
-    if (setResult != ERROR_SUCCESS) throw std::runtime_error("Could not register .trg file opening.");
+    if (setResult != ERROR_SUCCESS) throw std::runtime_error("Could not register Axolotl source file opening.");
 }
 
 void registerTrgFileType() {
