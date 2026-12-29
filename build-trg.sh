@@ -133,12 +133,11 @@ trap 'rm -f "$CODE_TMP"' EXIT
 } > "$CODE_TMP"
 
 [[ -s "$CODE_TMP" ]] || fail "Generated code.txt is empty."
-cp -f "$CODE_TMP" "$SOURCE/code.txt"
+cp -f "$CODE_TMP" "$OUTPUT/code.txt"
 cp -f "$CODE_TMP" "$OUTPUT/Info/code.txt"
 
 # Export the canonical docs and project overview to both the download root
 # and Info/, preserving the familiar files in the user's Download/TRG-code folder.
-cp -f "$SOURCE/code.txt" "$OUTPUT/code.txt"
 cp -f "$SOURCE/manual.txt" "$OUTPUT/manual.txt"
 cp -f "$SOURCE/dictionary.txt" "$OUTPUT/dictionary.txt"
 cp -f "$SOURCE/manual.txt" "$OUTPUT/Info/manual.txt"
