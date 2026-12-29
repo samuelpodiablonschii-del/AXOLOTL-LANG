@@ -40,6 +40,7 @@
 #include <deque>
 #include <regex>
 #include <cerrno>
+#include "Axolotl-Units.h"
 #include "TRG-AI.h"
 #include "TRG-UI.h"
 #include "TRG-Art.h"
@@ -8532,14 +8533,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if(!need("unitsx"))continue;
                 if(tokens.size()!=5){reportError(i+1,"use unitsx_convert VALUE FROM_UNIT TO_UNIT RESULT");continue;}
                 double v=0;if(!parseNumber(valueFor(tokens[1],variables),v)){reportError(i+1,"value must be numeric");continue;}
-                const std::string from=lower(valueFor(tokens[2],variables)),to=lower(valueFor(tokens[3],variables));
-                auto length=[](const std::string& u)->double{if(u=="m")return 1;if(u=="km")return 1000;if(u=="cm")return .01;if(u=="mm")return .001;if(u=="mi")return 1609.344;if(u=="ft")return .3048;if(u=="in")return .0254;return -1;};
-                auto mass=[](const std::string& u)->double{if(u=="kg")return 1;if(u=="g")return .001;if(u=="lb")return .45359237;if(u=="oz")return .028349523125;return -1;};
-                double result=0,fa=length(from),ta=length(to);
-                if(fa>0&&ta>0)result=v*fa/ta;
-                else if((fa=mass(from))>0&&(ta=mass(to))>0)result=v*fa/ta;
-                else if((from=="c"||from=="f"||from=="k")&&(to=="c"||to=="f"||to=="k")){double c=from=="c"?v:from=="f"?(v-32.0)*5.0/9.0:v-273.15;result=to=="c"?c:to=="f"?c*9.0/5.0+32.0:c+273.15;}
-                else{reportError(i+1,"units must be from the same supported family: length, mass, or temperature");continue;}
+                const std::string from=valueFor(tokens[2],variables),to=valueFor(tokens[3],variables);
+                double result=0;
+                if(!axolotl_units::convert(v,from,to,result)){reportError(i+1,"units must be known and belong to the same measurement dimension");continue;}
                 outNum(tokens[4],result);continue;
             }
             if (cmd=="graph_degree") {
@@ -9027,7 +9023,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     variables[tokens[1]] = value;
                 } else if (type == "unit") {
                     double measurement = 0;
-                    if (!parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "set needs a valid measurement", value); continue; }
+                    if (!axolotl_units::valid(value) && !parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "set needs a valid measurement or supported unit suffix", value); continue; }
                     variables[tokens[1]] = value;
                 } else if (type == "list" || type == "num_array" || type == "stack" ||
                            type == "queue" || type == "dictionary" || type == "set") {
@@ -13276,9 +13272,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "units") {
             if (!unitsEnabled) { reportError(i + 1, "units commands need add (units)"); continue; }
+            const std::string action = lower(tokens[1]);
+            if (action == "convert") {
+                if (tokens.size() != 6 || !validName(tokens[5])) { reportError(i + 1, "use units convert VALUE FROM_UNIT TO_UNIT RESULT"); continue; }
+                double value = 0, result = 0;
+                if (!parseNumber(valueFor(tokens[2], variables), value) ||
+                    !axolotl_units::convert(value, valueFor(tokens[3], variables), valueFor(tokens[4], variables), result)) {
+                    reportError(i + 1, "units convert needs a numeric value and compatible supported units"); continue;
+                }
+                variables[tokens[5]] = result; types[tokens[5]] = "num"; continue;
+            }
             if (tokens.size() != 4 || !validName(tokens[3])) { reportError(i + 1, "use units c_to_f|f_to_c|km_to_mi|mi_to_km|m_to_ft|ft_to_m|kg_to_lb|lb_to_kg VALUE RESULT"); continue; }
             double value = 0; if (!evaluateExpression(tokens[2], variables, value)) { reportError(i + 1, "units needs a numeric value", tokens[2]); continue; }
-            const std::string action = lower(tokens[1]); double result = 0;
+            double result = 0;
             if (action == "c_to_f") result = value * 9.0 / 5.0 + 32.0;
             else if (action == "f_to_c") result = (value - 32.0) * 5.0 / 9.0;
             else if (action == "km_to_mi") result = value * 0.621371192237334;
@@ -15634,7 +15640,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     if (!parseColor(value, red, green, blue)) { reportError(i + 1, "color must be #RRGGBB or 0xRRGGBB", value); continue; }
                 } else if (cmd == "unit") {
                     double measurement = 0;
-                    if (!parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "invalid measurement", rawValue); continue; }
+                    if (!axolotl_units::valid(value) && !parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "invalid measurement or unsupported unit suffix", rawValue); continue; }
                 }
             }
             if (cmd == "num") { double numeric = 0; parseNumber(value, numeric); variables[name] = numeric; }
@@ -15670,7 +15676,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 defaults[tokens[1]] = value;
             } else if (tokens[1] == "unit") {
                 double measurement = 0;
-                if (!parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "invalid measurement", value); continue; }
+                if (!axolotl_units::valid(value) && !parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "invalid measurement or unsupported unit suffix", value); continue; }
                 defaults[tokens[1]] = value;
             } else {
                 defaults[tokens[1]] = value;
