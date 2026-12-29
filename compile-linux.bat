@@ -74,10 +74,10 @@ echo ========================================
 echo Created:
 echo   libtrg.so
 echo   trg-linux
-echo   install-linux.sh  (registers .trg file association)
+echo   install-linux.sh  (registers .axo and legacy .trg file associations)
 echo.
 echo Run from WSL/Linux:
-echo   ./trg-linux                  (open TRG Studio)\necho   ./trg-linux edit file.trg    (edit a file)\necho   ./trg-linux your-program.trg
+echo   ./trg-linux                  (open TRG Studio)\necho   ./trg-linux edit file.axo    (edit a file)\necho   ./trg-linux your-program.axo
 echo.
 echo Keep libtrg.so beside trg-linux.
 goto :success
