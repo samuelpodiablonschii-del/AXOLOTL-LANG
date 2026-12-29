@@ -1467,6 +1467,8 @@ constexpr int projectExplorerListId = 306;
 constexpr int projectFolderButtonId = 113, findButtonId = 114, commandPaletteButtonId = 115, terminalToggleButtonId = 116;
 HWND projectExplorerList = nullptr;
 std::vector<std::filesystem::path> projectExplorerEntries;
+std::vector<std::filesystem::path> editorOpenTabs;
+std::vector<RECT> editorTabRects;
 bool bottomPanelVisible = true;
 RECT editorGutterRect = {};
 LONG editorCodeTop = 0;
@@ -20603,6 +20605,32 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         InvalidateRect(window, nullptr, TRUE);
         return 0;
     }
+    if (message == WM_LBUTTONDOWN && !previewMode && !standaloneTerminalMode && !standaloneAppMode) {
+        const POINT point={GET_X_LPARAM(lParam),GET_Y_LPARAM(lParam)};
+        if (point.y>=editorGutterRect.top && point.y<editorGutterRect.bottom &&
+            point.x>=editorGutterRect.left && point.x<editorGutterRect.right) {
+            const LONG row=(point.y-editorCodeTop)/std::max<LONG>(1,scaleForDpi(window,21));
+            const LONG first=codeEditor?static_cast<LONG>(SendMessageW(codeEditor,EM_GETFIRSTVISIBLELINE,0,0)):0;
+            const std::size_t line=static_cast<std::size_t>(std::max<LONG>(0,first+row)+1);
+            if(trgStudioBreakpoints.erase(line)==0)trgStudioBreakpoints.insert(line);
+            appendOutput("Breakpoint toggled at line "+std::to_string(line)+"\\r\\n");
+            InvalidateRect(window,&editorGutterRect,FALSE);
+            return 0;
+        }
+        const LONG tabTop=scaleForDpi(window,124)+scaleForDpi(window,38);
+        if(point.y>=tabTop&&point.y<tabTop+scaleForDpi(window,28)){
+            for(std::size_t i=0;i<editorTabRects.size()&&i<editorOpenTabs.size();++i)if(PtInRect(&editorTabRects[i],point)){
+                const auto target=editorOpenTabs[i];
+                if(target!=currentSourcePath&&confirmDiscardEditorChanges(window)){
+                    if(target.empty()){
+                        currentSourcePath.clear();editorDirty=false;loadingEditorText=true;SetWindowTextW(codeEditor,L"");loadingEditorText=false;updateEditorWindowTitle();saveDesktopAutosave();clearDesktopOutput();
+                    }else loadSourceFile(target);
+                    InvalidateRect(window,nullptr,TRUE);
+                }
+                return 0;
+            }
+        }
+    }
     if (message == WM_COMMAND && LOWORD(wParam) == codeEditorId && HIWORD(wParam) == EN_CHANGE) {
         if (!loadingEditorText && !highlightingEditor) {
             editorDirty = true;
@@ -20747,6 +20775,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
     if (message == WM_COMMAND && LOWORD(wParam) == newButtonId) {
         if (confirmDiscardEditorChanges(window)) {
             currentSourcePath.clear();
+            if (std::find(editorOpenTabs.begin(), editorOpenTabs.end(), std::filesystem::path{}) == editorOpenTabs.end()) editorOpenTabs.push_back(std::filesystem::path{});
             editorDirty = false;
             previewMode = false;
             loadingEditorText = true;
@@ -21460,9 +21489,21 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             label(rootName.c_str(),{scaleForDpi(window,56),header+scaleForDpi(window,30),sidebar-scaleForDpi(window,8),header+scaleForDpi(window,55)},RGB(239,232,249),10,true);
             const LONG tabTop=header+scaleForDpi(window,38);
             fill({sidebar,tabTop,width,tabTop+scaleForDpi(window,28)},RGB(27,23,36));
-            const std::wstring tabName=currentSourcePath.empty()?L"Untitled.axo":currentSourcePath.filename().wstring();
-            const std::wstring tab=L"  ◈  "+tabName+(editorDirty?L"  ●":L"");
-            label(tab.c_str(),{codeLeft+scaleForDpi(window,12),tabTop,width-scaleForDpi(window,10),tabTop+scaleForDpi(window,28)},RGB(233,225,245),10,editorDirty);
+            editorTabRects.clear();
+            LONG tabX=codeLeft;
+            if(editorOpenTabs.empty()) editorOpenTabs.push_back(currentSourcePath);
+            for(std::size_t tabIndex=0;tabIndex<editorOpenTabs.size()&&tabX<width-scaleForDpi(window,90);++tabIndex){
+                const auto& tabPath=editorOpenTabs[tabIndex];
+                const bool activeTab=tabPath==currentSourcePath;
+                const LONG tabWidth=scaleForDpi(window,178);
+                RECT tabRect={tabX,tabTop,std::min<LONG>(width,tabX+tabWidth),tabTop+scaleForDpi(window,28)};
+                editorTabRects.push_back(tabRect);
+                if(activeTab)fill(tabRect,RGB(43,35,57));
+                const std::wstring tabName=tabPath.empty()?L"Untitled.axo":tabPath.filename().wstring();
+                const std::wstring tabLabel=L"  ◈  "+tabName+(activeTab&&editorDirty?L"  ●":L"");
+                label(tabLabel.c_str(),{tabRect.left+scaleForDpi(window,5),tabRect.top,tabRect.right-scaleForDpi(window,7),tabRect.bottom},activeTab?RGB(245,239,255):RGB(155,146,170),10,activeTab);
+                tabX+=tabWidth;
+            }
             fill(editorGutterRect,RGB(19,17,26));
             HPEN gutterPen=CreatePen(PS_SOLID,1,RGB(49,43,59));HGDIOBJ oldGutterPen=SelectObject(dc,gutterPen);
             MoveToEx(dc,codeLeft-1,tabTop,nullptr);LineTo(dc,codeLeft-1,height-status);
@@ -22770,6 +22811,7 @@ bool loadSourceFile(const std::filesystem::path& path) {
     loadingEditorText = false;
     applyEditorSyntaxHighlighting();
     currentSourcePath = std::filesystem::absolute(path);
+    if (std::find(editorOpenTabs.begin(), editorOpenTabs.end(), currentSourcePath) == editorOpenTabs.end()) editorOpenTabs.push_back(currentSourcePath);
     projectRoot = currentSourcePath.parent_path();
     refreshProjectExplorer();
     if (desktopConnectWatchActive && currentSourcePath == desktopConnectWatchedPath) {
@@ -22881,6 +22923,7 @@ bool saveSourceFile() {
         return false;
     }
     currentSourcePath = std::filesystem::absolute(path);
+    if (std::find(editorOpenTabs.begin(), editorOpenTabs.end(), currentSourcePath) == editorOpenTabs.end()) { auto blank = std::find(editorOpenTabs.begin(), editorOpenTabs.end(), std::filesystem::path{}); if (blank != editorOpenTabs.end()) *blank = currentSourcePath; else editorOpenTabs.push_back(currentSourcePath); }
     projectRoot = currentSourcePath.parent_path();
     editorDirty = false;
     updateEditorWindowTitle();
