@@ -531,7 +531,7 @@ bool openSourceDialog(std::filesystem::path& path, HWND owner) {
     OPENFILENAMEW dialog = {};
     dialog.lStructSize = sizeof(dialog);
     dialog.hwndOwner = owner;
-    dialog.lpstrFilter = L"TRG files (*.trg)\0*.trg\0All files (*.*)\0*.*\0";
+    dialog.lpstrFilter = L"Axolotl files (*.axo;*.trg)\0*.trg\0All files (*.*)\0*.*\0";
     dialog.lpstrFile = fileName;
     dialog.nMaxFile = static_cast<DWORD>(sizeof(fileName) / sizeof(fileName[0]));
     dialog.lpstrDefExt = L"axo";
@@ -550,7 +550,7 @@ bool saveSourceDialog(std::filesystem::path& path, HWND owner) {
     OPENFILENAMEW dialog = {};
     dialog.lStructSize = sizeof(dialog);
     dialog.hwndOwner = owner;
-    dialog.lpstrFilter = L"TRG files (*.trg)\0*.trg\0Text files (*.txt)\0*.txt\0All files (*.*)\0*.*\0";
+    dialog.lpstrFilter = L"Axolotl files (*.axo;*.trg)\0*.trg\0Text files (*.txt)\0*.txt\0All files (*.*)\0*.*\0";
     dialog.lpstrFile = fileName;
     dialog.nMaxFile = static_cast<DWORD>(sizeof(fileName) / sizeof(fileName[0]));
     dialog.lpstrDefExt = L"axo";
