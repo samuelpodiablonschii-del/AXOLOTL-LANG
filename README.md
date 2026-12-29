@@ -11,13 +11,14 @@ cd ~/storage/shared/Download/TRG-code
 bash build-trg.sh
 ```
 
-The script builds the Axolotl Studio debug APK with the Android Gradle wrapper and copies the result to `Axolotl-Studio.apk` in `~/storage/shared/Download/TRG-code`. It also creates or refreshes the `Info/` folder with these four documentation files:
+The script first fast-forwards the `main` branch (or clones the repository if needed), then builds the Axolotl Android debug APK and copies it to `Axolotl.apk` in `~/storage/shared/Download/TRG-code`. It regenerates `code.txt` from the current tracked C/C++ and runtime sources, synchronizes the mobile editor dictionary before the APK build, and refreshes the root documentation exports plus the `Info/` folder:
 
 - `Info/manual.txt` — the complete TRG manual and interpreter reference.
 - `Info/code.txt` — the interpreter source bundle, including all repository C/C++ headers and interpreter/VM implementation files.
 - `dictionary.txt` — the canonical full language reference, library index, and editor vocabulary.
 - `android-app/app/src/main/assets/dictionary.txt` — the identical copy bundled into TRG Studio for the mobile dictionary and autocomplete.
-- `Info/README.txt` — a plain-text copy of this README.
+- `Info/README.md` — a copy of this README.
+- Optional project references such as `TRG-SAFETY.md`, `TRG-PLATFORM-ROADMAP.md`, `CHANGELOG.md`, and the Axolotl icon SVG when present.
 
 The original documentation files remain in the repository root; the script copies them, rather than moving or deleting them. A successful build verifies that the APK and all four Info files exist and are non-empty. The first Gradle build may need internet access to download Gradle and Android dependencies. Use JDK 17 or newer and configure the Android SDK/NDK for your device.
 
@@ -101,7 +102,7 @@ Linux now includes a native TRG Studio source editor. Run `./trg-linux` or `./tr
 
 The Linux-only library is enabled with `add (linux)`. It provides `linux info RESULT`, `linux home RESULT`, `linux user RESULT`, `linux cwd RESULT`, `linux temp RESULT`, `linux exists PATH RESULT`, and `linux open PATH_OR_URL`.
 
-To register `.axo` double-click launching, run `bash install-linux.sh` after building. The installer registers the `text/x-axolotl` MIME type and associates `.axo` files with Axolotl-LANG, while retaining `.trg` as a legacy alias. It also adds **Edit in Axolotl Studio** and a separate Axolotl Studio application launcher. The source-file default action opens a terminal so text programs and inline `ask` input remain usable; graphical programs also open their SDL2 window.
+To register `.axo` double-click launching, run `bash install-linux.sh` after building. The installer registers the `text/x-axolotl` MIME type and associates `.axo` files with Axolotl-LANG, while retaining `.trg` as a legacy alias. It also adds **Edit in Axolotl** and a separate Axolotl Studio application launcher. The source-file default action opens a terminal so text programs and inline `ask` input remain usable; graphical programs also open their SDL2 window.
 
 Run `build.bat` from the repository root to build the Windows desktop applications. It supports MinGW-w64 or MSVC from a Visual Studio Developer Command Prompt. It creates `Checker.exe`, `UI-app.exe`, `Console-app.exe`, `TRG.exe` (the editor), `TRG-interpreter.exe`, `TRGVM.exe`, and `TRG-Connect.exe`. The two app executables are compiled as separate UI and terminal launch modes. TRG Studio includes a **TRG Connect** toolbar action that opens the native Windows Connect client with the current source file.
 
