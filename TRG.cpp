@@ -22657,7 +22657,7 @@ std::filesystem::path desktopAutosavePath() {
                 return std::filesystem::path(root) / L"Axolotl Studio" / L"desktop-autosave.axo";
             }
         }
-        return std::filesystem::temp_directory_path() / L"Axolotl Studio" / L"desktop-autosave.trg";
+        return std::filesystem::temp_directory_path() / L"Axolotl Studio" / L"desktop-autosave.axo";
     }();
     return path;
 }
@@ -22988,7 +22988,12 @@ int runApplication(int argc, char** argv) {
             return 2;
         }
         std::filesystem::path sourcePath = std::filesystem::u8path(argv[2]);
-        if (!std::filesystem::exists(sourcePath) && sourcePath.extension().empty()) sourcePath += ".trg";
+        if (!std::filesystem::exists(sourcePath) && sourcePath.extension().empty()) {
+            std::filesystem::path axoPath = sourcePath;
+            axoPath += ".axo";
+            if (std::filesystem::exists(axoPath)) sourcePath = axoPath;
+            else sourcePath += ".trg";
+        }
         std::ifstream source(sourcePath, std::ios::binary);
         if (!source) {
             appendOutput("ERROR Could not open \"" + sourcePath.u8string() + "\".\r\n");
@@ -23037,6 +23042,12 @@ int runApplication(int argc, char** argv) {
     bool hasEmbeddedSource = false;
     if (argc > 1) {
         scriptPath = argv[1];
+        if (!std::filesystem::exists(scriptPath) && scriptPath.extension().empty()) {
+            std::filesystem::path axoPath = scriptPath;
+            axoPath += ".axo";
+            if (std::filesystem::exists(axoPath)) scriptPath = axoPath;
+            else scriptPath += ".trg";
+        }
     } else {
 #ifdef _WIN32
         wchar_t executableBuffer[32768];
@@ -23118,7 +23129,7 @@ int runApplication(int argc, char** argv) {
         if (mainWindow) runMessageLoop();
         return 0;
 #else
-        std::cout << "TRG Interpreter. Type 'exit' or 'stop' to quit.\n";
+        std::cout << "Axolotl Interpreter. Type 'exit' or 'stop' to quit.\n";
         std::string line;
         Vars variables;
         Types types;
