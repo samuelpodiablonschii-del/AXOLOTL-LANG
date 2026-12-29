@@ -81,7 +81,7 @@ static void report_set_source(const char *source,size_t length,const char *filen
     if(!copy)return;
     memcpy(copy,source,length);copy[length]=0;
     free(report_source);report_source=copy;report_source_length=length;
-    snprintf(report_filename,sizeof(report_filename),"%s",filename&&*filename?filename:"program.trg");
+    snprintf(report_filename,sizeof(report_filename),"%s",filename&&*filename?filename:"program.axo");
 }
 static size_t report_token(const trg_diagnostic *d,char *out,size_t cap) {
     if(!report_source||!cap||!d->line)return 0;
