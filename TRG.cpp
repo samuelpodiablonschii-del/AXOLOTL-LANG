@@ -1469,6 +1469,7 @@ HWND projectExplorerList = nullptr;
 std::vector<std::filesystem::path> projectExplorerEntries;
 std::vector<std::filesystem::path> editorOpenTabs;
 std::vector<RECT> editorTabRects;
+int requestedCloseTabIndex = -1;
 bool bottomPanelVisible = true;
 RECT editorGutterRect = {};
 LONG editorCodeTop = 0;
@@ -1750,7 +1751,7 @@ void layoutOutputControls(HWND window) {
         }
         if (previewButton) SetWindowTextW(previewButton, L"Preview");
     }
-    if (projectExplorerList && !previewMode && !standaloneTerminalMode && !standaloneAppMode) { MoveWindow(projectExplorerList, scaleForDpi(window,52), headerHeight + scaleForDpi(window,58), scaleForDpi(window,186), std::max<LONG>(1,height-headerHeight-scaleForDpi(window,76)), TRUE); ShowWindow(projectExplorerList,SW_SHOW); }
+    if (projectExplorerList && !previewMode && !standaloneTerminalMode && !standaloneAppMode) { MoveWindow(projectExplorerList, scaleForDpi(window,52), headerHeight + scaleForDpi(window,58), scaleForDpi(window,186), std::max<LONG>(1,height-headerHeight-scaleForDpi(window,84)), TRUE); ShowWindow(projectExplorerList,SW_SHOW); }
     if (projectExplorerList && previewMode) ShowWindow(projectExplorerList, SW_HIDE);
     if (codeEditor && previewMode) ShowWindow(codeEditor, SW_HIDE);
 
@@ -20630,7 +20631,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const LONG tabTop=scaleForDpi(window,124)+scaleForDpi(window,38);
         if(point.y>=tabTop&&point.y<tabTop+scaleForDpi(window,28)){
             for(std::size_t i=0;i<editorTabRects.size()&&i<editorOpenTabs.size();++i)if(PtInRect(&editorTabRects[i],point)){
-                if(point.x>=editorTabRects[i].right-scaleForDpi(window,25)){SendMessageW(window,WM_COMMAND,MAKEWPARAM(closeTabButtonId,BN_CLICKED),0);return 0;}
+                if(point.x>=editorTabRects[i].right-scaleForDpi(window,25)){requestedCloseTabIndex=static_cast<int>(i);SendMessageW(window,WM_COMMAND,MAKEWPARAM(closeTabButtonId,BN_CLICKED),0);return 0;}
                 const auto target=editorOpenTabs[i];
                 if(target!=currentSourcePath&&confirmDiscardEditorChanges(window)){
                     if(target.empty()){
@@ -20669,7 +20670,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
     if(message==WM_COMMAND&&LOWORD(wParam)==findButtonId){findInEditor(false);return 0;}
     if(message==WM_COMMAND&&LOWORD(wParam)==commandPaletteButtonId){std::string q;if(askForInput("Command: run, save, open, new, build, preview, find, replace, dictionary, 2d, 3d, connect, folder, terminal",q)){q=lower(trim(q));if(q=="replace")findInEditor(true);else{const std::vector<std::pair<std::string,int>> actions={{"run",runButtonId},{"save",saveButtonId},{"open",openButtonId},{"new",newButtonId},{"build",buildButtonId},{"preview",previewButtonId},{"find",findButtonId},{"dictionary",dictionaryButtonId},{"2d",editor2DButtonId},{"3d",editor3DButtonId},{"connect",connectButtonId},{"folder",projectFolderButtonId},{"terminal",terminalToggleButtonId}};for(const auto& a:actions)if(q==a.first){SendMessageW(window,WM_COMMAND,MAKEWPARAM(a.second,BN_CLICKED),0);break;}}}return 0;}
     if(message==WM_COMMAND&&LOWORD(wParam)==terminalToggleButtonId){bottomPanelVisible=!bottomPanelVisible;layoutOutputControls(window);InvalidateRect(window,nullptr,TRUE);return 0;}
-    if(message==WM_COMMAND&&LOWORD(wParam)==closeTabButtonId){if(!confirmDiscardEditorChanges(window))return 0;auto it=std::find(editorOpenTabs.begin(),editorOpenTabs.end(),currentSourcePath);if(it!=editorOpenTabs.end())editorOpenTabs.erase(it);if(editorOpenTabs.empty())editorOpenTabs.push_back(std::filesystem::path{});const auto target=editorOpenTabs.back();if(target.empty()){currentSourcePath.clear();editorDirty=false;loadingEditorText=true;SetWindowTextW(codeEditor,L"");loadingEditorText=false;updateEditorWindowTitle();saveDesktopAutosave();clearDesktopOutput();}else loadSourceFile(target);InvalidateRect(window,nullptr,TRUE);return 0;}
+    if(message==WM_COMMAND&&LOWORD(wParam)==closeTabButtonId){int index=requestedCloseTabIndex;requestedCloseTabIndex=-1;if(index<0){auto it=std::find(editorOpenTabs.begin(),editorOpenTabs.end(),currentSourcePath);if(it!=editorOpenTabs.end())index=static_cast<int>(it-editorOpenTabs.begin());}if(index<0||static_cast<std::size_t>(index)>=editorOpenTabs.size())return 0;const bool closingActive=editorOpenTabs[static_cast<std::size_t>(index)]==currentSourcePath;if(closingActive&&!confirmDiscardEditorChanges(window))return 0;editorOpenTabs.erase(editorOpenTabs.begin()+index);if(closingActive){if(editorOpenTabs.empty())editorOpenTabs.push_back(std::filesystem::path{});const std::size_t next=std::min<std::size_t>(static_cast<std::size_t>(index),editorOpenTabs.size()-1);const auto target=editorOpenTabs[next];if(target.empty()){currentSourcePath.clear();editorDirty=false;loadingEditorText=true;SetWindowTextW(codeEditor,L"");loadingEditorText=false;updateEditorWindowTitle();saveDesktopAutosave();clearDesktopOutput();}else loadSourceFile(target);}InvalidateRect(window,nullptr,TRUE);return 0;}
     if(message==WM_APP+41){
         if(wParam==VK_F9){
             DWORD c=0,e=0;SendMessageW(codeEditor,EM_GETSEL,(WPARAM)&c,(LPARAM)&e);
@@ -20737,10 +20738,10 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             wideSource.resize(static_cast<std::size_t>(length));
             const std::string source = utf8FromWide(wideSource);
             std::ofstream exported(destination, std::ios::binary | std::ios::trunc);
-            if (!exported) appendOutput("ERROR Could not export TRG source.\r\n");
+            if (!exported) appendOutput("ERROR Could not export Axolotl source.\r\n");
             else {
                 exported.write(source.data(), static_cast<std::streamsize>(source.size()));
-                if (exported) appendOutput("Exported TRG source: " + destination.u8string() + "\r\n");
+                if (exported) appendOutput("Exported Axolotl source: " + destination.u8string() + "\r\n");
                 else appendOutput("ERROR Failed while exporting TRG source.\r\n");
             }
         }
