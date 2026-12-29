@@ -5,7 +5,7 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "AxolotlStudio"
+rootProject.name = "Axolotl"
 include(":app")
 include(":prank")
 project(":prank").projectDir = file("../prank-app")
