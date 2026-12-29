@@ -38,13 +38,13 @@ cat > "${MIME_DIR}/trg.xml" <<'MIME'
 MIME
 
 {
-    printf '[Desktop Entry]\nType=Application\nName=TRG\nGenericName=TRG Program\nComment=Run a TRG program\n'
+    printf '[Desktop Entry]\nType=Application\nName=Bolt\nGenericName=Bolt Program\nComment=Run a Bolt program\n'
     printf 'Exec=%s/trg-linux %%f\n' "${BIN_DIR}"
-    printf 'Terminal=true\nCategories=Development;Education;\nMimeType=application/x-trg;\nStartupNotify=true\nActions=Edit;\n\n[Desktop Action Edit]\nName=Edit in TRG Studio\nExec=%s/trg-linux edit %%f\nTerminal=false\n' "${BIN_DIR}"
+    printf 'Terminal=true\nCategories=Development;Education;\nMimeType=application/x-trg;\nStartupNotify=true\nActions=Edit;\n\n[Desktop Action Edit]\nName=Edit in Bolt Studio\nExec=%s/trg-linux edit %%f\nTerminal=false\n' "${BIN_DIR}"
 } > "${APP_DIR}/trg.desktop"
 
 {
-    printf '[Desktop Entry]\nType=Application\nName=TRG Studio\nGenericName=TRG IDE\nComment=Edit and run TRG programs\n'
+    printf '[Desktop Entry]\nType=Application\nName=Bolt Studio\nGenericName=Bolt IDE\nComment=Edit and run Bolt programs\n'
     printf 'Exec=%s/trg-linux --studio\n' "${BIN_DIR}"
     printf 'Terminal=false\nCategories=Development;Education;\nStartupNotify=true\n'
 } > "${STUDIO_DESKTOP}"
@@ -65,6 +65,6 @@ case ":${PATH}:" in
     *) echo "Add ${BIN_DIR} to PATH to use trg-linux from a terminal." ;;
 esac
 
-echo "TRG installed for this Linux user."
+echo "Bolt installed for this Linux user."
 echo "Double-click .trg files to run them (your desktop environment may need a refresh)."
-echo "Launch TRG Studio from your applications menu or run: trg-linux --studio"
+echo "Launch Bolt Studio from your applications menu or run: trg-linux --studio"
