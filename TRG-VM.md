@@ -1,6 +1,6 @@
 # TRGVM — portable bytecode runtime
 
-TRGVM is the first compiled execution path for TRG. It is a C++17 compiler and virtual machine that runs architecture-neutral .trgb bytecode. The VM does not read .trg source lines while executing a compiled program.
+TRGVM is the first compiled execution path for TRG. It is a C++17 compiler and virtual machine that runs architecture-neutral .trgb bytecode. The VM does not read .axo (or legacy .trg) source lines while executing a compiled program.
 
 ## Build
 
@@ -13,8 +13,8 @@ TRGVM is the first compiled execution path for TRG. It is a C++17 compiler and v
 ## Use
 
 ~~~text
-TRGVM compile program.trg
-TRGVM compile program.trg -o output.trgb
+TRGVM compile program.axo
+TRGVM compile program.axo -o output.trgb
 TRGVM run output.trgb
 ~~~
 
@@ -71,7 +71,7 @@ Bytecode v20 is still a deliberately bounded executable language subset, not a c
 
 ## Differential compatibility suite
 
-The differential harness runs the same deterministic .trg fixture through the main interpreter and TRGVM, compares stdout byte-for-byte, and checks exit status. VM compile-time unsupported-feature diagnostics are tracked separately from runtime/output mismatches. Each run regenerates the repository-root vm-todo.txt report.
+The differential harness runs the same deterministic legacy .trg fixture through the main interpreter and TRGVM, compares stdout byte-for-byte, and checks exit status. VM compile-time unsupported-feature diagnostics are tracked separately from runtime/output mismatches. Each run regenerates the repository-root vm-todo.txt report.
 
 Configure TRG_INTERPRETER as an executable adapter. The adapter receives the source path as its only argument, reads program input from stdin, writes program output to stdout, diagnostics to stderr, and returns the program exit code. This adapter boundary avoids assuming that the main interpreter's desktop/mobile launcher is a headless command-line runner.
 
