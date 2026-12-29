@@ -14,7 +14,7 @@ echo       AXOLOTL - WINDOWS DESKTOP BUILD
 echo ========================================
 echo.
 
-for %%F in ("TRG.cpp" "TRG-Connect-Windows.cpp" "TRG-Art.h" "TRG-UI.h" "EditorSources.h" "TRG-interpreter.cpp" "TRG-VM.cpp" "Checker.cpp" "TRG.rc" "trg.ico" "trg-game-engine\include\trg_game_engine.h" "trg-game-engine\src\trg_game_engine.cpp") do if not exist "%ROOT%%%~F" (
+for %%F in ("TRG.cpp" "TRG-Connect-Windows.cpp" "TRG-Art.h" "TRG-UI.h" "EditorSources.h" "TRG-interpreter.cpp" "TRG-VM.cpp" "Checker.cpp" "TRG.rc" "resource.h" "tools\generate-studio-icon.cpp" "android-app\app\src\main\assets\axolotl-icon.svg" "trg-game-engine\include\trg_game_engine.h" "trg-game-engine\src\trg_game_engine.cpp") do if not exist "%ROOT%%%~F" (
     echo ERROR: Required build file is missing: %%~F
     goto :failed
 )
@@ -40,6 +40,13 @@ if errorlevel 1 (
     echo ERROR: windres.exe was not found.
     goto :failed
 )
+
+echo.
+echo [0/8] Generating the Axolotl logo...
+g++.exe -std=c++17 -O2 "%ROOT%tools\generate-studio-icon.cpp" -o "%ROOT%tools\generate-studio-icon.exe"
+if errorlevel 1 goto :failed
+"%ROOT%tools\generate-studio-icon.exe" "%ROOT%android-app\app\src\main\assets\axolotl-icon.svg" "%ROOT%axolotl.ico"
+if errorlevel 1 goto :failed
 
 echo.
 echo [1/8] Compiling the Axolotl icon resource...
@@ -84,7 +91,7 @@ if errorlevel 1 goto :failed
 
 echo.
 echo [8/8] Building Axolotl Connect for Windows...
-g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode "%ROOT%TRG-Connect-Windows.cpp" -lwinhttp -lcomctl32 -lcomdlg32 -lgdi32 -luser32 -o "%ROOT%TRG-Connect.exe"
+g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode "%ROOT%TRG-Connect-Windows.cpp" "%RESOURCE_OBJ%" -lwinhttp -lcomctl32 -lcomdlg32 -lgdi32 -luser32 -o "%ROOT%TRG-Connect.exe"
 if errorlevel 1 goto :failed
 copy /Y "%ROOT%TRG-Connect.exe" "%ROOT%Axolotl-Connect.exe" >nul
 if errorlevel 1 goto :failed
@@ -98,6 +105,13 @@ if errorlevel 1 (
     echo ERROR: rc.exe was not found. Use a Visual Studio Developer Command Prompt.
     goto :failed
 )
+
+echo.
+echo [0/8] Generating the Axolotl logo...
+cl.exe /nologo /std:c++17 /EHsc /O2 "%ROOT%tools\generate-studio-icon.cpp" /Fe:"%ROOT%tools\generate-studio-icon.exe"
+if errorlevel 1 goto :failed
+"%ROOT%tools\generate-studio-icon.exe" "%ROOT%android-app\app\src\main\assets\axolotl-icon.svg" "%ROOT%axolotl.ico"
+if errorlevel 1 goto :failed
 
 echo.
 echo [1/8] Compiling the Axolotl icon resource...
@@ -142,7 +156,7 @@ if errorlevel 1 goto :failed
 
 echo.
 echo [8/8] Building Axolotl Connect for Windows...
-cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG-Connect-Windows.cpp" /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib gdi32.lib user32.lib /OUT:"%ROOT%TRG-Connect.exe"
+cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG-Connect-Windows.cpp" "%RESOURCE_RES%" /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib gdi32.lib user32.lib /OUT:"%ROOT%TRG-Connect.exe"
 if errorlevel 1 goto :failed
 copy /Y "%ROOT%TRG-Connect.exe" "%ROOT%Axolotl-Connect.exe" >nul
 if errorlevel 1 goto :failed
