@@ -1,6 +1,6 @@
 # Axolotl — the Axolotl programming language
 
-Axolotl is the public-facing name for the programming language and its development environment. The existing TRG interpreter, syntax, libraries, `.trg` source files, and internal C++ identifiers are retained during this branding transition so existing projects remain compatible. The existing TRG interpreter, syntax, libraries, `.trg` source files, and internal C++ identifiers are retained during this branding transition so existing projects remain compatible.
+Axolotl is the public-facing name for the programming language and its development environment. The existing TRG interpreter, syntax, libraries, `.trg` source files, and internal C++ identifiers are retained during this branding transition so existing projects remain compatible.
 
 ## Android build and Info folder
 
