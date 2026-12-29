@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
-  <mime-type type="application/x-trg">
-    <comment>TRG program</comment>
+  <mime-type type="text/x-axolotl">
+    <comment>Axolotl-LANG source</comment>
+    <glob pattern="*.axo"/>
     <glob pattern="*.trg"/>
   </mime-type>
 </mime-info>
