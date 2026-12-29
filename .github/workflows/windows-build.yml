@@ -82,7 +82,7 @@ jobs:
       - name: Smoke-test Axolotl Connect startup and shutdown
         shell: pwsh
         run: |
-          $process = Start-Process -FilePath ".\\TRG-Connect.exe" -PassThru
+          $process = Start-Process -FilePath ".\TRG-Connect.exe" -PassThru
           try {
             if (!$process.WaitForInputIdle(10000)) { throw "Axolotl Connect did not become ready within 10 seconds." }
             Start-Sleep -Milliseconds 500
