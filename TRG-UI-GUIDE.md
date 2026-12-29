@@ -44,6 +44,38 @@ button name save parent panel label "Save" anchor_left 3 anchor_right 3 anchor_b
 - A single anchor pins that edge while preserving the child's declared size.
 - Offsets are non-negative UI measurements.
 
+
+## CSS and viewport measurement units
+
+Every UI coordinate, dimension, anchor offset, and text size accepts the same CSS-style measurement parser. Values are converted to Axolotl's existing 0..100 screen-relative coordinate system:
+
+\`\`\`trg
+add (ui)
+
+unit pageWidth = 100vw
+unit pageHeight = 100dvh
+unit panelWidth = 80vmin
+unit titleSize = 2rem
+
+block name panel x 10vw y 10vh w pageWidth h 60svh color "#171421"
+text x 5vw y 8vh size titleSize "Axolotl"
+\`\`\`
+
+Supported suffixes:
+
+- Absolute: px, in, cm, mm, Q, pt, pc.
+- Percentage: %.
+- Viewport: vw, vh, vmin, vmax.
+- Small, large, and dynamic viewport: svw, svh, svmin, svmax, lvw, lvh, lvmin, lvmax, dvw, dvh, dvmin, dvmax.
+- Logical viewport: vi, vb, svi, svb, lvi, lvb, dvi, dvb.
+- Font-relative: em, rem, ex, rex, ch, rch, cap, rcap, ic, ric, lh, rlh.
+- Container query: cqw, cqh, cqi, cqb, cqmin, cqmax.
+- Legacy Axolotl screen-relative: s.
+
+The native renderer uses its live client viewport for small/large/dynamic viewport families. Container-query units use the CSS small-viewport fallback because the current native layout model does not expose CSS query-container context. Font-relative units use a 16 CSS-pixel default root font until per-widget inherited font metrics are available.
+
+fr, auto, min-content, max-content, and fit-content are not scalar measurement units. They require grid/intrinsic layout sizing semantics and are not accepted as x, y, w, or h values.
+
 ## Shared widget states
 
 The C++ trg::ui::Widget model exposes hovered, pressed, and selected state, a tooltip text field, and event types for hover enter/leave and press/release. The event dispatcher validates and tracks those states.
