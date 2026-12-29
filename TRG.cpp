@@ -1853,7 +1853,7 @@ void findInEditor(bool replaceAll = false) {
     const std::wstring query=wideFromUtf8(q);std::wstring replacement;
     if(replaceAll){std::string r;if(!askForInput("Replace with:",r))return;replacement=wideFromUtf8(r);}
     const int n=GetWindowTextLengthW(codeEditor);std::wstring source(static_cast<std::size_t>(n)+1,L'\0');GetWindowTextW(codeEditor,source.data(),n+1);source.resize(n);
-    if(replaceAll){std::size_t count=0,pos=0;while((pos=source.find(query,pos))!=std::wstring::npos){source.replace(pos,query.size(),replacement);pos+=replacement.size();++count;}if(count){loadingEditorText=true;SetWindowTextW(codeEditor,source.c_str());loadingEditorText=false;editorDirty=true;applyEditorSyntaxHighlighting();updateEditorWindowTitle();saveDesktopAutosave();}appendOutput("Replaced "+std::to_string(count)+" occurrence(s).\\r\\n");return;}
+    if(replaceAll){std::size_t count=0,pos=0;while((pos=source.find(query,pos))!=std::wstring::npos){source.replace(pos,query.size(),replacement);pos+=replacement.size();++count;}if(count){loadingEditorText=true;SetWindowTextW(codeEditor,source.c_str());loadingEditorText=false;editorDirty=true;applyEditorSyntaxHighlighting();updateEditorWindowTitle();saveDesktopAutosave();}appendOutput("Replaced "+std::to_string(count)+" occurrence(s).\r\n");return;}
     DWORD s=0,e=0;SendMessageW(codeEditor,EM_GETSEL,reinterpret_cast<WPARAM>(&s),reinterpret_cast<LPARAM>(&e));std::size_t pos=source.find(query,e);if(pos==std::wstring::npos)pos=source.find(query,0);if(pos==std::wstring::npos){appendOutput("No match found: "+q+"\r\n");return;}SendMessageW(codeEditor,EM_SETSEL,pos,pos+query.size());SendMessageW(codeEditor,EM_SCROLLCARET,0,0);SetFocus(codeEditor);
 }
 
@@ -1939,7 +1939,9 @@ LRESULT CALLBACK codeEditorWindowProc(HWND control, UINT message, WPARAM wParam,
             return 0;
         }
     }
-    const LRESULT result = previousCodeEditorProc ? CallWindowProcW(previousCodeEditorProc, control, message, wParam, lParam) : DefWindowProcW(control, message, wParam, lParam);\n    if (mainWindow && (message == WM_VSCROLL || message == WM_MOUSEWHEEL || message == WM_KEYUP || message == WM_CHAR)) InvalidateRect(mainWindow, &editorGutterRect, FALSE);\n    return result;
+    const LRESULT result = previousCodeEditorProc ? CallWindowProcW(previousCodeEditorProc, control, message, wParam, lParam) : DefWindowProcW(control, message, wParam, lParam);
+    if (mainWindow && (message == WM_VSCROLL || message == WM_MOUSEWHEEL || message == WM_KEYUP || message == WM_CHAR)) InvalidateRect(mainWindow, &editorGutterRect, FALSE);
+    return result;
 }
 
 LRESULT CALLBACK terminalInputWindowProc(HWND control, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -20606,7 +20608,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             editorDirty = true;
             updateEditorWindowTitle();
             SetTimer(window, 2, 500, nullptr);
-            applyEditorSyntaxHighlighting(); updateWindowsAutocomplete();\n            InvalidateRect(window, &editorGutterRect, FALSE);
+            applyEditorSyntaxHighlighting(); updateWindowsAutocomplete();
+            InvalidateRect(window, &editorGutterRect, FALSE);
         }
         return 0;
     }
