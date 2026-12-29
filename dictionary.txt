@@ -932,7 +932,7 @@ Examples:
 
 Supported dimensions and suffixes:
   Length: mm, cm, m, km, um, µm, nm, in, ft, yd, mi
-  UI/display: px, dp, sp, vw, vh, dpi, %
+  UI/display: px, dp, sp, vw, vh, dpi, % (s is context-sensitive: seconds in general units, screen-relative in UI layout)
   Time: ns, us, µs, ms, s, sec, min, h, hr, day, week, month, year, yr
   Mass: ug, µg, mg, g, kg, t, lb, oz
   Speed: mps, kmh, mph, knot, ftps; frame rate: fps
@@ -956,7 +956,7 @@ m/M, C/Coulomb, and degC). Use units convert VALUE FROM_UNIT TO_UNIT RESULT
 or unitsx_convert VALUE FROM_UNIT TO_UNIT RESULT to convert compatible units.
 Conversions reject mismatched dimensions. Temperature conversions include
 absolute offsets; calendar months are represented by an average month length.
-The UI renderer continues to interpret px, dp/sp, vw, vh, and s according to
+The UI renderer continues to interpret px, vw, vh, and s according to
 its screen-coordinate rules; those layout semantics are not general SI conversions.
 
 13. UI, GRAPHICS, ANIMATION, AND PHYSICS
