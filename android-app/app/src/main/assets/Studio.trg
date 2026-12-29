@@ -1,4 +1,4 @@
-// Bolt Studio — compact modern IDE toolbar
+// Axolotl Studio — compact modern IDE toolbar
 add (ui)
 add (style)
 
@@ -29,6 +29,6 @@ button style studio-run name run label "RUN" x 17 y 23 w 13 h 54 (
     studio run
 )
 
-text "BOLT" x 64 y 42 size 22 color #F4ECFF bold true
+text "AXOLOTL" x 64 y 42 size 22 color #F4ECFF bold true
 text "STUDIO" x 65 y 18 size 7 color accent bold true
 text "C++ ENGINE  •  LIVE PREVIEW" x 98 y 61 size 3.2 color #A99ABD align right
