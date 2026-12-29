@@ -48,11 +48,11 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Android monetisation bridge used by the TRG interpreter.
+ * Android monetisation bridge used by the Axolotl-LANG interpreter.
  *
  * Ad networks implement AdProvider and register under a provider name. AdMob
  * is the built-in adapter; mediation adapters can be added as Gradle
- * dependencies without changing TRG source programs.
+ * dependencies without changing Axolotl-LANG source programs.
  */
 public final class TrgMonetization {
     public interface Result {
