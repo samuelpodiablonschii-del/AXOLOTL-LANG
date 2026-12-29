@@ -553,7 +553,7 @@ bool saveSourceDialog(std::filesystem::path& path, HWND owner) {
     dialog.lpstrFilter = L"TRG files (*.trg)\0*.trg\0Text files (*.txt)\0*.txt\0All files (*.*)\0*.*\0";
     dialog.lpstrFile = fileName;
     dialog.nMaxFile = static_cast<DWORD>(sizeof(fileName) / sizeof(fileName[0]));
-    dialog.lpstrDefExt = L"trg";
+    dialog.lpstrDefExt = L"axo";
     dialog.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_OVERWRITEPROMPT;
     if (!GetSaveFileNameW(&dialog)) return false;
     path = std::filesystem::path(fileName);
