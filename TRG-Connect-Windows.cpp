@@ -91,12 +91,12 @@ bool jsonString(const std::string& src,const std::string& key,std::string& value
     return false;
 }
 std::string http(const wchar_t* method,const std::string& path,const std::string& body={},bool authenticated=true,const std::string& bearer={}) {
-    HINTERNET session=WinHttpOpen(L"TRG-Connect-Windows/1.0",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+    HINTERNET session=WinHttpOpen(L"Axolotl-Connect/1.0",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
         WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
     if(!session) return "{\"error\":\"Could not initialise Windows networking.\"}";
     WinHttpSetTimeouts(session,8000,8000,12000,12000);
     HINTERNET connect=WinHttpConnect(session,kHost,INTERNET_DEFAULT_HTTPS_PORT,0);
-    if(!connect) { WinHttpCloseHandle(session); return "{\"error\":\"Could not connect to TRG Connect.\"}"; }
+    if(!connect) { WinHttpCloseHandle(session); return "{\"error\":\"Could not connect to Axolotl Connect.\"}"; }
     std::wstring wpath=wide(path);
     HINTERNET request=WinHttpOpenRequest(connect,method,wpath.c_str(),nullptr,WINHTTP_NO_REFERER,
         WINHTTP_DEFAULT_ACCEPT_TYPES,WINHTTP_FLAG_SECURE);
@@ -167,7 +167,7 @@ void sendSnapshot(const char* type) {
     if(sendSocket(packet)) g_lastSent=text;
 }
 void socketLoop(std::string room,std::string access) {
-    HINTERNET session=WinHttpOpen(L"TRG-Connect-Windows/1.0",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+    HINTERNET session=WinHttpOpen(L"Axolotl-Connect/1.0",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
         WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
     if(!session) return;
     WinHttpSetTimeouts(session,8000,8000,12000,1500);
@@ -275,7 +275,7 @@ void auth(bool registering) {
 }
 void createRoom() {
     if(g_token.empty()){setStatus("Sign in first.");return;}
-    std::string name=controlText(g_roomName); if(name.empty())name="My TRG project";
+    std::string name=controlText(g_roomName); if(name.empty())name="My Axolotl project";
     int index=(int)SendMessageW(g_visibility,CB_GETCURSEL,0,0);
     const char* values[]={"public","friends","private"};
     std::string visibility=values[std::clamp(index,0,2)];
@@ -365,7 +365,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         SendMessageW(g_totp,EM_SETCUEBANNER,TRUE,(LPARAM)L"2FA code (optional)");
         make(0,L"BUTTON",L"Register",BS_PUSHBUTTON,ID_REGISTER);
         make(0,L"BUTTON",L"Sign in",BS_DEFPUSHBUTTON,ID_LOGIN);
-        g_roomName=make(WS_EX_CLIENTEDGE,L"EDIT",L"My TRG project",ES_AUTOHSCROLL,ID_ROOM_NAME);
+        g_roomName=make(WS_EX_CLIENTEDGE,L"EDIT",L"My Axolotl project",ES_AUTOHSCROLL,ID_ROOM_NAME);
         g_roomPass=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_PASSWORD|ES_AUTOHSCROLL,ID_ROOM_PASS);
         SendMessageW(g_roomPass,EM_SETCUEBANNER,TRUE,(LPARAM)L"Private room password (optional)");
         g_visibility=make(0,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,ID_VISIBILITY);
@@ -386,7 +386,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         make(0,L"BUTTON",L"Share file",BS_PUSHBUTTON,ID_SHARE);
         g_editor=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_MULTILINE|ES_AUTOVSCROLL|ES_AUTOHSCROLL|WS_VSCROLL|WS_HSCROLL,ID_EDITOR);
         SendMessageW(g_editor,EM_SETLIMITTEXT,8*1024*1024,0);
-        g_status=make(0,L"STATIC",L"Sign in to TRG Connect. The editor syncs the active file with your room.",SS_LEFT,ID_STATUS);
+        g_status=make(0,L"STATIC",L"Sign in to Axolotl Connect. The editor syncs the active file with your room.",SS_LEFT,ID_STATUS);
         SendMessageW(g_editor,WM_SETFONT,(WPARAM)GetStockObject(ANSI_FIXED_FONT),TRUE);
         SetTimer(w,1,700, nullptr);layout(w);return 0;
     }
@@ -443,7 +443,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR commandLine,int) {
     WNDCLASSEXW wc{sizeof(wc)};wc.lpfnWndProc=proc;wc.hInstance=instance;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);
     wc.hbrBackground=CreateSolidBrush(RGB(20,15,30));wc.lpszClassName=L"TRGConnectWindows";
     wc.hIcon=LoadIconW(nullptr,IDI_APPLICATION);RegisterClassExW(&wc);
-    HWND w=CreateWindowExW(0,wc.lpszClassName,L"TRG Connect for Windows",
+    HWND w=CreateWindowExW(0,wc.lpszClassName,L"Axolotl Connect for Windows",
         WS_OVERLAPPEDWINDOW|WS_VISIBLE,CW_USEDEFAULT,CW_USEDEFAULT,1050,760,nullptr,nullptr,instance,nullptr);
     if(!w)return 1;
     if(commandLine&&*commandLine) { std::wstring p=commandLine; if(p.size()>1&&p.front()==L'"'&&p.back()==L'"')p=p.substr(1,p.size()-2);g_file=p;loadFile(); }
