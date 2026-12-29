@@ -27,7 +27,7 @@ inline const std::unordered_map<std::string, Definition>& registry() {
         {"nm",{"length",1e-9,0}}, {"in",{"length",0.0254,0}},
         {"ft",{"length",0.3048,0}}, {"yd",{"length",0.9144,0}},
         {"mi",{"length",1609.344,0}}, {"px",{"pixel",1,0}},
-        {"dp",{"pixel",1,0}}, {"sp",{"pixel",1,0}},
+        {"dp",{"density_pixel",1,0}}, {"sp",{"scaled_pixel",1,0}},
         // Time
         {"ns",{"time",1e-9,0}}, {"us",{"time",1e-6,0}},
         {"µs",{"time",1e-6,0}}, {"ms",{"time",0.001,0}},
