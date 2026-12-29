@@ -21427,6 +21427,78 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         HDC dc = BeginPaint(window, &paint);
         RECT client;
         GetClientRect(window, &client);
+        if (!standaloneTerminalMode && !standaloneAppMode && !previewMode) {
+            const LONG width=client.right,height=client.bottom,header=scaleForDpi(window,124),status=scaleForDpi(window,24);
+            const LONG sidebar=scaleForDpi(window,246),codeLeft=scaleForDpi(window,290);
+            auto fill=[&](RECT r,COLORREF color){HBRUSH b=CreateSolidBrush(color);FillRect(dc,&r,b);DeleteObject(b);};
+            auto label=[&](const wchar_t* s,RECT r,COLORREF color,int size,bool bold=false,UINT flags=DT_LEFT|DT_VCENTER|DT_SINGLELINE){
+                SetBkMode(dc,TRANSPARENT);SetTextColor(dc,color);
+                HFONT f=CreateFontW(-scaleForDpi(window,size),0,0,0,bold?FW_BOLD:FW_NORMAL,FALSE,FALSE,FALSE,
+                    DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH|FF_SWISS,L"Segoe UI");
+                HGDIOBJ old=SelectObject(dc,f);DrawTextW(dc,s,-1,&r,flags);SelectObject(dc,old);DeleteObject(f);
+            };
+            fill(client,RGB(17,15,24));
+            fill({0,0,width,scaleForDpi(window,40)},RGB(27,23,36));
+            fill({0,scaleForDpi(window,40),width,header},RGB(31,26,42));
+            fill({0,0,width,scaleForDpi(window,3)},RGB(153,101,255));
+            label(L"PHEXORA",{scaleForDpi(window,16),scaleForDpi(window,5),scaleForDpi(window,105),scaleForDpi(window,35)},RGB(178,139,255),12,true);
+            label(L"AXOLOTL STUDIO",{scaleForDpi(window,108),scaleForDpi(window,5),scaleForDpi(window,280),scaleForDpi(window,35)},RGB(246,242,252),13,true);
+            label(L"Ctrl+Shift+P   COMMAND PALETTE",{width-scaleForDpi(window,250),scaleForDpi(window,5),width-scaleForDpi(window,16),scaleForDpi(window,35)},RGB(159,148,177),10);
+            fill({0,header,width,height-status},RGB(18,16,25));
+            fill({0,header,scaleForDpi(window,44),height-status},RGB(25,22,33));
+            fill({scaleForDpi(window,44),header,sidebar,height-status},RGB(30,26,40));
+            fill({sidebar,header,codeLeft,height-status},RGB(23,20,31));
+            fill({codeLeft,header,width,height-status},RGB(19,17,26));
+            label(L"EXPLORER",{scaleForDpi(window,56),header+scaleForDpi(window,8),sidebar-scaleForDpi(window,8),header+scaleForDpi(window,31)},RGB(207,198,222),10,true);
+            std::wstring rootName;
+            if(!projectRoot.empty()) rootName=projectRoot.filename().wstring();
+            if(rootName.empty()) rootName=L"AXOLOTL PROJECT";
+            label(rootName.c_str(),{scaleForDpi(window,56),header+scaleForDpi(window,30),sidebar-scaleForDpi(window,8),header+scaleForDpi(window,55)},RGB(239,232,249),10,true);
+            const LONG tabTop=header+scaleForDpi(window,38);
+            fill({sidebar,tabTop,width,tabTop+scaleForDpi(window,28)},RGB(27,23,36));
+            const std::wstring tabName=currentSourcePath.empty()?L"Untitled.axo":currentSourcePath.filename().wstring();
+            const std::wstring tab=L"  ◈  "+tabName+(editorDirty?L"  ●":L"");
+            label(tab.c_str(),{codeLeft+scaleForDpi(window,12),tabTop,width-scaleForDpi(window,10),tabTop+scaleForDpi(window,28)},RGB(233,225,245),10,editorDirty);
+            fill(editorGutterRect,RGB(19,17,26));
+            HPEN gutterPen=CreatePen(PS_SOLID,1,RGB(49,43,59));HGDIOBJ oldGutterPen=SelectObject(dc,gutterPen);
+            MoveToEx(dc,codeLeft-1,tabTop,nullptr);LineTo(dc,codeLeft-1,height-status);
+            SelectObject(dc,oldGutterPen);DeleteObject(gutterPen);
+            if(codeEditor&&IsWindowVisible(codeEditor)){
+                const LONG first=static_cast<LONG>(SendMessageW(codeEditor,EM_GETFIRSTVISIBLELINE,0,0));
+                const LONG total=static_cast<LONG>(SendMessageW(codeEditor,EM_GETLINECOUNT,0,0));
+                DWORD ss=0,se=0;SendMessageW(codeEditor,EM_GETSEL,reinterpret_cast<WPARAM>(&ss),reinterpret_cast<LPARAM>(&se));
+                const LONG active=static_cast<LONG>(SendMessageW(codeEditor,EM_LINEFROMCHAR,ss,0));
+                const LONG lineHeight=scaleForDpi(window,21);
+                const LONG visible=std::max<LONG>(1,(editorGutterRect.bottom-editorGutterRect.top)/lineHeight+1);
+                for(LONG row=0;row<visible&&first+row<total;++row){
+                    const LONG line=first+row,y=editorCodeTop+row*lineHeight;
+                    if(line==active)fill({sidebar,y,codeLeft,y+lineHeight},RGB(34,29,46));
+                    if(trgStudioBreakpoints.count(static_cast<std::size_t>(line+1))){
+                        HBRUSH dot=CreateSolidBrush(RGB(239,91,117));HGDIOBJ old=SelectObject(dc,dot);
+                        Ellipse(dc,sidebar+scaleForDpi(window,7),y+scaleForDpi(window,6),sidebar+scaleForDpi(window,17),y+scaleForDpi(window,16));
+                        SelectObject(dc,old);DeleteObject(dot);
+                    }
+                    wchar_t number[24];swprintf(number,24,L"%ld",line+1);
+                    label(number,{sidebar+scaleForDpi(window,19),y,codeLeft-scaleForDpi(window,5),y+lineHeight},
+                        line==active?RGB(210,190,255):RGB(111,104,126),10,line==active,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+                }
+            }
+            if(bottomPanelVisible||terminalInputActive){
+                const LONG panelTop=editorGutterRect.bottom;
+                fill({codeLeft,panelTop,width,height-status},RGB(23,20,31));
+                fill({codeLeft,panelTop,width,panelTop+scaleForDpi(window,26)},RGB(29,25,39));
+                label(L"TERMINAL",{codeLeft+scaleForDpi(window,14),panelTop,width-scaleForDpi(window,100),panelTop+scaleForDpi(window,26)},RGB(215,204,232),10,true);
+                label(L"OUTPUT  •  AXOLOTL RUNTIME",{codeLeft+scaleForDpi(window,100),panelTop,width-scaleForDpi(window,12),panelTop+scaleForDpi(window,26)},RGB(135,126,151),9);
+            }
+            fill({0,height-status,width,height},RGB(105,67,170));
+            DWORD caret=0,caretEnd=0;if(codeEditor)SendMessageW(codeEditor,EM_GETSEL,reinterpret_cast<WPARAM>(&caret),reinterpret_cast<LPARAM>(&caretEnd));
+            const LONG line=codeEditor?static_cast<LONG>(SendMessageW(codeEditor,EM_LINEFROMCHAR,caret,0))+1:1;
+            const LONG lineStart=codeEditor?static_cast<LONG>(SendMessageW(codeEditor,EM_LINEINDEX,line-1,0)):0;
+            const LONG column=std::max<LONG>(1,static_cast<LONG>(caret)-lineStart+1);
+            wchar_t statusText[160];swprintf(statusText,160,L"  Axolotl  |  .AXO  |  Ln %ld, Col %ld  |  %s  |  UTF-8",line,column,editorDirty?L"Modified":L"Ready");
+            label(statusText,{scaleForDpi(window,8),height-status,width-scaleForDpi(window,10),height},RGB(255,255,255),9);
+            EndPaint(window,&paint);return 0;
+        }
         if (standaloneTerminalMode) {
             HBRUSH terminalBackground = CreateSolidBrush(RGB(12, 9, 20));
             FillRect(dc, &client, terminalBackground);
