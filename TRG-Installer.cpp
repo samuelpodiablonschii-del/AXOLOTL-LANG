@@ -460,7 +460,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     programFiles = programFilesBuffer;
     desktop = desktopBuffer;
 #endif
-    installDirectory = programFiles / L"Phexora\\Axolotl";
+    installDirectory = programFiles / L"Phexora" / L"Axolotl";
     editorPath = installDirectory / L"Axolotl.exe";
     uiAppPath = installDirectory / L"UI-app.exe";
     consoleAppPath = installDirectory / L"Console-app.exe";
@@ -475,7 +475,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         return 1;
     }
     try {
-        requiredStorage = embeddedSize(editorResourceId) + embeddedSize(uiAppResourceId) +
+        requiredStorage = embeddedSize(editorResourceId) + embeddedSize(editorResourceId) + embeddedSize(uiAppResourceId) +
             embeddedSize(consoleAppResourceId) + embeddedSize(checkerResourceId) + embeddedSize(connectResourceId) + embeddedSize(rulesResourceId) +
             embeddedSize(readmeResourceId) + embeddedSize(iconResourceId) +
             embeddedSize(exampleResourceId) + embeddedSize(editor2DResourceId) +
