@@ -1,4 +1,4 @@
-// TRG Studio demo: try the interpreter, manual registers, controls, and UI.
+// Axolotl Studio demo: try the interpreter, manual registers, controls, and UI.
 color accent = #7448C8
 num taps = 0
 word name = TRG
