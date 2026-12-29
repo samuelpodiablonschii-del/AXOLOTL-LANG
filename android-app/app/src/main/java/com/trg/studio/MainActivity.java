@@ -3330,7 +3330,7 @@ public final class MainActivity extends Activity {
                     details.setTextColor(Color.WHITE);row.addView(details);
                     row.addView(trgConnectUiButton("RENAME ROOM",()->trgConnectAdminRenameRoom(id,name,screen)));
                     final TextView[] deleteButtonRef=new TextView[1];
-                    TextView deleteButton=trgConnectUiButton("DELETE ROOM",()->{
+                    deleteButtonRef[0]=trgConnectUiButton("DELETE ROOM",()->{
                         row.removeAllViews();
                         TextView confirmText=new TextView(this);
                         confirmText.setText("DELETE "+name+"?\\nThis permanently removes the room and its shared project.");
@@ -3348,11 +3348,10 @@ public final class MainActivity extends Activity {
                         row.addView(trgConnectUiButton("CANCEL",()->{
                             row.removeAllViews();row.addView(details);
                             row.addView(trgConnectUiButton("RENAME ROOM",()->trgConnectAdminRenameRoom(id,name,screen)));
-                            row.addView(deleteButton);
+                            row.addView(deleteButtonRef[0]);
                         }));
                     });
-                    deleteButtonRef[0]=deleteButton;
-                    row.addView(deleteButton);
+                    row.addView(deleteButtonRef[0]);
                     LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(8);list.addView(row,rp);
                 }
                 if(rooms==null||rooms.length()==0){TextView empty=new TextView(this);empty.setText("No rooms are registered.");empty.setTextColor(Color.LTGRAY);list.addView(empty);}
