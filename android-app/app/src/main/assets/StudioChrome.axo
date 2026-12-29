@@ -1,4 +1,4 @@
-// TRG Studio toolbar — all button definitions and styling live here.
+// Axolotl Studio toolbar — all button definitions and styling live here.
 add (ui)
 add (style)
 
