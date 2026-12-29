@@ -254,7 +254,7 @@ static bool statement(compiler *c){skip_nl(c);const trg_token *t=cur(c);if(!t||t
     }
     if(isword(c,"import")){
         if(c->current_function>=0)return fail(c,"source modules can only be imported at top level");
-        c->at++;const trg_token *module=cur(c);if(!module||module->kind!=TRG_TOKEN_STRING||module->length<2)return fail(c,"import requires a quoted .trg module path");
+        c->at++;const trg_token *module=cur(c);if(!module||module->kind!=TRG_TOKEN_STRING||module->length<2)return fail(c,"import requires a quoted .axo or legacy .trg module path");
         char *decoded=(char*)malloc(module->length);if(!decoded)return fail(c,"out of memory parsing import path");size_t n=0;
         for(size_t i=1;i+1<module->length;i++){char ch=c->source[module->offset+i];if(ch=='\\'&&i+2<module->length){char e=c->source[module->offset+(++i)];switch(e){case 'n':ch='\n';break;case 't':ch='\t';break;case 'r':ch='\r';break;default:ch=e;break;}}decoded[n++]=ch;}
         char *resolved=trg_vm_resolve_project_path(decoded);int module_id=add_string(c,decoded,n);c->at++;
