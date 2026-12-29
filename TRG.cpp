@@ -1849,6 +1849,7 @@ void refreshProjectExplorer() {
     });
     if(root.has_parent_path() && root.parent_path()!=root){projectExplorerEntries.push_back(root.parent_path());SendMessageW(projectExplorerList,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"[..]  Parent folder"));}
     for(const auto& entry:entries){if(projectExplorerEntries.size()>=500)break;std::error_code te;const bool dir=entry.is_directory(te);projectExplorerEntries.push_back(entry.path());std::wstring label=dir?L"[DIR]  ":L"       ";label+=entry.path().filename().wstring();SendMessageW(projectExplorerList,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));}
+    if(mainWindow) InvalidateRect(mainWindow,nullptr,FALSE);
 }
 
 void findInEditor(bool replaceAll = false) {
@@ -22945,6 +22946,7 @@ bool saveSourceFile() {
     updateEditorWindowTitle();
     saveDesktopAutosave();
     appendOutput("Saved: " + currentSourcePath.u8string() + "\r\n");
+    if (mainWindow) InvalidateRect(mainWindow,nullptr,FALSE);
     return true;
 }
 
