@@ -83,6 +83,10 @@ if [[ -n "${ANDROID_SDK_ROOT:-}" ]]; then
     [[ -d "$ANDROID_SDK_ROOT/ndk/28.2.13676358" ]] || studio ndk install 28.2.13676358
 fi
 
+# Refresh the mobile editor dictionary BEFORE Gradle packages the app.
+mkdir -p "$STUDIO_PROJECT/app/src/main/assets"
+cp -f "$SOURCE/dictionary.txt" "$STUDIO_PROJECT/app/src/main/assets/dictionary.txt"
+
 printf '\nSource commit: %s\n' "$(git -C "$SOURCE" rev-parse --short HEAD)"
 printf 'Java: %s\n' "$(java -version 2>&1 | head -n 1)"
 printf 'Building Axolotl Android debug APK...\n'
@@ -132,14 +136,14 @@ trap 'rm -f "$CODE_TMP"' EXIT
 cp -f "$CODE_TMP" "$SOURCE/code.txt"
 cp -f "$CODE_TMP" "$OUTPUT/Info/code.txt"
 
-# Refresh the mobile editor dictionary from the canonical root dictionary.
-mkdir -p "$STUDIO_PROJECT/app/src/main/assets"
-cp -f "$SOURCE/dictionary.txt" "$STUDIO_PROJECT/app/src/main/assets/dictionary.txt"
-
-# Export the canonical docs and project overview. These are copied, not moved.
+# Export the canonical docs and project overview to both the download root
+# and Info/, preserving the familiar files in the user's Download/TRG-code folder.
+cp -f "$SOURCE/code.txt" "$OUTPUT/code.txt"
+cp -f "$SOURCE/manual.txt" "$OUTPUT/manual.txt"
+cp -f "$SOURCE/dictionary.txt" "$OUTPUT/dictionary.txt"
 cp -f "$SOURCE/manual.txt" "$OUTPUT/Info/manual.txt"
 cp -f "$SOURCE/dictionary.txt" "$OUTPUT/Info/dictionary.txt"
-[[ -s "$SOURCE/README.md" ]] && cp -f "$SOURCE/README.md" "$OUTPUT/Info/README.md"
+[[ -s "$SOURCE/README.md" ]] && cp -f "$SOURCE/README.md" "$OUTPUT/README.md" && cp -f "$SOURCE/README.md" "$OUTPUT/Info/README.md"
 
 for doc in TRG-SAFETY.md TRG-PLATFORM-ROADMAP.md CHANGELOG.md; do
     [[ -s "$SOURCE/$doc" ]] && cp -f "$SOURCE/$doc" "$OUTPUT/Info/$doc"
