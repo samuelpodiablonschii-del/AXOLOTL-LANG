@@ -1847,6 +1847,7 @@ void refreshProjectExplorer() {
         std::transform(an.begin(),an.end(),an.begin(),[](wchar_t ch){return static_cast<wchar_t>(std::towlower(ch));});
         std::transform(bn.begin(),bn.end(),bn.begin(),[](wchar_t ch){return static_cast<wchar_t>(std::towlower(ch));}); return an<bn;
     });
+    if(root.has_parent_path() && root.parent_path()!=root){projectExplorerEntries.push_back(root.parent_path());SendMessageW(projectExplorerList,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"[..]  Parent folder"));}
     for(const auto& entry:entries){if(projectExplorerEntries.size()>=500)break;std::error_code te;const bool dir=entry.is_directory(te);projectExplorerEntries.push_back(entry.path());std::wstring label=dir?L"[DIR]  ":L"       ";label+=entry.path().filename().wstring();SendMessageW(projectExplorerList,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));}
 }
 
@@ -1861,7 +1862,7 @@ void findInEditor(bool replaceAll = false) {
 }
 
 LRESULT CALLBACK codeEditorWindowProc(HWND control, UINT message, WPARAM wParam, LPARAM lParam) {
-    if(message==WM_KEYDOWN&&(GetKeyState(VK_CONTROL)&0x8000)){const bool shift=(GetKeyState(VK_SHIFT)&0x8000)!=0;if(wParam=='S'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(saveButtonId,BN_CLICKED),0);return 0;}if(wParam=='O'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(openButtonId,BN_CLICKED),0);return 0;}if(wParam=='N'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(newButtonId,BN_CLICKED),0);return 0;}if(wParam=='F'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(findButtonId,BN_CLICKED),0);return 0;}if(wParam=='H'){findInEditor(true);return 0;}if(wParam=='J'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(terminalToggleButtonId,BN_CLICKED),0);return 0;}if(wParam=='P'&&shift){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(commandPaletteButtonId,BN_CLICKED),0);return 0;}}
+    if(message==WM_KEYDOWN&&(GetKeyState(VK_CONTROL)&0x8000)){const bool shift=(GetKeyState(VK_SHIFT)&0x8000)!=0;if(wParam=='S'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(saveButtonId,BN_CLICKED),0);return 0;}if(wParam=='O'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(openButtonId,BN_CLICKED),0);return 0;}if(wParam=='N'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(newButtonId,BN_CLICKED),0);return 0;}if(wParam=='F'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(findButtonId,BN_CLICKED),0);return 0;}if(wParam=='H'){findInEditor(true);return 0;}if(wParam=='J'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(terminalToggleButtonId,BN_CLICKED),0);return 0;}if(wParam=='P'&&shift){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(commandPaletteButtonId,BN_CLICKED),0);return 0;}if(wParam=='W'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(closeTabButtonId,BN_CLICKED),0);return 0;}}
     if(message==WM_KEYDOWN&&wParam==VK_F1){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(dictionaryButtonId,BN_CLICKED),0);return 0;}
     if(message==WM_KEYDOWN && wParam==VK_SPACE && (GetKeyState(VK_CONTROL)&0x8000)){updateWindowsAutocomplete();return 0;}
     if(message==WM_KEYDOWN && (wParam==VK_RETURN||wParam==VK_TAB) && autocompletePopup && IsWindowVisible(autocompletePopup)){applyWindowsAutocomplete();return 0;}
