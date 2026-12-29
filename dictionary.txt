@@ -25,8 +25,8 @@ The running program opens its own preview window; close it to return to Studio.
 Linux UI backend: 2D blocks/circles, text, buttons, pixel buffers, BMP sprites,
 pointer input, repeating tasks, physics updates, and resizable windows.
 The Linux 3D viewport remains a placeholder; the Win32 3D editor is not ported.
-Register .trg double-click launching with bash install-linux.sh.
-The installer registers .trg to run programs, adds an Edit in TRG Studio file action,
+Register .axo double-click launching with bash install-linux.sh.
+The installer registers .axo to run programs, keeps .trg compatibility, and adds an Edit in Axolotl Studio file action,
 and adds a separate TRG Studio application launcher.
 
 LINUX LIBRARY
@@ -1641,7 +1641,7 @@ values with one space, period starts a new output line, and "/" remains division
 ## Canonical syntax quick reference
 
 ### Source files and declarations
-TRG source files use the .trg extension. Commands are case-insensitive.
+Axolotl-LANG source files use the .axo extension. Legacy .trg files remain readable for compatibility. Commands are case-insensitive.
 Declare variables with an explicit type:
 - `word name = "Sam"` — text.
 - `num score = 10` — numeric value.
