@@ -950,17 +950,33 @@ For blocks, buttons, images, and sprites, x/y identifies the bottom-left
 corner. w extends right; h extends upwards.
 Coordinates and dimensions are not clamped to 0–100. Objects may extend
 beyond any edge; only pixels inside the viewport are rendered. Nothing wraps.
-Measurements support:
+Measurements support plain percentages and CSS-style units:
   x 20       = 20% of screen width
   y 10       = 10% of screen height
   w 120      = 120% of screen width (allowed)
-  h 300px    = 300 physical pixels high
-  x 10px     = 10 physical pixels from the left
-  y 10s      = 10% of screen height
-x/w use screen width; y/h use screen height. Text px sizes use the shorter
-screen axis, while text s sizes are relative to screen height. px is converted
-to the internal percentage scale; s means screen-relative percentage. A 10s
-vertical measurement on a 10 cm-tall display is approximately 1 cm.
+  h 300px    = 300 CSS pixels high
+  x 10px     = 10 CSS pixels from the left
+  y 10s      = legacy 10% of screen height
+  w 50vw     = 50% of viewport width
+  h 50dvh    = 50% of dynamic viewport height
+  w 80vmin   = 80% of the smaller viewport dimension
+  size 2rem  = twice the default root font size
+
+Absolute CSS lengths: px, in, cm, mm, Q, pt, pc.
+Viewport lengths: vw, vh, vmin, vmax; svw, svh, svmin, svmax;
+lvw, lvh, lvmin, lvmax; dvw, dvh, dvmin, dvmax.
+Logical viewport lengths: vi, vb, svi, svb, lvi, lvb, dvi, dvb.
+Font-relative lengths: em, rem, ex, rex, ch, rch, cap, rcap, ic,
+ric, lh, rlh.
+Container-query lengths: cqw, cqh, cqi, cqb, cqmin, cqmax.
+Legacy Axolotl screen-relative length: s.
+
+All lengths convert to the internal 0..100 coordinate scale. x/w use screen
+width; y/h use screen height; text sizes use the shorter screen axis. Native
+sv*, lv*, and dv* units currently resolve against the live viewport. Container
+units use the CSS small-viewport fallback without an explicit query container.
+Font-relative units use a 16 CSS-pixel default root font. The old s unit remains
+screen-relative for compatibility.
 For text objects, y is the text baseline measured upwards from the bottom;
 it is not the top edge of the glyphs. Increase y to move text higher.
 Pointer/touch input coordinates, pointer_y, UI movement, and physics
@@ -1864,14 +1880,7 @@ These are the current TRG editor completion tokens. Legacy `var`, `let`, `set`, 
 ## Accuracy notes
 
 - The C++ interpreter is the compatibility reference for the complete language surface.
-- TRGVM and the C frontend currently support subsets; consult TRG-VM.md and the C runtime notes before assuming every C++ library is available in those backends.
-- Platform-specific commands require their corresponding runtime and library.
-- The Android editor loads its completion vocabulary and full dictionary from the bundled copy of this file. The website dictionary is kept in sync with this canonical language reference.
-
-## Android Studio integration
-The Android editor bundles this exact file at `android-app/app/src/main/assets/dictionary.txt`. At startup, Studio reads the `## Current editor vocabulary` section for autocomplete tokens and the `- add (library)` index for library suggestions. The Dictionary command opens this same reference, so mobile help and editor completions stay aligned.
-
-// Canonical interpreter source shared by desktop, Android Studio, and WebAssembly.
+- TRGVM and the C frontend currently support subsets; // Canonical interpreter source shared by desktop, Android Studio, and WebAssembly.
 // Browser WebAssembly compiles this exact C++ interpreter through web-runtime/trg_web.cpp. Keep dictionary.txt and the mobile editor vocabulary synchronized with the handlers below.
 #if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
 #include "EditorSources.h"
@@ -1913,11 +1922,13 @@ The Android editor bundles this exact file at `android-app/app/src/main/assets/d
 #include <deque>
 #include <regex>
 #include <cerrno>
+#include "Axolotl-Units.h"
 #include "TRG-AI.h"
 #include "TRG-UI.h"
 #include "TRG-Art.h"
 #include "TRG-Audio.h"
 #include "TRG-Memory.h"
+#include "TRG-Memory-Variant.h"
 #include "TRG-PixelBuffer.h"
 #include "trg-game-engine/include/trg_game_engine.h"
 #include "trg-game-engine/src/trg_game_engine.cpp"
@@ -2240,7 +2251,7 @@ bool dictionaryRemovePath(const std::shared_ptr<DictionaryData>& root, const std
 using Vars = std::unordered_map<std::string, VariableValue>;
 using Types = std::unordered_map<std::string, std::string>;
 
-// Optional source-line callback installed by TRG Studio while debugging.
+// Optional source-line callback installed by Bolt Studio while debugging.
 std::function<void(std::size_t, const Vars&)> trgStudioLineHook;
 std::mutex trgStudioDebugMutex;
 std::condition_variable trgStudioDebugCondition;
@@ -2307,17 +2318,36 @@ struct TrgFunctionScopeGuard {
 
 struct EveryTask {
     std::vector<std::string> body;
+    std::string condition;
     std::shared_ptr<ProgramBlockIndex> blockIndex;
-    std::chrono::milliseconds interval{1000};
+    std::chrono::microseconds interval{1000000};
     std::chrono::steady_clock::time_point nextRun;
     bool manualMode = false;
     bool uiMode = false;
+};
+
+// While a scheduled sync group is being stepped, every nested loop is
+// cooperative: it gets one pass per scheduler tick rather than blocking the UI.
+thread_local bool trgSyncTickMode = false;
+struct TrgSyncTickGuard {
+    bool previous;
+    explicit TrgSyncTickGuard(bool enabled = true) : previous(trgSyncTickMode) {
+        trgSyncTickMode = enabled;
+    }
+    ~TrgSyncTickGuard() { trgSyncTickMode = previous; }
+    TrgSyncTickGuard(const TrgSyncTickGuard&) = delete;
+    TrgSyncTickGuard& operator=(const TrgSyncTickGuard&) = delete;
 };
 
 struct CollisionWatch { std::string first; std::string second; std::string result; };
 
 struct PhysicsBody {
     std::string name;
+    // World-space bounds are owned by physics, not by the optional UI layer.
+    double x = 0;
+    double y = 0;
+    double width = 10;
+    double height = 10;
     double vx = 0;
     double vy = 0;
     double gravity = 0;
@@ -2333,7 +2363,8 @@ struct PhysicsBody {
     double launchSpeedLimit = 70.0;
     double dragStartX = 0;
     double dragStartY = 0;
-    std::string gravityDirection = "none";
+    // Screen-space Y grows downward, so the default gravity direction is down.
+    std::string gravityDirection = "top";
     double speedMultiplier = 1.0;
     bool midAirLaunch = false;
     double angle = 0;
@@ -2341,6 +2372,9 @@ struct PhysicsBody {
     bool noClip = false;
     bool isFlipped = false;
     bool isCircle = false;
+    // Physics owns collision geometry; UI may optionally mirror these values.
+    std::string shape = "square";
+    double rotation = 0.0;
     bool squishy = false;
     double squishStrength = 0.5;
     double squishSpeed = 8.0;
@@ -2349,6 +2383,15 @@ struct PhysicsBody {
     double squishScaleY = 1.0;
     double squishVelocityX = 0.0;
     double squishVelocityY = 0.0;
+    // Material properties used by squishy bodies and object declarations.
+    double toughness = 1.0;
+    double durability = 100.0;
+    double fragmentation = 0.0;
+    double fragmentMax = 100.0;
+    double fragmentMin = 1.0;
+    double smoothness = 1.0;
+    int maxSides = 12;
+    int minSides = 3;
 };
 
 
@@ -2660,6 +2703,9 @@ struct UiAnimation {
 
 struct UiButton {
     std::string name;
+    // Stable identity of the source declaration, so frame-driven UI code
+    // updates its button instead of creating another copy every tick.
+    std::string sourceKey;
     std::string group;
     std::string parent;
     std::string label;
@@ -2800,6 +2846,9 @@ std::unordered_map<std::string, UiStyle> uiStyles;
 std::vector<UiGroup> uiGroups;
 std::string currentUiGroup = "default";
 std::unordered_map<std::string, StructDefinition> userStructs;
+std::unordered_map<std::string, StructDefinition> objectDefinitions;
+std::vector<std::string> spawnedObjectCreationOrder;
+std::unordered_map<std::string, std::size_t> objectSpawnCounters;
 std::vector<std::string> uiProgram;
 std::vector<std::string> preparedLaunchProgram;
 bool preparedLaunchProgramReady = false;
@@ -3006,11 +3055,15 @@ struct TrgTryDepthGuard {
     TrgTryDepthGuard& operator=(const TrgTryDepthGuard&) = delete;
 };
 std::chrono::steady_clock::time_point uiStart;
+std::atomic<double> trgCurrentFps{0.0};
+std::chrono::steady_clock::time_point trgLastPaintAt{};
 std::mt19937 trgRandomEngine(std::random_device{}());
 bool uiEntityBounds(const std::string& name, double& x, double& y, double& width, double& height);
+bool physicsBodyBounds(const std::string& name, double& x, double& y, double& width, double& height);
 void refreshCollisionWatches(Vars& variables, Types& types);
 void physicsStep(double seconds, Vars& variables, Types& types);
 bool setUiEntityPosition(const std::string& name, double x, double y);
+bool setPhysicsBodyPosition(const std::string& name, double x, double y);
 
 // ---------------------------------------------------------
 // New features: particles, viewport, network, shapes, glows
@@ -3090,7 +3143,8 @@ trg::ui::WidgetTree buildSharedUiTree() {
     trg::ui::WidgetTree tree;
     auto add = [&](trg::ui::Widget widget) {
         if (widget.name.empty()) return;
-        if (widget.label.empty()) widget.label = widget.name;
+        if (widget.label.empty() && widget.type != trg::ui::WidgetType::Button)
+            widget.label = widget.name;
         std::string ignored;
         tree.upsert(std::move(widget), &ignored);
     };
@@ -3291,7 +3345,7 @@ constexpr int dictionaryButtonId = 107;
 constexpr int editor2DButtonId = 108;
 constexpr int editor3DButtonId = 109;
 constexpr int codeEditorId = 301;
-constexpr int themeButtonId=111, autocompleteListId=305;
+constexpr int themeButtonId=111, connectButtonId=112, autocompleteListId=305;
 HWND themeButton=nullptr, autocompletePopup=nullptr;
 int editorThemeIndex=0; bool applyingAutocomplete=false;
 HWND openButton = nullptr;
@@ -3304,6 +3358,7 @@ HWND dictionaryButton = nullptr;
 HWND editor2DButton = nullptr;
 HWND editor3DButton = nullptr;
 HWND exportButton = nullptr;
+HWND connectButton = nullptr;
 HWND codeEditor = nullptr;
 HWND outputControl = nullptr;
 HWND terminalInputControl = nullptr;
@@ -3325,6 +3380,9 @@ constexpr int terminalSendButtonId = 304;
 constexpr int exportButtonId = 110;
 constexpr int terminalInputHeight = 32;
 std::filesystem::path desktopPreviousPath;
+std::filesystem::path desktopConnectWatchedPath;
+std::filesystem::file_time_type desktopConnectLastWriteTime{};
+bool desktopConnectWatchActive = false;
 bool desktopPreviousDirty = false;
 bool desktopVisualEditorActive = false;
 std::wstring inputPrompt;
@@ -3374,7 +3432,7 @@ void updateWindowsAutocomplete(){
  int n=GetWindowTextLengthW(codeEditor);if(n<=0||c>(DWORD)n)return;std::wstring src((size_t)n+1,L'\0');GetWindowTextW(codeEditor,src.data(),n+1);src.resize(n);
  size_t p=c;while(p&&(iswalnum(src[p-1])||src[p-1]==L'_'))--p;std::wstring pre=src.substr(p,c-p);if(pre.size()<2){ShowWindow(autocompletePopup,SW_HIDE);return;}
  std::transform(pre.begin(),pre.end(),pre.begin(),[](wchar_t x){return (wchar_t)towlower(x);});
- static const std::vector<std::wstring> words={L"add",L"add_numbers",L"ai",L"all",L"and",L"animate",L"art",L"ask",L"at",L"assert",L"audio",L"background",L"backward",L"binary",L"bit",L"block",L"bold",L"box",L"break",L"button",L"call",L"camera",L"case",L"catch",L"circle",L"clear",L"clip",L"color",L"connect",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"default",L"delete",L"description",L"dictionary",L"divide",L"drum",L"each",L"else",L"ellipse",L"enum",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"from",L"function",L"game",L"easy",L"bottom",L"middle",L"left",L"click",L"launch",L"where",L"bounce",L"wall",L"edges",L"shop",L"play",L"get",L"grad",L"gradient",L"drag",L"group",L"hat",L"has",L"hide",L"if",L"image",L"import",L"in",L"increase",L"input",L"insert",L"into",L"json",L"kick",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"lower",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"multiply",L"name",L"noclip",L"not",L"note",L"num",L"open",L"opacity",L"or",L"particle",L"player",L"path",L"pattern",L"peek",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"queue",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"render",L"rest",L"return",L"rotate",L"rotation",L"save",L"say",L"scale",L"set",L"shadow",L"show",L"sigmoid",L"skew",L"snare",L"sort",L"sound",L"stack",L"stop",L"stroke",L"style",L"subtract",L"svg",L"symbol",L"table",L"take",L"text",L"time",L"to",L"toggle",L"tone",L"transform",L"translate",L"try",L"ui",L"unique",L"upper",L"var",L"vector",L"visible",L"volume",L"wait",L"wave",L"walls",L"while",L"word",L"write_file",L"x",L"y",L"z",L"video",L"camera",L"speech",L"midi",L"microphone",L"bluetooth",L"gps",L"sensors",L"maps",L"pdf",L"email",L"websocket",L"server",L"image",L"spreadsheet",L"markdown",L"fonts",L"clipboard",L"notifications",L"archive",L"datetime",L"geometry",L"color",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"geometry",L"color",L"datetime",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"geometry_distance",L"color_hex_valid",L"datetime_is_leap_year",L"validation_ipv4",L"encoding_hex_encode",L"hashing_fnv1a",L"randomx_int",L"collections_chunk_count",L"vector3_dot",L"formatting_bytes",L"video_exists",L"video_size",L"camera_photo_exists",L"camera_photo_size",L"speech_word_count",L"speech_character_count",L"midi_note_number",L"midi_note_name",L"microphone_file_exists",L"microphone_file_size",L"bluetooth_address_valid",L"bluetooth_name_valid",L"gps_valid_coordinate",L"gps_distance",L"sensor_clamp",L"sensor_in_range",L"map_distance",L"map_url",L"pdf_exists",L"pdf_size",L"email_valid",L"email_domain",L"websocket_valid_url",L"websocket_message_size",L"server_safe_path",L"server_join_path",L"image_exists",L"image_size",L"spreadsheet_rows",L"spreadsheet_columns",L"markdown_heading",L"markdown_escape",L"font_exists",L"font_size",L"clipboard_copy",L"clipboard_paste",L"notification_show",L"notification_show_title",L"archive_exists",L"archive_size",L"datetime",L"geometry",L"color",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"datetime_is_leap_year",L"datetime_days_in_month",L"geometry_distance",L"color_hex_valid",L"color_hex_to_rgb",L"validation_ipv4",L"validation_is_ipv4",L"encoding_hex_encode",L"encoding_base64_encode",L"hashing_fnv1a",L"randomx_int",L"collections_chunk_count",L"vector3_dot",L"formatting_bytes",L"matrix",L"signal",L"textsearch",L"datecalc",L"unitsx",L"graph",L"statisticsx",L"sortx",L"simulation",L"algebra",L"matrix_transpose",L"signal_smooth",L"textsearch_distance",L"datecalc_days_between",L"unitsx_convert",L"graph_degree",L"statisticsx_percentile",L"sortx_numeric",L"simulation_euler_step",L"algebra_quadratic_roots",L"semver",L"toml",L"ini",L"unicode",L"permutation",L"markup",L"jsonschema",L"protocol",L"csvtools",L"tree",L"semver_compare",L"toml_get",L"ini_get",L"unicode_codepoint",L"permutation_count",L"markup_strip",L"jsonschema_type",L"protocol_scheme",L"csvtools_column_index",L"tree_depth",L"easing",L"bezier",L"angles",L"pathfind",L"probability",L"timeline",L"colorx",L"noise",L"stateflow",L"vector2",L"easing_value",L"bezier_point",L"angle_wrap",L"pathfind_route",L"probability_binomial",L"timeline_sample",L"colorx_lerp",L"noise_value",L"stateflow_next",L"vector2_length"};
+ static const std::vector<std::wstring> words={L"add",L"add_numbers",L"ai",L"all",L"and",L"animate",L"art",L"ask",L"at",L"assert",L"audio",L"background",L"backward",L"binary",L"bit",L"block",L"bold",L"box",L"break",L"button",L"call",L"camera",L"case",L"catch",L"circle",L"clear",L"clip",L"color",L"connect",L"continue",L"convert",L"copy",L"create",L"curve",L"database",L"default",L"delete",L"description",L"dictionary",L"divide",L"drum",L"each",L"else",L"ellipse",L"enum",L"every",L"exists",L"export",L"file",L"fill",L"filter",L"font",L"for",L"format",L"from",L"function",L"game",L"easy",L"bottom",L"middle",L"left",L"click",L"launch",L"where",L"bounce",L"wall",L"edges",L"shop",L"play",L"get",L"grad",L"gradient",L"drag",L"group",L"hat",L"has",L"hide",L"if",L"image",L"import",L"in",L"increase",L"input",L"insert",L"into",L"json",L"kick",L"label",L"layer",L"length",L"line",L"list",L"load",L"loop",L"lower",L"map",L"marker",L"matmul",L"math",L"mean",L"move",L"multiply",L"name",L"noclip",L"not",L"note",L"num",L"open",L"opacity",L"or",L"particle",L"player",L"path",L"pattern",L"peek",L"physics",L"pixel",L"plane",L"polygon",L"polyline",L"pop",L"push",L"queue",L"query",L"random",L"radial",L"read_file",L"rectangle",L"relu",L"remove",L"repeat",L"rename",L"render",L"rest",L"return",L"rotate",L"rotation",L"save",L"say",L"scale",L"set",L"shadow",L"show",L"sigmoid",L"skew",L"snare",L"sort",L"sound",L"stack",L"stop",L"stroke",L"style",L"sync",L"subtract",L"svg",L"symbol",L"table",L"take",L"text",L"time",L"to",L"toggle",L"tone",L"transform",L"translate",L"try",L"ui",L"unit",L"ftps",L"mm",L"cm",L"km",L"um",L"nm",L"in",L"ft",L"yd",L"mi",L"px",L"dp",L"sp",L"vw",L"vh",L"dpi",L"ns",L"us",L"ms",L"sec",L"min",L"hr",L"day",L"week",L"month",L"year",L"yr",L"ug",L"mg",L"kg",L"lb",L"oz",L"mps",L"kmh",L"mph",L"knot",L"fps",L"mps2",L"gforce",L"degC",L"degF",L"celsius",L"fahrenheit",L"kelvin",L"mm2",L"cm2",L"m2",L"km2",L"ha",L"acre",L"ml",L"m3",L"cm3",L"gal",L"floz",L"bit",L"byte",L"KB",L"MB",L"GB",L"TB",L"KiB",L"MiB",L"GiB",L"TiB",L"Hz",L"kHz",L"MHz",L"GHz",L"THz",L"deg",L"rad",L"turn",L"arcmin",L"arcsec",L"N",L"kN",L"J",L"kJ",L"W",L"kW",L"MW",L"Pa",L"kPa",L"bar",L"atm",L"V",L"A",L"ohm",L"Coulomb",L"farad",L"mol",L"mmol",L"M",L"pH",L"lm",L"lx",L"cd",L"nit",L"bps",L"Kbps",L"Mbps",L"Gbps",L"Tbps",L"ppm",L"ppb",L"ppt",L"unique",L"upper",L"var",L"vector",L"visible",L"volume",L"wait",L"wave",L"walls",L"while",L"word",L"write_file",L"x",L"y",L"z",L"video",L"camera",L"speech",L"midi",L"microphone",L"bluetooth",L"gps",L"sensors",L"maps",L"pdf",L"email",L"websocket",L"server",L"image",L"spreadsheet",L"markdown",L"fonts",L"clipboard",L"notifications",L"archive",L"datetime",L"geometry",L"color",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"geometry",L"color",L"datetime",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"geometry_distance",L"color_hex_valid",L"datetime_is_leap_year",L"validation_ipv4",L"encoding_hex_encode",L"hashing_fnv1a",L"randomx_int",L"collections_chunk_count",L"vector3_dot",L"formatting_bytes",L"video_exists",L"video_size",L"camera_photo_exists",L"camera_photo_size",L"speech_word_count",L"speech_character_count",L"midi_note_number",L"midi_note_name",L"microphone_file_exists",L"microphone_file_size",L"bluetooth_address_valid",L"bluetooth_name_valid",L"gps_valid_coordinate",L"gps_distance",L"sensor_clamp",L"sensor_in_range",L"map_distance",L"map_url",L"pdf_exists",L"pdf_size",L"email_valid",L"email_domain",L"websocket_valid_url",L"websocket_message_size",L"server_safe_path",L"server_join_path",L"image_exists",L"image_size",L"spreadsheet_rows",L"spreadsheet_columns",L"markdown_heading",L"markdown_escape",L"font_exists",L"font_size",L"clipboard_copy",L"clipboard_paste",L"notification_show",L"notification_show_title",L"archive_exists",L"archive_size",L"datetime",L"geometry",L"color",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"datetime_is_leap_year",L"datetime_days_in_month",L"geometry_distance",L"color_hex_valid",L"color_hex_to_rgb",L"validation_ipv4",L"validation_is_ipv4",L"encoding_hex_encode",L"encoding_base64_encode",L"hashing_fnv1a",L"randomx_int",L"collections_chunk_count",L"vector3_dot",L"formatting_bytes",L"matrix",L"signal",L"textsearch",L"datecalc",L"unitsx",L"graph",L"statisticsx",L"sortx",L"simulation",L"algebra",L"matrix_transpose",L"signal_smooth",L"textsearch_distance",L"datecalc_days_between",L"unitsx_convert",L"graph_degree",L"statisticsx_percentile",L"sortx_numeric",L"simulation_euler_step",L"algebra_quadratic_roots",L"semver",L"toml",L"ini",L"unicode",L"permutation",L"markup",L"jsonschema",L"protocol",L"csvtools",L"tree",L"semver_compare",L"toml_get",L"ini_get",L"unicode_codepoint",L"permutation_count",L"markup_strip",L"jsonschema_type",L"protocol_scheme",L"csvtools_column_index",L"tree_depth",L"easing",L"bezier",L"angles",L"pathfind",L"probability",L"timeline",L"colorx",L"noise",L"stateflow",L"vector2",L"easing_value",L"bezier_point",L"angle_wrap",L"pathfind_route",L"probability_binomial",L"timeline_sample",L"colorx_lerp",L"noise_value",L"stateflow_next",L"vector2_length"};
  SendMessageW(autocompletePopup,LB_RESETCONTENT,0,0);auto addCompletion=[&](const std::wstring& w){if(w.size()<pre.size())return;for(size_t i=0;i<pre.size();++i)if(towlower(w[i])!=pre[i])return;SendMessageW(autocompletePopup,LB_ADDSTRING,0,(LPARAM)w.c_str());};for(auto&w:words)addCompletion(w);static const std::vector<std::wstring> expandedLibraryWords=[](){std::vector<std::wstring> result;const wchar_t* libraries[]={L"video",L"camera",L"speech",L"midi",L"microphone",L"bluetooth",L"gps",L"sensors",L"maps",L"pdf",L"email",L"websocket",L"server",L"image",L"spreadsheet",L"markdown",L"fonts",L"clipboard",L"notifications",L"archive",L"datetime",L"geometry",L"color",L"uuid",L"xml",L"yaml",L"checksum",L"csv",L"validation",L"encoding",L"hashing",L"randomx",L"collections",L"vector3",L"formatting",L"matrix",L"signal",L"textsearch",L"datecalc",L"unitsx",L"graph",L"statisticsx",L"sortx",L"simulation",L"algebra",L"semver",L"toml",L"ini",L"unicode",L"permutation",L"markup",L"jsonschema",L"protocol",L"csvtools",L"tree",L"easing",L"bezier",L"angles",L"pathfind",L"probability",L"timeline",L"colorx",L"noise",L"stateflow",L"vector2"};const wchar_t* operations[]={L"text_empty",L"text_is_number",L"text_is_integer",L"text_is_alpha",L"text_is_alphanumeric",L"text_is_digits",L"text_is_lowercase",L"text_is_uppercase",L"text_has_whitespace",L"text_first",L"text_last",L"text_before",L"text_after",L"text_slice",L"text_pad_left",L"text_pad_right",L"text_repeat",L"text_count",L"text_remove",L"text_replace_first",L"text_trim_left",L"text_trim_right",L"text_collapse_spaces",L"text_line_count",L"text_get_line",L"text_split_count",L"text_first_word",L"text_last_word",L"text_remove_prefix",L"text_remove_suffix",L"number_abs",L"number_round",L"number_floor",L"number_ceil",L"number_sqrt",L"number_log",L"number_log10",L"number_sin",L"number_cos",L"number_tan",L"number_min",L"number_max",L"number_clamp",L"number_lerp",L"number_map",L"number_percent",L"number_sign",L"number_even",L"number_odd",L"number_is_finite",L"path_normalize",L"path_stem",L"path_parent",L"path_is_absolute",L"path_is_file",L"path_is_directory",L"path_exists",L"path_size",L"path_depth",L"path_with_extension",L"path_join",L"path_relative",L"path_extension_is",L"path_filename_no_ext",L"path_is_within_project",L"list_count",L"list_first",L"list_last",L"list_contains",L"list_index",L"list_item",L"list_reverse",L"list_sort",L"list_unique",L"list_join",L"list_split",L"list_append",L"list_prepend",L"list_remove",L"list_sum",L"hex_encode",L"hex_decode",L"url_encode",L"url_decode",L"html_escape",L"html_unescape",L"json_escape",L"csv_escape",L"slugify",L"uri_valid",L"list_take",L"list_drop",L"list_slice",L"list_insert",L"list_remove_at",L"list_count_unique",L"list_contains_all",L"list_intersection",L"list_difference",L"list_sort_numeric",L"text_capitalize",L"text_title_case",L"text_reverse_words",L"text_keep_digits",L"text_remove_digits",L"number_clamp01",L"number_approach",L"number_distance",L"number_in_range",L"list_frequency",L"text_normalize",L"text_initials",L"text_truncate",L"text_is_email",L"text_extract_numbers",L"number_smoothstep",L"number_wrap",L"number_gcd",L"number_factorial",L"list_rotate",L"text_length",L"text_words",L"text_upper",L"text_lower",L"text_trim",L"text_reverse",L"text_contains",L"text_starts_with",L"text_ends_with",L"text_replace",L"path_safe",L"path_name",L"path_extension",L"text_between",L"text_mask",L"text_word_at",L"text_reverse_lines",L"text_pad_center",L"number_lcm",L"number_round_to",L"number_is_prime",L"number_modulo",L"number_power"};for(const wchar_t* library:libraries)for(const wchar_t* operation:operations)result.push_back(std::wstring(library)+L"_"+operation);return result;}();for(const auto& w:expandedLibraryWords)addCompletion(w);
  int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(!count){ShowWindow(autocompletePopup,SW_HIDE);return;}SendMessageW(autocompletePopup,LB_SETCURSEL,0,0);
  POINTL q={};SendMessageW(codeEditor,EM_POSFROMCHAR,(WPARAM)&q,c);POINT pt={q.x,q.y};ClientToScreen(codeEditor,&pt);SetWindowPos(autocompletePopup,HWND_TOPMOST,pt.x,pt.y+22,230,std::min(count,7)*22+4,SWP_NOACTIVATE|SWP_SHOWWINDOW);
@@ -3494,14 +3552,14 @@ void layoutOutputControls(HWND window) {
     if (standaloneAppMode) {
         const HWND controls[] = {openButton, saveButton, runButton, previewButton,
             newButton, buildButton, dictionaryButton, editor2DButton, editor3DButton,
-            exportButton, themeButton, autocompletePopup, codeEditor, outputControl, terminalInputControl, terminalSendButton};
+            exportButton, connectButton, themeButton, autocompletePopup, codeEditor, outputControl, terminalInputControl, terminalSendButton};
         for (HWND control : controls) if (control) ShowWindow(control, SW_HIDE);
         return;
     }
     if (standaloneTerminalMode) {
         const HWND controls[] = {openButton, saveButton, runButton, previewButton,
             newButton, buildButton, dictionaryButton, editor2DButton, editor3DButton,
-            exportButton, themeButton, autocompletePopup, codeEditor};
+            exportButton, connectButton, themeButton, autocompletePopup, codeEditor};
         for (HWND control : controls) if (control) ShowWindow(control, SW_HIDE);
         const LONG terminalMargin = scaleForDpi(window, 16);
         const LONG header = scaleForDpi(window, 66);
@@ -3530,7 +3588,7 @@ void layoutOutputControls(HWND window) {
 
     if (previewMode) {
         const HWND controls[] = {openButton, saveButton, runButton, newButton, buildButton,
-            dictionaryButton, editor2DButton, editor3DButton, exportButton, themeButton, autocompletePopup};
+            dictionaryButton, editor2DButton, editor3DButton, exportButton, connectButton, themeButton, autocompletePopup};
         for (HWND control : controls) if (control) ShowWindow(control, SW_HIDE);
         if (previewButton) {
             if (standaloneAppMode) {
@@ -3548,7 +3606,7 @@ void layoutOutputControls(HWND window) {
         }
     } else {
         const HWND buttons[] = {openButton, saveButton, runButton, previewButton, newButton,
-            buildButton, dictionaryButton, editor2DButton, editor3DButton, exportButton, themeButton, autocompletePopup};
+            buildButton, dictionaryButton, editor2DButton, editor3DButton, exportButton, connectButton, themeButton, autocompletePopup};
         const LONG toolbarLeft = scaleForDpi(window, 170);
         const LONG usableWidth = std::max<LONG>(scaleForDpi(window, 5 * 58),
             width - toolbarLeft - margin);
@@ -3787,7 +3845,6 @@ void showDesktopDictionary(HWND owner) {
         L"  code NAME = ( ... )       Store a multiline executable block\r\n"
         L"  toggle NAME = true|false  Boolean\r\n"
         L"  color NAME = #RRGGBB      Color value (default #FFFFFFFF)\r\n"
-        L"  unit NAME = 15vh         UI measurement (vw, vh, px, s, or a plain number)\r\n"
         L"  error_count               Number of interpreter errors, including caught errors\r\n"
         L"  list NAME = VALUE, ...    Create a list with initial items\r\n"
         L"  NAME = EXPRESSION         Assign/update an existing variable\r\n"
@@ -3816,9 +3873,8 @@ void showDesktopDictionary(HWND owner) {
         L"  repeat COUNT ( ... )      Run a block a fixed whole-number of times\r\n"
         L"  while CONDITION ( ... )  Same behaviour as loop\r\n"
         L"  break | continue | stop\r\n"
-        L"  wait 250ms | wait 2s | wait 6f\r\n"
-        L"  every 100ms ( ... )      Repeating timer block
-  every 6f ( ... )          Repeating timer block every 6 frames (60 FPS timebase)\r\n"
+        L"  wait 250ms | wait 2s\r\n"
+        L"  every 100ms ( ... )      Repeating timer block\r\n"
         L"  group NAME ( ... )       Group variables and UI objects\r\n"
         L"  define NAME PARAMS ( ... )   Define a function\r\n"
         L"  call NAME ARGUMENTS      Call a function\r\n"
@@ -3926,8 +3982,8 @@ void showDesktopDictionary(HWND owner) {
         L"  add (data): data load/save/show, filter, sort, unique, and numeric statistics\r\n"
         L"  add (all) enables the built-in libraries.\r\n\r\n"
         L"DEFAULTS AND MANUAL REGISTERS\r\n"
-        L"  default num|word|toggle|color|unit VALUE  Change a type's default value\r\n"
-        L"  add (manual): register NAME [num|word|toggle|color|unit]\r\n"
+        L"  default num|word|toggle|color VALUE  Change a type's default value\r\n"
+        L"  add (manual): register NAME [num|word|toggle|color]\r\n"
         L"  registry NAME [TYPE]        Alias for register\r\n"
         L"  move NAME VALUE             Assign a manual register\r\n"
         L"  add|subtract|multiply|divide NAME VALUE  Numeric register arithmetic\r\n"
@@ -3968,6 +4024,8 @@ void showDesktopDictionary(HWND owner) {
         L"  pointer HANDLE -> RESULT | offset HANDLE BYTES -> RESULT | read HANDLE TYPE -> RESULT\r\n"
         L"  offset HANDLE BYTES -> RESULT | read HANDLE TYPE -> RESULT | write HANDLE TYPE VALUE\r\n"
         L"  copy SOURCE DEST SIZE | memory_size HANDLE -> RESULT | memory_address HANDLE -> RESULT\r\n\r\n"
+        L"  variant_write HANDLE TYPE VALUE | variant_read HANDLE -> RESULT\r\n"
+        L"  variant_type HANDLE -> RESULT (word, num, toggle, f32/f64, i/u1..256)\r\n\r\n"
         L"TEXT PATTERNS AND COMPRESSION\r\n"
         L"  add (regex): regex match|search TEXT PATTERN RESULT\r\n"
         L"  regex replace TEXT PATTERN REPLACEMENT RESULT\r\n"
@@ -3980,7 +4038,7 @@ void showDesktopDictionary(HWND owner) {
         L"  web_page TITLE | web_heading TEXT | web_text TEXT | web_color COLOR\r\n"
         L"  web_button LABEL [MESSAGE] | web_image FILE | web_show\r\n\r\n"
         L"PHYSICS AND COLLISION\r\n"
-        L"  add (physics) and add (ui) to register UI objects as bodies\r\n"
+        L"  add (physics) works standalone; UI objects are optional visuals\r\n"
         L"  physics body|solid|trigger OBJECT\r\n"
         L"  physics velocity BODY VX VY | physics position BODY X Y\r\n"
         L"  physics gravity BODY VALUE | physics drag BODY VALUE | physics bounce BODY VALUE\r\n"
@@ -4081,7 +4139,7 @@ void showDesktopDictionary(HWND owner) {
 
 void updateEditorWindowTitle() {
     if (!mainWindow) return;
-    std::wstring title = L"TRG Editor - ";
+    std::wstring title = L"Bolt Studio - ";
     title += currentSourcePath.empty() ? L"Untitled.trg" : currentSourcePath.filename().wstring();
     if (editorDirty) title += L" *";
     SetWindowTextW(mainWindow, title.c_str());
@@ -4258,15 +4316,13 @@ std::string lower(std::string s) {
 }
 
 
-std::string stripComment(const std::string& line) {
-    bool inQuotes = false;
-    for (std::size_t i = 0; i + 1 < line.size(); ++i) {
-        if (line[i] == '\\' && inQuotes) { ++i; continue; }
-        if (line[i] == '"') inQuotes = !inQuotes;
-        else if (!inQuotes && line[i] == '/' && line[i + 1] == '/') return line.substr(0, i);
-    }
-    return line;
-}
+
+class TrgLexer {
+public:
+    // One lexical path handles comments for every interpreter subsystem.
+    static std::string stripComments(const std::string& source);
+    static std::vector<std::string> tokenize(const std::string& source);
+};
 
 bool validName(const std::string& name) {
     if (name.empty()) return false;
@@ -4289,10 +4345,58 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
         (trgCallStack.empty() ? 0 : trgCallStack.back().definitionLine);
     std::string msg = "line " + std::to_string(sourceLine) + ": " + reason;
     if (!part.empty()) msg += " \"" + part + "\"";
-    for (auto frame = trgCallStack.rbegin(); frame != trgCallStack.rend(); ++frame) {
-        msg += "\n  at " + frame->functionName + " (called from line " +
-               std::to_string(frame->callLine) + ")";
+    std::string why, fix, example;
+    if (reason == "missing block") {
+        why = "This command opens a block, but its matching closing parenthesis was not found.";
+        fix = "End the header with ( and close the body with ) on its own line.";
+        example = "if ready = true (\n    say Ready\n)";
+    } else if (reason == "TRG blocks use ( and ); braces are not supported") {
+        why = "TRG blocks use parentheses, not C/C++ curly braces.";
+        fix = "Replace { with ( and close the block with ) on its own line.";
+        example = "while running = true (\n    say Running\n)";
+    } else if (reason == "end commands are not used") {
+        why = "TRG blocks end with a closing parenthesis; there is no end keyword.";
+        fix = "Remove end and put ) on its own line at the end of the block.";
+        example = "if ready = true (\n    say Ready\n)";
+    } else if (reason.find("sync child is missing") == 0) {
+        why = "A child block inside sync reaches the end of the sync body before it is closed.";
+        fix = "Close the child block first, then close sync with its own ) on a separate line.";
+        example = "sync (\n    while running = true (\n        say Tick\n    )\n)";
+    } else if (reason == "add global needs a ( ... ) block") {
+        why = "Global declarations must be placed inside a parenthesized block.";
+        fix = "Put the declarations between an opening ( and a closing ).";
+        example = "add global (\n    num score = 0\n)";
+    } else if (reason == "unknown command") {
+        why = "The interpreter does not recognize this command name.";
+        const std::vector<std::string> known = {"say","ask","add","if","else","while","every","sync","for","repeat","try","code","num","word","toggle","color","block","button","text","sprite","play_audio","stop","exit","increase","decrease","wait","return","break","continue"};
+        auto distance = [](const std::string& a, const std::string& b) {
+            std::vector<std::size_t> row(b.size() + 1), next(b.size() + 1);
+            for (std::size_t j = 0; j <= b.size(); ++j) row[j] = j;
+            for (std::size_t i = 1; i <= a.size(); ++i) {
+                next[0] = i;
+                for (std::size_t j = 1; j <= b.size(); ++j)
+                    next[j] = std::min({row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] == b[j - 1] ? 0u : 1u)});
+                row.swap(next);
+            }
+            return row[b.size()];
+        };
+        const std::string typed = lower(part);
+        std::string nearest;
+        std::size_t best = std::numeric_limits<std::size_t>::max();
+        for (const std::string& candidate : known) {
+            const std::size_t score = distance(typed, candidate);
+            if (score < best) { best = score; nearest = candidate; }
+        }
+        if (!typed.empty() && best <= std::max<std::size_t>(1, typed.size() / 3)) {
+            fix = "Possible typo: replace " + part + " with " + nearest + ".";
+            example = nearest + " ...";
+        } else fix = "Check the spelling and use a command provided by the loaded TRG libraries.";
     }
+    if (!why.empty()) msg += "\n  WHY: " + why;
+    if (!fix.empty()) msg += "\n  FIX: " + fix;
+    if (!example.empty()) msg += "\n  EXAMPLE:\n    " + example;
+    for (auto frame = trgCallStack.rbegin(); frame != trgCallStack.rend(); ++frame)
+        msg += "\n  at " + frame->functionName + " (called from line " + std::to_string(frame->callLine) + ")";
     ++errorCount;
     if (trgTryDepth > 0) throw TrgScriptException(msg);
     appendOutput("ERROR " + msg + "\r\n");
@@ -4336,7 +4440,7 @@ public:
                     continue;
                 }
                 if(ch=='"' || ch=='\'') { quote=ch; continue; }
-                if(ch=='/' && column+1<line.size() && line[column+1]=='/') break;
+                if (column + 1 < line.size() && TrgLexer::stripComments(line).size() == column) break;
                 if(ch=='(' || ch=='{') stack.push_back({ch=='('?')':'}',lineNumber,column});
                 else if((ch==')' || ch=='}') && !stack.empty() && ch==stack.back().closer) {
                     const Opening opening=stack.back();
@@ -4443,7 +4547,7 @@ bool findBlock(const std::vector<std::string>& program,std::size_t start,
                 continue;
             }
             if(ch=='"' || ch=='\'') { quote=ch; continue; }
-            if(ch=='/' && i+1<line.size() && line[i+1]=='/') break;
+            if (i + 1 < line.size() && TrgLexer::stripComments(line).size() == i) break;
             if(ch=='(' || ch=='{') {
                 if(!opened) { open=close; opened=true; }
                 expectedClosers.push_back(ch=='('?')':'}');
@@ -4460,37 +4564,46 @@ Defaults standardDefaults() {
     return {{"num", "0"}, {"word", "none"}, {"color", "#FFFFFFFF"}, {"toggle", "false"}, {"unit", "0"}};
 }
 
-std::vector<std::string> tokenize(const std::string& text) {
+
+std::string TrgLexer::stripComments(const std::string& source) {
+    char quote = '\0';
+    for (std::size_t i = 0; i + 1 < source.size(); ++i) {
+        const char c = source[i];
+        if (quote != '\0') {
+            if (c == '\\' && i + 1 < source.size()) { ++i; continue; }
+            if (c == quote) quote = '\0';
+            continue;
+        }
+        if (c == '"' || c == '\'') { quote = c; continue; }
+        if (c == '/' && source[i + 1] == '/') return source.substr(0, i);
+    }
+    return source;
+}
+
+std::vector<std::string> TrgLexer::tokenize(const std::string& source) {
+    const std::string text = stripComments(source);
     std::vector<std::string> result;
     result.reserve(text.size() / 2 + 1);
     std::string token;
     token.reserve(text.size());
-    bool quoted = false;
     char quote = '\0';
     for (std::size_t i = 0; i < text.size(); ++i) {
-        const char c = text[i];
-        if (quoted) {
-            if (c == '\\' && i + 1 < text.size()) {
-                token += text[++i];
-            } else if (c == quote) {
-                quoted = false;
-            } else {
-                token += c;
-            }
-        } else if (c == '"' || c == '\'') {
-            quoted = true;
-            quote = c;
-        } else if (std::isspace(static_cast<unsigned char>(c)) || c == ',') {
-            if (!token.empty()) {
-                result.push_back(token);
-                token.clear();
-            }
-        } else {
-            token += c;
-        }
+        const char ch = text[i];
+        if (quote != '\0') {
+            if (ch == '\\' && i + 1 < text.size()) token += text[++i];
+            else if (ch == quote) quote = '\0';
+            else token += ch;
+        } else if (ch == '"' || ch == '\'') quote = ch;
+        else if (std::isspace(static_cast<unsigned char>(ch)) || ch == ',') {
+            if (!token.empty()) { result.push_back(token); token.clear(); }
+        } else token += ch;
     }
     if (!token.empty()) result.push_back(token);
     return result;
+}
+
+std::vector<std::string> tokenize(const std::string& source) {
+    return TrgLexer::tokenize(source);
 }
 
 std::string interpolateTemplate(const std::string& source, const Vars& variables) {
@@ -4576,58 +4689,34 @@ bool parseNumber(const std::string& text, double& value) {
     return input && (input >> std::ws).eof();
 }
 
-// UI measurements are stored as viewport percentages. px converts from
-// physical pixels to the selected axis; s explicitly means screen-relative
-// percentage (for example, 10s is one tenth of the relevant screen axis).
+// UI measurements resolve through the shared Axolotl CSS/layout unit engine.
+// Results remain in the legacy 0..100 viewport coordinate system.
 bool parseUiMeasurement(const std::string& source, int axis, double& value) {
-    std::string raw = trim(source);
-    if (raw.empty()) return false;
-    const std::string suffix = lower(raw.substr(raw.size() > 2 ? raw.size() - 2 : 0));
-    if (suffix == "vw" || suffix == "vh") {
-        raw.resize(raw.size() - 2);
-        double amount = 0;
-        if (!parseNumber(raw, amount) || !std::isfinite(amount)) return false;
-        const double width = static_cast<double>(std::max(1, trgScreenWidth));
-        const double height = static_cast<double>(std::max(1, trgScreenHeight));
-        if (suffix == "vw") value = axis == 1 ? amount * width / height : amount;
-        else value = axis == 0 ? amount * height / width : amount;
-        return std::isfinite(value);
-    }
-    if (suffix == "px") {
-        raw.resize(raw.size() - 2);
-        double pixels = 0;
-        if (!parseNumber(raw, pixels)) return false;
-        const double dimension = axis == 0 ? static_cast<double>(std::max(1, trgScreenWidth))
-            : axis == 1 ? static_cast<double>(std::max(1, trgScreenHeight))
-            : static_cast<double>(std::max(1, std::min(trgScreenWidth, trgScreenHeight)));
-        value = pixels * 100.0 / dimension;
-        return std::isfinite(value);
-    }
-    if (!raw.empty() && (raw.back() == 's' || raw.back() == 'S')) {
-        raw.pop_back();
-        if (!parseNumber(raw, value) || !std::isfinite(value)) return false;
-        // Text uses the viewport's shorter axis for pixel sizing, but s is
-        // explicitly a fraction of screen height (10s on a 10 cm-tall screen
-        // therefore represents 1 cm).
-        if (axis == 2) value *= static_cast<double>(std::max(1, trgScreenHeight)) /
-            static_cast<double>(std::max(1, std::min(trgScreenWidth, trgScreenHeight)));
-        return std::isfinite(value);
-    }
-    return parseNumber(raw, value) && std::isfinite(value);
+    return axolotl_units::parse_layout_measurement(
+        source, axis,
+        static_cast<double>(std::max(1, trgScreenWidth)),
+        static_cast<double>(std::max(1, trgScreenHeight)),
+        value);
 }
 
 bool parseDurationMilliseconds(const std::string& source, long long& milliseconds) {
     std::string value = lower(trim(source));
     bool useMilliseconds = false;
+    bool useFrames = false;
     if (value.size() >= 2 && value.substr(value.size() - 2) == "ms") {
         useMilliseconds = true;
         value.resize(value.size() - 2);
+    } else if (!value.empty() && value.back() == 'f') {
+        // Frame durations use TRG's default 60 FPS timebase.
+        useFrames = true;
+        value.pop_back();
     } else if (!value.empty() && value.back() == 's') {
         value.pop_back();
     }
     double duration = 0;
-    if (!parseNumber(value, duration) || duration < 0) return false;
-    const double result = useMilliseconds ? duration : duration * 1000.0;
+    if (!parseNumber(value, duration) || duration < 0 || !std::isfinite(duration)) return false;
+    const double result = useFrames ? duration * (1000.0 / 60.0)
+        : useMilliseconds ? duration : duration * 1000.0;
     if (result > static_cast<double>(std::numeric_limits<long long>::max())) return false;
     milliseconds = static_cast<long long>(result);
     return true;
@@ -5441,6 +5530,17 @@ static bool evaluateCodeVariableNumber(const std::string& expression, Vars& vari
     return foundSay;
 }
 
+static bool evaluateConditionNumber(const std::string& expression, Vars& variables, double& result) {
+    std::string numeric = trim(expression);
+    const std::string lowered = lower(numeric);
+    // `fps` is a live global variable; only strip the suffix from literals such as 30fps.
+    if (lowered != "fps" && lowered.size() > 3 && lowered.compare(lowered.size() - 3, 3, "fps") == 0) {
+        numeric = trim(numeric.substr(0, numeric.size() - 3));
+        if (numeric.empty()) return false;
+    }
+    return evaluateExpression(numeric, variables, result);
+}
+
 static bool evaluateConditionNode(const std::shared_ptr<const TrgConditionNode>& node,
                                   Vars& variables, const Types* types = nullptr) {
     if (!node) return false;
@@ -5455,8 +5555,8 @@ static bool evaluateConditionNode(const std::shared_ptr<const TrgConditionNode>&
             return !evaluateConditionNode(node->left, variables, types);
         case TrgConditionNode::Kind::Compare: {
             double leftNumber = 0.0, rightNumber = 0.0;
-            if ((evaluateCodeVariableNumber(node->leftText, variables, types, leftNumber) || evaluateExpression(node->leftText, variables, leftNumber)) &&
-                (evaluateCodeVariableNumber(node->rightText, variables, types, rightNumber) || evaluateExpression(node->rightText, variables, rightNumber))) {
+            if ((evaluateCodeVariableNumber(node->leftText, variables, types, leftNumber) || evaluateConditionNumber(node->leftText, variables, leftNumber)) &&
+                (evaluateCodeVariableNumber(node->rightText, variables, types, rightNumber) || evaluateConditionNumber(node->rightText, variables, rightNumber))) {
                 if (node->operation == "==" || node->operation == "=") return leftNumber == rightNumber;
                 if (node->operation == "!=") return leftNumber != rightNumber;
                 if (node->operation == "<=") return leftNumber <= rightNumber;
@@ -6668,7 +6768,7 @@ bool fileContainsProjectDirectives(const std::filesystem::path& path) {
 
     std::string rawLine;
     while (std::getline(input, rawLine)) {
-        const std::string line = trim(stripComment(rawLine));
+        const std::string line = trim(TrgLexer::stripComments(rawLine));
         if (line.empty()) continue;
 
         if (line.size() < 3 || lower(line.substr(0, 3)) != "add") continue;
@@ -7205,7 +7305,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 #endif
 
-        // Expose the interpreter's cumulative diagnostics count to TRG code.
+        // Expose live runtime globals to every executing TRG block.
+        variables["fps"] = trgCurrentFps.load(std::memory_order_relaxed);
+        types["fps"] = "num";
         variables["error_count"] = static_cast<double>(errorCount);
         types["error_count"] = "num";
         const std::string& sourceLine = blockIndex->trimmedLine(i);
@@ -9872,7 +9974,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     }
                     if(op=="text_reverse_lines"){
                         if(tokens.size()!=3){reportError(i+1,"use "+cmd+" TEXT RESULT");continue;}
-                        auto lines=splitValues(value,"\\n");std::reverse(lines.begin(),lines.end());std::string out;for(const auto& line:lines){if(!out.empty())out+='\\n';out+=line;}writeWord(out);continue;
+                        auto lines=splitValues(value,"\\n");std::reverse(lines.begin(),lines.end());std::string out;for(const auto& line:lines){if(!out.empty())out+='\n';out+=line;}writeWord(out);continue;
                     }
                     if(op=="text_pad_center"){
                         if(tokens.size()!=5){reportError(i+1,"use "+cmd+" TEXT WIDTH FILL RESULT");continue;}
@@ -10283,14 +10385,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if(!need("unitsx"))continue;
                 if(tokens.size()!=5){reportError(i+1,"use unitsx_convert VALUE FROM_UNIT TO_UNIT RESULT");continue;}
                 double v=0;if(!parseNumber(valueFor(tokens[1],variables),v)){reportError(i+1,"value must be numeric");continue;}
-                const std::string from=lower(valueFor(tokens[2],variables)),to=lower(valueFor(tokens[3],variables));
-                auto length=[](const std::string& u)->double{if(u=="m")return 1;if(u=="km")return 1000;if(u=="cm")return .01;if(u=="mm")return .001;if(u=="mi")return 1609.344;if(u=="ft")return .3048;if(u=="in")return .0254;return -1;};
-                auto mass=[](const std::string& u)->double{if(u=="kg")return 1;if(u=="g")return .001;if(u=="lb")return .45359237;if(u=="oz")return .028349523125;return -1;};
-                double result=0,fa=length(from),ta=length(to);
-                if(fa>0&&ta>0)result=v*fa/ta;
-                else if((fa=mass(from))>0&&(ta=mass(to))>0)result=v*fa/ta;
-                else if((from=="c"||from=="f"||from=="k")&&(to=="c"||to=="f"||to=="k")){double c=from=="c"?v:from=="f"?(v-32.0)*5.0/9.0:v-273.15;result=to=="c"?c:to=="f"?c*9.0/5.0+32.0:c+273.15;}
-                else{reportError(i+1,"units must be from the same supported family: length, mass, or temperature");continue;}
+                const std::string from=valueFor(tokens[2],variables),to=valueFor(tokens[3],variables);
+                double result=0;
+                if(!axolotl_units::convert(v,from,to,result)){reportError(i+1,"units must be known and belong to the same measurement dimension");continue;}
                 outNum(tokens[4],result);continue;
             }
             if (cmd=="graph_degree") {
@@ -10776,6 +10873,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(value, red, green, blue)) { reportError(i + 1, "set color needs a valid color", value); continue; }
                     variables[tokens[1]] = value;
+                } else if (type == "unit") {
+                    double measurement = 0;
+                    if (!axolotl_units::valid(value) && !parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "set needs a valid measurement or supported unit suffix", value); continue; }
+                    variables[tokens[1]] = value;
                 } else if (type == "list" || type == "num_array" || type == "stack" ||
                            type == "queue" || type == "dictionary" || type == "set") {
                     reportError(i + 1, "use the collection-specific commands to change this value", tokens[1]);
@@ -10818,8 +10919,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             for (std::size_t row = open + 1; row < close; ++row) {
                 std::string memberLine = trim(program[row]);
                 if (memberLine.empty()) continue;
-                const std::size_t comment = memberLine.find("//");
-                if (comment != std::string::npos) memberLine = trim(memberLine.substr(0, comment));
+                memberLine = trim(TrgLexer::stripComments(memberLine));
                 if (memberLine.empty()) continue;
                 if (!memberLine.empty() && memberLine.back() == ',')
                     memberLine = trim(memberLine.substr(0, memberLine.size() - 1));
@@ -10847,6 +10947,193 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             } else if (members.empty() && validEnum) {
                 reportError(i + 1, "enum must contain at least one member", tokens[1]);
             }
+            i = close;
+            continue;
+        }
+
+        // Core object instances: object NAME ( property value ... ).
+        // This is intentionally separate from record/new and leaves legacy UI syntax untouched.
+        if (cmd == "object") {
+            std::size_t open = 0, close = 0;
+            const bool headerShape = tokens.size() == 2 || (tokens.size() == 3 && tokens[2] == "(");
+            if (!headerShape || !validName(tokens[1]) || !findBlock(program, i, end, open, close, blockIndex)) {
+                reportError(i + 1, "use object NAME ( property value )", tokens.size() > 1 ? tokens[1] : "");
+                continue;
+            }
+            objectDefinitions[tokens[1]].clear();
+            bool validObject = true;
+            for (std::size_t row = open + 1; row < close; ++row) {
+                const std::string propertyLine = trim(program[row]);
+                if (propertyLine.empty()) continue;
+                const std::size_t propertyEnd = propertyLine.find_first_of(" \\t");
+                if (propertyEnd == std::string::npos) {
+                    reportError(row + 1, "object properties use: property value");
+                    validObject = false;
+                    continue;
+                }
+                const std::string propertyName = propertyLine.substr(0, propertyEnd);
+                if (propertyName.empty() ||
+                    !std::isalpha(static_cast<unsigned char>(propertyName.front())) ||
+                    !std::all_of(propertyName.begin(), propertyName.end(), [](unsigned char ch) {
+                        return std::isalnum(ch) || ch == '_' || ch == '-';
+                    })) {
+                    reportError(row + 1, "object property names use letters, numbers, underscores, or hyphens");
+                    validObject = false;
+                    continue;
+                }
+                const std::string raw = trim(propertyLine.substr(propertyEnd + 1));
+                std::string numeric = raw;
+                bool percentage = false;
+                if (!numeric.empty() && numeric.back() == '%') {
+                    percentage = true;
+                    numeric.pop_back();
+                }
+                objectDefinitions[tokens[1]][propertyName] = { "raw", raw };
+                const std::string key = tokens[1] + "." + propertyName;
+                const std::string lowered = lower(raw);
+                double number = 0.0;
+                if (lowered == "true" || lowered == "false") {
+                    variables[key] = lowered == "true";
+                    types[key] = "toggle";
+                } else if (evaluateExpression(numeric, variables, number) && std::isfinite(number)) {
+                    variables[key] = number;
+                    types[key] = "num";
+                } else {
+                    variables[key] = valueFor(raw, variables);
+                    types[key] = "word";
+                }
+
+                // If this object names an existing physics body, synchronize its
+                // material properties and dimensions with the physics runtime.
+                auto bodyIt = physicsBodies.find(tokens[1]);
+                if (bodyIt != physicsBodies.end()) {
+                    PhysicsBody& body = bodyIt->second;
+                    const std::string field = lower(propertyName);
+                    if (field == "toughness" && types[key] == "num") body.toughness = number;
+                    else if (field == "durability" && types[key] == "num") body.durability = number;
+                    else if (field == "fragmentation" && types[key] == "num") body.fragmentation = number;
+                    else if (field == "fragment-max" && types[key] == "num") body.fragmentMax = number;
+                    else if (field == "fragment-min" && types[key] == "num") body.fragmentMin = number;
+                    else if (field == "smoothness" && types[key] == "num") body.smoothness = number;
+                    else if (field == "max-sides" && types[key] == "num") body.maxSides = static_cast<int>(number);
+                    else if (field == "min-sides" && types[key] == "num") body.minSides = static_cast<int>(number);
+                }
+            }
+            if (!validObject) reportError(i + 1, "object was created with invalid properties");
+            i = close;
+            continue;
+        }
+
+        // Edit an existing object template and synchronize every live instance.
+        if (cmd == "edit" && tokens.size() >= 2 && lower(tokens[1]) == "object") {
+            std::size_t open = 0, close = 0;
+            if ((tokens.size() != 3 && !(tokens.size() == 4 && tokens[3] == "(")) || !objectDefinitions.count(tokens[2]) ||
+                !findBlock(program, i, end, open, close, blockIndex)) {
+                reportError(i + 1, "use edit object TEMPLATE ( property value )");
+                continue;
+            }
+            bool validEdit = true;
+            for (std::size_t row = open + 1; row < close; ++row) {
+                const std::string propertyLine = trim(program[row]);
+                if (propertyLine.empty()) continue;
+                const std::size_t propertyEnd = propertyLine.find_first_of(" \t");
+                if (propertyEnd == std::string::npos) {
+                    reportError(row + 1, "object properties use: property value");
+                    validEdit = false;
+                    continue;
+                }
+                const std::string propertyName = propertyLine.substr(0, propertyEnd);
+                if (propertyName.empty() ||
+                    !std::isalpha(static_cast<unsigned char>(propertyName.front())) ||
+                    !std::all_of(propertyName.begin(), propertyName.end(), [](unsigned char ch) {
+                        return std::isalnum(ch) || ch == '_' || ch == '-';
+                    })) {
+                    reportError(row + 1, "invalid object property name", propertyName);
+                    validEdit = false;
+                    continue;
+                }
+                const std::string raw = trim(propertyLine.substr(propertyEnd + 1));
+                if (raw.empty()) {
+                    reportError(row + 1, "object properties need a value", propertyName);
+                    validEdit = false;
+                    continue;
+                }
+                objectDefinitions[tokens[2]][propertyName] = { "raw", raw };
+                const std::string field = lower(propertyName);
+                std::string numeric = raw;
+                if (!numeric.empty() && numeric.back() == '%') numeric.pop_back();
+                double number = 0.0;
+                const bool isToggle = lower(raw) == "true" || lower(raw) == "false";
+                const bool isNumber = evaluateExpression(numeric, variables, number) && std::isfinite(number);
+                const std::string templateKey = tokens[2] + "." + propertyName;
+                if (isToggle) {
+                    variables[templateKey] = lower(raw) == "true";
+                    types[templateKey] = "toggle";
+                } else if (isNumber) {
+                    variables[templateKey] = number;
+                    types[templateKey] = "num";
+                } else {
+                    variables[templateKey] = valueFor(raw, variables);
+                    types[templateKey] = "word";
+                }
+
+                for (const std::string& instanceName : spawnedObjectCreationOrder) {
+                    if (instanceName.empty() ||
+                        instanceName.compare(0, tokens[2].size() + 1, tokens[2] + "_") != 0) continue;
+                    const std::string instanceSuffix = instanceName.substr(tokens[2].size() + 1);
+                    if (instanceSuffix.empty() ||
+                        !std::all_of(instanceSuffix.begin(), instanceSuffix.end(), [](unsigned char ch) {
+                            return std::isdigit(ch);
+                        })) continue;
+                    const bool stillLive = std::any_of(uiBlocks.begin(), uiBlocks.end(),
+                        [&](const UiBlock& item) { return item.name == instanceName; }) ||
+                        physicsBodies.count(instanceName) != 0;
+                    if (!stillLive) continue;
+                    const std::string instanceKey = instanceName + "." + propertyName;
+                    if (isToggle) {
+                        variables[instanceKey] = lower(raw) == "true";
+                        types[instanceKey] = "toggle";
+                    } else if (isNumber) {
+                        variables[instanceKey] = number;
+                        types[instanceKey] = "num";
+                    } else {
+                        variables[instanceKey] = valueFor(raw, variables);
+                        types[instanceKey] = "word";
+                    }
+                    for (UiBlock& visual : uiBlocks) {
+                        if (visual.name != instanceName) continue;
+                        if (field == "x" && isNumber) visual.x = number;
+                        else if (field == "y" && isNumber) visual.y = number;
+                        else if (field == "w" && isNumber) visual.width = std::max(0.1, number);
+                        else if (field == "h" && isNumber) visual.height = std::max(0.1, number);
+                        else if (field == "color") visual.color = valueFor(raw, variables);
+                        else if (field == "label") visual.label = valueFor(raw, variables);
+                        else if (field == "shape") visual.shape = lower(valueFor(raw, variables));
+                        else if (field == "opacity" && isNumber) visual.opacity = std::clamp(number, 0.0, 1.0);
+                        else if (field == "z" && isNumber) visual.z = static_cast<int>(number);
+                        if (field == "color") {
+                            unsigned red = 0, green = 0, blue = 0;
+                            if (!parseColor(visual.color, red, green, blue)) {
+                                reportError(row + 1, "object color must be a valid color", visual.color);
+                                validEdit = false;
+                            }
+                        }
+                    }
+                    auto bodyIt = physicsBodies.find(instanceName);
+                    if (bodyIt != physicsBodies.end() && isNumber) {
+                        PhysicsBody& body = bodyIt->second;
+                        if (field == "toughness") body.toughness = number;
+                        else if (field == "durability") body.durability = number;
+                        else if (field == "fragmentation") body.fragmentation = number;
+                        else if (field == "fragment-max") body.fragmentMax = number;
+                        else if (field == "fragment-min") body.fragmentMin = number;
+                        else if (field == "smoothness") body.smoothness = number;
+                        else if (field == "max-sides") body.maxSides = static_cast<int>(number);
+                        else if (field == "min-sides") body.minSides = static_cast<int>(number);
+                    }
+                }
+            }
+            if (!validEdit) reportError(i + 1, "object edit completed with invalid properties");
             i = close;
             continue;
         }
@@ -10940,7 +11227,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (button != uiButtons.end() && (property == "label" || property == "text")) { button->label = raw; continue; }
             if (property == "visible" || property == "show") {
-                const bool visible = lower(raw) == "true" || lower(raw) == "yes" || raw == "1";
+                const std::string flag = lower(raw);
+                if (flag != "true" && flag != "false" && flag != "yes" &&
+                    flag != "no" && flag != "1" && flag != "0") {
+                    reportError(i + 1, "visible must be true or false", raw);
+                    continue;
+                }
+                const bool visible = flag == "true" || flag == "yes" || flag == "1";
                 if (block != uiBlocks.end()) block->visible = visible;
                 else if (sprite != uiSprites.end()) sprite->visible = visible;
                 else if (button != uiButtons.end()) button->visible = visible;
@@ -10963,7 +11256,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 else text->align = value;
                 continue;
             }
-            if (property == "edges" || property == "shape") {
+            if (property == "shape" && block != uiBlocks.end()) {
+                const std::string shape = lower(raw);
+                if (shape != "square" && shape != "rect" && shape != "circle" &&
+                    shape != "triangle" && shape != "pentagon" && shape != "hexagon" &&
+                    shape != "star") {
+                    reportError(i + 1, "block shape must be square, circle, triangle, pentagon, hexagon, or star", raw);
+                    continue;
+                }
+                block->shape = shape == "rect" ? "square" : shape;
+                block->cornerRadius = 0;
+                continue;
+            }
+            if (property == "edges" || (property == "shape" && button != uiButtons.end())) {
                 if (lower(raw) != "square" && lower(raw) != "round" && lower(raw) != "rounded") {
                     reportError(i + 1, "UI edges must be round or square", raw); continue;
                 }
@@ -11027,13 +11332,46 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             if (button != uiButtons.end() && property == "bold") { button->textBold = lower(raw) == "true" || raw == "1"; continue; }
+            if (property == "angle" || property == "rotation") {
+                double number = 0;
+                if (block == uiBlocks.end() || !parseNumber(raw, number) || !std::isfinite(number)) {
+                    reportError(i + 1, "angle/rotation needs a block and a finite number", raw);
+                    continue;
+                }
+                block->angle = number;
+                continue;
+            }
+            if (property == "scale_x" || property == "scale_y") {
+                double number = 0;
+                if (block == uiBlocks.end() || !parseNumber(raw, number) ||
+                    !std::isfinite(number) || number <= 0 || number > 100) {
+                    reportError(i + 1, "scale_x/scale_y needs a block and a value greater than 0 and no greater than 100", raw);
+                    continue;
+                }
+                if (property == "scale_x") block->visualScaleX = number;
+                else block->visualScaleY = number;
+                continue;
+            }
+            if (property == "z") {
+                double number = 0;
+                if (block == uiBlocks.end() || !parseNumber(raw, number) || !std::isfinite(number)) {
+                    reportError(i + 1, "z needs a block and a finite number", raw);
+                    continue;
+                }
+                block->z = static_cast<int>(number);
+                continue;
+            }
             if (property == "x" || property == "y" || property == "w" || property == "h" || property == "radius") {
                 double number = 0;
                 const bool relative = raw.size() > 1 && (raw[0] == '+' || raw[0] == '-');
                 if (!(property == "x" ? parseUiMeasurement(raw, 0, number) :
                       property == "y" ? parseUiMeasurement(raw, 1, number) :
-                      parseUiMeasurement(raw, property == "w" ? 0 : 1, number))) {
-                    reportError(i + 1, "UI position and size need a number, px, or s measurement", raw); continue;
+                      parseUiMeasurement(raw, property == "w" ? 0 : 1, number)) ||
+                    !std::isfinite(number)) {
+                    reportError(i + 1, "UI position and size need a finite number, px, or s measurement", raw); continue;
+                }
+                if ((property == "w" || property == "h") && number <= 0) {
+                    reportError(i + 1, "UI width and height must be positive", raw); continue;
                 }
                 if (block != uiBlocks.end()) {
                     if (property == "x") block->x = relative ? block->x + number : number;
@@ -11060,6 +11398,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 refreshCollisionWatches(variables, types);
                 continue;
             }
+            reportError(i + 1, "unknown or unsupported UI object property", property);
+            continue;
         }
         if (tokens.size() == 3 && std::any_of(uiButtons.begin(), uiButtons.end(),
                 [&](const UiButton& button) { return button.name == tokens[0]; })) {
@@ -12039,7 +12379,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "desktop studio supports studio code while a built-in visual editor is open");
             }
 #else
-            reportError(i + 1, "studio actions are only available in TRG Studio");
+            reportError(i + 1, "studio actions are only available in Bolt Studio");
 #endif
 #endif
             continue;
@@ -14492,7 +14832,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "alloc" || cmd == "resize" || cmd == "free" || cmd == "pointer" || cmd == "offset" ||
             cmd == "read" || cmd == "write" || cmd == "copy" ||
-            cmd == "memory_size" || cmd == "memory_address") {
+            cmd == "memory_size" || cmd == "memory_address" || cmd == "variant_write" || cmd == "variant_read" || cmd == "variant_type") {
             if (!memoryEnabled) { reportError(i + 1, "memory commands need add (memory)"); continue; }
             auto resultName = [&](std::size_t plainIndex, std::size_t arrowIndex, std::string& out) {
                 if (tokens.size() == plainIndex && validName(tokens[plainIndex - 1])) { out = tokens[plainIndex - 1]; return true; }
@@ -14600,6 +14940,22 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (!trg::memory::address(valueFor(tokens[1], variables), address, error)) { reportError(i + 1, error); continue; }
                     variables[result] = std::to_string(static_cast<unsigned long long>(address)); types[result] = "word";
                 }
+                continue;
+            }
+            if (cmd == "variant_write") {
+                if (tokens.size() != 4) { reportError(i + 1, "use variant_write HANDLE TYPE VALUE"); continue; }
+                const std::string type = lower(tokens[2]);
+                if (!trg::memory::variantWrite(valueFor(tokens[1], variables), type, valueFor(tokens[3], variables), error)) { reportError(i + 1, error); continue; }
+                continue;
+            }
+            if (cmd == "variant_read" || cmd == "variant_type") {
+                if (!resultName(3, 4, result)) { reportError(i + 1, "use " + cmd + " HANDLE -> RESULT"); continue; }
+                trg::memory::VariantValue value;
+                if (!trg::memory::variantRead(valueFor(tokens[1], variables), value, error)) { reportError(i + 1, error); continue; }
+                if (cmd == "variant_type") { variables[result] = value.type; types[result] = "word"; }
+                else if (trg::memory::isIntegerType(value.type) || value.type == "word") { variables[result] = value.value; types[result] = "word"; }
+                else if (value.type == "toggle") { variables[result] = value.value == "true"; types[result] = "toggle"; }
+                else { double numeric = 0; if (!parseNumber(value.value, numeric)) { reportError(i + 1, "stored numeric variant is invalid"); continue; } variables[result] = numeric; types[result] = "num"; }
                 continue;
             }
         }
@@ -14768,9 +15124,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         if (cmd == "units") {
             if (!unitsEnabled) { reportError(i + 1, "units commands need add (units)"); continue; }
+            const std::string action = lower(tokens[1]);
+            if (action == "convert") {
+                if (tokens.size() != 6 || !validName(tokens[5])) { reportError(i + 1, "use units convert VALUE FROM_UNIT TO_UNIT RESULT"); continue; }
+                double value = 0, result = 0;
+                if (!parseNumber(valueFor(tokens[2], variables), value) ||
+                    !axolotl_units::convert(value, valueFor(tokens[3], variables), valueFor(tokens[4], variables), result)) {
+                    reportError(i + 1, "units convert needs a numeric value and compatible supported units"); continue;
+                }
+                variables[tokens[5]] = result; types[tokens[5]] = "num"; continue;
+            }
             if (tokens.size() != 4 || !validName(tokens[3])) { reportError(i + 1, "use units c_to_f|f_to_c|km_to_mi|mi_to_km|m_to_ft|ft_to_m|kg_to_lb|lb_to_kg VALUE RESULT"); continue; }
             double value = 0; if (!evaluateExpression(tokens[2], variables, value)) { reportError(i + 1, "units needs a numeric value", tokens[2]); continue; }
-            const std::string action = lower(tokens[1]); double result = 0;
+            double result = 0;
             if (action == "c_to_f") result = value * 9.0 / 5.0 + 32.0;
             else if (action == "f_to_c") result = (value - 32.0) * 5.0 / 9.0;
             else if (action == "km_to_mi") result = value * 0.621371192237334;
@@ -15379,13 +15745,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (tokens.size() < 2) { reportError(i + 1, "use physics body|solid|trigger|velocity|gravity|drag|bounce|position|drag_launch|joint|rope|spring|constraint_remove|reset|freeze|unfreeze|remove|step"); continue; }
             const std::string action = lower(tokens[1]);
             if (action == "body" || action == "solid" || action == "trigger") {
-                if (tokens.size() != 3 || !validName(tokens[2])) {
-                    reportError(i + 1, "use physics body|solid|trigger OBJECT");
-                    continue;
-                }
-                double x = 0, y = 0, w = 0, h = 0;
-                if (!uiEntityBounds(tokens[2], x, y, w, h)) {
-                    reportError(i + 1, "physics needs an existing named UI block, button, or sprite", tokens[2]);
+                if ((tokens.size() != 3 && tokens.size() != 5 && tokens.size() != 7) ||
+                    !validName(tokens[2])) {
+                    reportError(i + 1, "use physics body|solid|trigger NAME [X Y [WIDTH HEIGHT]]");
                     continue;
                 }
                 PhysicsBody body;
@@ -15393,7 +15755,36 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 body.dynamic = action == "body";
                 body.solid = action == "solid" || action == "body";
                 body.trigger = action == "trigger";
+                // Adopt an existing visual if present; otherwise create a
+                // standalone 10x10 world-space body at the origin.
+                double uiX = 0, uiY = 0, uiW = 0, uiH = 0;
+                if (uiEntityBounds(body.name, uiX, uiY, uiW, uiH)) {
+                    body.x = uiX; body.y = uiY;
+                    body.width = std::max(0.01, uiW);
+                    body.height = std::max(0.01, uiH);
+                    for (const UiBlock& visual : uiBlocks) if (visual.name == body.name) {
+                        body.shape = lower(visual.shape);
+                        body.rotation = visual.angle;
+                        body.isCircle = body.shape == "circle";
+                        break;
+                    }
+                }
+                if (tokens.size() >= 5 &&
+                    (!evaluateExpression(tokens[3], variables, body.x) ||
+                     !evaluateExpression(tokens[4], variables, body.y))) {
+                    reportError(i + 1, "physics body position needs numeric X and Y");
+                    continue;
+                }
+                if (tokens.size() == 7 &&
+                    (!evaluateExpression(tokens[5], variables, body.width) ||
+                     !evaluateExpression(tokens[6], variables, body.height) ||
+                     !std::isfinite(body.width) || !std::isfinite(body.height) ||
+                     body.width <= 0 || body.height <= 0)) {
+                    reportError(i + 1, "physics body width and height must be positive numbers");
+                    continue;
+                }
                 physicsBodies[body.name] = body;
+                setUiEntityPosition(body.name, body.x, body.y);
                 continue;
             }
 
@@ -15409,9 +15800,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     continue;
                 }
                 double ax=0, ay=0, aw=0, ah=0, bx=0, by=0, bw=0, bh=0;
-                if (!uiEntityBounds(tokens[3], ax, ay, aw, ah) ||
-                    !uiEntityBounds(tokens[4], bx, by, bw, bh)) {
-                    reportError(i + 1, "physics constraints need two existing UI bodies");
+                if (!physicsBodyBounds(tokens[3], ax, ay, aw, ah) ||
+                    !physicsBodyBounds(tokens[4], bx, by, bw, bh)) {
+                    reportError(i + 1, "physics constraints need two registered physics bodies");
                     continue;
                 }
                 const double currentLength = std::hypot((bx+bw*0.5)-(ax+aw*0.5),
@@ -15506,8 +15897,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 double x = 0, y = 0;
                 if (!evaluateExpression(tokens[3], variables, x) || !evaluateExpression(tokens[4], variables, y) ||
-                    !setUiEntityPosition(tokens[2], x, y)) {
-                    reportError(i + 1, "physics position needs a registered UI body and numeric coordinates");
+                    !setPhysicsBodyPosition(tokens[2], x, y)) {
+                    reportError(i + 1, "physics position needs a registered physics body and numeric coordinates");
                     continue;
                 }
                 refreshCollisionWatches(variables, types);
@@ -16964,7 +17355,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             const HINSTANCE opened = ShellExecuteW(mainWindow, L"open", previewPath.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             if (reinterpret_cast<INT_PTR>(opened) <= 32) reportError(i + 1, "could not open the TRG Web preview");
 #else
-            appendOutput("TRG Web preview is available in TRG Studio.\r\n");
+            appendOutput("TRG Web preview is available in Bolt Studio.\r\n");
 #endif
             continue;
         }
@@ -16998,7 +17389,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         }
 
         
-        if (cmd == "word" || cmd == "num" || cmd == "toggle" || cmd == "color" || cmd == "code") {
+        if (cmd == "word" || cmd == "num" || cmd == "toggle" || cmd == "color" || cmd == "unit" || cmd == "code") {
             if (tokens.size() < 2 || !validName(tokens[1])) {
                 reportError(i + 1, "invalid declaration", tokens.size() > 1 ? tokens[1] : "");
                 continue;
@@ -17050,7 +17441,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     if (declaration.size() >= 2 &&
                         (lower(declaration[0]) == "word" || lower(declaration[0]) == "num" ||
                          lower(declaration[0]) == "toggle" || lower(declaration[0]) == "color" ||
-                         lower(declaration[0]) == "list" || lower(declaration[0]) == "dictionary")) {
+                         lower(declaration[0]) == "unit" || lower(declaration[0]) == "list" || lower(declaration[0]) == "dictionary")) {
                         function.declaredLocals.insert(declaration[1]);
                     } else if (declaration.size() >= 5 && lower(declaration[0]) == "for" &&
                                lower(declaration[1]) == "each" && validName(declaration[2])) {
@@ -17099,6 +17490,9 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 } else if (cmd == "color") {
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(value, red, green, blue)) { reportError(i + 1, "color must be #RRGGBB or 0xRRGGBB", value); continue; }
+                } else if (cmd == "unit") {
+                    double measurement = 0;
+                    if (!axolotl_units::valid(value) && !parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "invalid measurement or unsupported unit suffix", rawValue); continue; }
                 }
             }
             if (cmd == "num") { double numeric = 0; parseNumber(value, numeric); variables[name] = numeric; }
@@ -17132,6 +17526,10 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 unsigned red = 0, green = 0, blue = 0;
                 if (!parseColor(value, red, green, blue)) { reportError(i + 1, "invalid color", value); continue; }
                 defaults[tokens[1]] = value;
+            } else if (tokens[1] == "unit") {
+                double measurement = 0;
+                if (!axolotl_units::valid(value) && !parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "invalid measurement or unsupported unit suffix", value); continue; }
+                defaults[tokens[1]] = value;
             } else {
                 defaults[tokens[1]] = value;
             }
@@ -17139,9 +17537,101 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         }
 
         
-        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "for" || cmd == "repeat" || cmd == "switch" || cmd == "choose") {
+        if (cmd == "try" || cmd == "group" || cmd == "if" || cmd == "loop" || cmd == "while" || cmd == "every" || cmd == "at" || cmd == "for" || cmd == "repeat" || cmd == "switch" || cmd == "choose" || cmd == "sync") {
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
+            if (cmd == "sync") {
+                if (trgSyncTickMode) {
+                    // A nested sync runs its children in this tick. The outer
+                    // sync already owns the persistent scheduling slots.
+                    Flow syncFlow;
+                    executeBlock(program, open + 1, close, variables, types, defaults,
+                                 syncFlow, manualMode, uiMode, blockIndex);
+                    if (syncFlow.stopped) { flow.stopped = true; return; }
+                    if (syncFlow.returned) {
+                        flow.returned = true;
+                        flow.returnValue = syncFlow.returnValue;
+                        return;
+                    }
+                    if (syncFlow.broke) { flow.broke = true; return; }
+                    if (syncFlow.continued) { flow.continued = true; return; }
+                } else {
+                    // Each direct block child gets its own persistent scheduler
+                    // task. This is the important distinction from scheduling
+                    // the whole sync body as one task: a blocking/cooperative
+                    // while must never prevent its sibling from getting a tick.
+                    std::size_t child = open + 1;
+                    while (child < close) {
+                        const std::string childLine = trim(program[child]);
+                        if (childLine.empty() || childLine.rfind("//", 0) == 0) {
+                            ++child;
+                            continue;
+                        }
+
+                        const std::vector<std::string> childTokens = tokenize(childLine);
+                        if (childTokens.empty()) {
+                            ++child;
+                            continue;
+                        }
+
+                        const std::string childCommand = lower(childTokens[0]);
+                        const bool hasChildBlock =
+                            childLine.back() == '(' || childLine.back() == '{' ||
+                            childCommand == "if" || childCommand == "else" ||
+                            childCommand == "while" || childCommand == "every" ||
+                            childCommand == "repeat" || childCommand == "for" ||
+                            childCommand == "loop" || childCommand == "at" ||
+                            childCommand == "sync" || childCommand == "try" ||
+                            childCommand == "group" || childCommand == "switch" ||
+                            childCommand == "choose";
+
+                        if (hasChildBlock) {
+                            std::size_t childOpen = 0, childClose = 0;
+                            if (!findBlock(program, child, close, childOpen, childClose, blockIndex) ||
+                                childClose >= close) {
+                                reportError(child + 1, "sync child is missing its closing ')'");
+                                break;
+                            }
+
+                            EveryTask task;
+                            task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(child),
+                                             program.begin() + static_cast<std::ptrdiff_t>(childClose + 1));
+                            task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
+                            task.interval = std::chrono::milliseconds(16);
+                            task.nextRun = std::chrono::steady_clock::now();
+                            task.manualMode = manualMode;
+                            task.uiMode = uiMode;
+                            if (childCommand == "while") {
+                                const std::size_t conditionStart = childLine.find_first_of(" \t");
+                                task.condition = conditionStart == std::string::npos
+                                    ? "" : trim(childLine.substr(conditionStart + 1));
+                                if (!task.condition.empty() &&
+                                    (task.condition.back() == '(' || task.condition.back() == '{'))
+                                    task.condition = trim(task.condition.substr(0, task.condition.size() - 1));
+                            }
+                            everyTasks.push_back(std::move(task));
+                            child = childClose + 1;
+                        } else {
+                            // Declarations and setup statements execute once,
+                            // before the scheduled children begin sharing state.
+                            Flow setupFlow;
+                            executeBlock(program, child, child + 1, variables, types, defaults,
+                                         setupFlow, manualMode, uiMode, blockIndex);
+                            if (setupFlow.stopped) { flow.stopped = true; return; }
+                            if (setupFlow.returned) {
+                                flow.returned = true;
+                                flow.returnValue = setupFlow.returnValue;
+                                return;
+                            }
+                            if (setupFlow.broke) { flow.broke = true; return; }
+                            if (setupFlow.continued) { flow.continued = true; return; }
+                            ++child;
+                        }
+                    }
+                }
+                i = close;
+                continue;
+            }
             if (cmd == "switch" || cmd == "choose") {
                 const std::string branchCommand = cmd == "choose" ? "choose" : "switch";
                 std::string selectorExpression = trim(line.substr(branchCommand.size()));
@@ -17163,7 +17653,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 while (branchLine < close) {
                     while (branchLine < close) {
                         const std::string candidate = trim(program[branchLine]);
-                        if (candidate.empty() || candidate.rfind("//", 0) == 0) ++branchLine;
+                        if (candidate.empty() || tokenize(candidate).empty()) ++branchLine;
                         else break;
                     }
                     if (branchLine >= close) break;
@@ -17260,9 +17750,17 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 continue;
             }
             if (cmd == "repeat") {
-                std::string countExpression = trim(line.substr(std::string("repeat").size()));
-                if (!countExpression.empty() && (countExpression.back() == '(' || countExpression.back() == '{'))
-                    countExpression = trim(countExpression.substr(0, countExpression.size() - 1));
+                const std::string countExpression = trim([&]() {
+                    std::string value = line.substr(std::string("repeat").size());
+                    if (!value.empty() && (value.back() == '(' || value.back() == '{'))
+                        value.pop_back();
+                    return trim(value);
+                }());
+                const auto sourceCounter = validName(countExpression)
+                    ? variables.find(countExpression) : variables.end();
+                const bool usesVariableCounter =
+                    sourceCounter != variables.end() && isNumericValue(sourceCounter->second);
+
                 double requestedCount = 0;
                 if (countExpression.empty() || !evaluateExpression(countExpression, variables, requestedCount) ||
                     !std::isfinite(requestedCount) || requestedCount < 0 ||
@@ -17271,22 +17769,68 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     i = close;
                     continue;
                 }
-                const std::uint64_t repeatCount = static_cast<std::uint64_t>(requestedCount);
-                for (std::uint64_t iteration = 0; iteration < repeatCount; ++iteration) {
+
+                if (usesVariableCounter) {
+                    // A simple numeric variable is the live counter: the block
+                    // sees its current value, then the interpreter subtracts one.
+                    // In sync/scheduled ticks, do one iteration per tick.
+                    const std::uint64_t iterationLimit = trgSyncTickMode ? 1 : 100000;
+                    for (std::uint64_t iteration = 0; iteration < iterationLimit; ++iteration) {
+                        auto counter = variables.find(countExpression);
+                        if (counter == variables.end() || !isNumericValue(counter->second)) {
+                            reportError(i + 1, "repeat counter variable must remain numeric", countExpression);
+                            break;
+                        }
+                        const double currentCount = numericValue(counter->second);
+                        if (!std::isfinite(currentCount) || currentCount > 100000.0 ||
+                            std::floor(currentCount) != currentCount) {
+                            reportError(i + 1, "repeat counter must remain a whole number between 0 and 100000",
+                                        countExpression);
+                            break;
+                        }
+                        if (currentCount <= 0) break;
+
 #ifdef __ANDROID__
-                    if (androidStopRequested.load()) { flow.stopped = true; return; }
+                        if (androidStopRequested.load()) { flow.stopped = true; return; }
 #endif
-                    Flow inner;
-                    executeBlock(program, open + 1, close, variables, types, defaults,
-                                 inner, manualMode, uiMode, blockIndex);
-                    if (inner.stopped) { flow.stopped = true; return; }
-                    if (inner.returned) {
-                        flow.returned = true;
-                        flow.returnValue = inner.returnValue;
-                        return;
+                        Flow inner;
+                        executeBlock(program, open + 1, close, variables, types, defaults,
+                                     inner, manualMode, uiMode, blockIndex);
+                        if (inner.stopped) { flow.stopped = true; return; }
+                        if (inner.returned) {
+                            flow.returned = true;
+                            flow.returnValue = inner.returnValue;
+                            return;
+                        }
+                        if (inner.broke) break;
+
+                        counter = variables.find(countExpression);
+                        if (counter == variables.end() || !isNumericValue(counter->second)) {
+                            reportError(i + 1, "repeat counter variable must remain numeric", countExpression);
+                            break;
+                        }
+                        counter->second = numericValue(counter->second) - 1.0;
                     }
-                    if (inner.broke) break;
-                    // A continue only skips the remainder of this repetition.
+                } else {
+                    const std::uint64_t repeatCount = static_cast<std::uint64_t>(requestedCount);
+                    const std::uint64_t effectiveRepeatCount = trgSyncTickMode
+                        ? std::min<std::uint64_t>(repeatCount, 1) : repeatCount;
+                    for (std::uint64_t iteration = 0; iteration < effectiveRepeatCount; ++iteration) {
+#ifdef __ANDROID__
+                        if (androidStopRequested.load()) { flow.stopped = true; return; }
+#endif
+                        Flow inner;
+                        executeBlock(program, open + 1, close, variables, types, defaults,
+                                     inner, manualMode, uiMode, blockIndex);
+                        if (inner.stopped) { flow.stopped = true; return; }
+                        if (inner.returned) {
+                            flow.returned = true;
+                            flow.returnValue = inner.returnValue;
+                            return;
+                        }
+                        if (inner.broke) break;
+                        // A continue only skips the remainder of this repetition.
+                    }
                 }
                 i = close;
                 continue;
@@ -17426,8 +17970,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 const auto previousType = types.find(itemName);
                 const bool hadPreviousType = previousType != types.end();
                 const std::string savedType = hadPreviousType ? previousType->second : "";
+                bool syncItemExecuted = false;
                 for (const auto& item : items) {
+                    if (trgSyncTickMode && syncItemExecuted) break;
                     if (!item) continue;
+                    syncItemExecuted = true;
                     variables[itemName] = *item;
                     types[itemName] = runtimeTypeName(*item);
                     Flow iteration;
@@ -17447,10 +17994,33 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 if (hadPreviousType) types[itemName] = savedType;
                 else types.erase(itemName);
                 if (flow.stopped || flow.returned) return;
-            } else if (cmd == "every") {
-                long long interval = 0;
-                if (tokens.size() < 2 || !parseDurationMilliseconds(valueFor(tokens[1], variables), interval) || interval <= 0) {
-                    reportError(i + 1, "use every 1s ( ... ) or every 100ms ( ... )");
+            } else if (cmd == "at") {
+                if (trgSyncTickMode) {
+                    Flow atFlow;
+                    executeBlock(program, open + 1, close, variables, types, defaults,
+                                 atFlow, manualMode, uiMode, blockIndex);
+                    if (atFlow.stopped) { flow.stopped = true; return; }
+                    if (atFlow.returned) {
+                        flow.returned = true;
+                        flow.returnValue = atFlow.returnValue;
+                        return;
+                    }
+                    if (atFlow.broke) { flow.broke = true; return; }
+                    if (atFlow.continued) { flow.continued = true; return; }
+                    i = close;
+                    continue;
+                }
+                std::string rateText = tokens.size() == 2
+                    ? lower(trim(valueFor(tokens[1], variables))) : "";
+                if (rateText.size() <= 3 || rateText.substr(rateText.size() - 3) != "fps") {
+                    reportError(i + 1, "use at 60fps ( ... )");
+                    i = close;
+                    continue;
+                }
+                rateText.resize(rateText.size() - 3);
+                double rate = 0.0;
+                if (!parseNumber(trim(rateText), rate) || !std::isfinite(rate) || rate <= 0.0 || rate > 1000.0) {
+                    reportError(i + 1, "at FPS must be greater than 0 and no more than 1000");
                     i = close;
                     continue;
                 }
@@ -17458,12 +18028,73 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(open + 1),
                                  program.begin() + static_cast<std::ptrdiff_t>(close));
                 task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
-                task.interval = std::chrono::milliseconds(interval);
+                task.interval = std::chrono::microseconds(
+                    static_cast<long long>(std::llround(1000000.0 / rate)));
+                task.nextRun = std::chrono::steady_clock::now() + task.interval;
+                task.manualMode = manualMode;
+                task.uiMode = uiMode;
+                everyTasks.push_back(std::move(task));
+            } else if (cmd == "every" || cmd == "at") {
+                if (trgSyncTickMode) {
+                    Flow everyFlow;
+                    executeBlock(program, open + 1, close, variables, types, defaults,
+                                 everyFlow, manualMode, uiMode, blockIndex);
+                    if (everyFlow.stopped) { flow.stopped = true; return; }
+                    if (everyFlow.returned) {
+                        flow.returned = true;
+                        flow.returnValue = everyFlow.returnValue;
+                        return;
+                    }
+                    if (everyFlow.broke) { flow.broke = true; return; }
+                    if (everyFlow.continued) { flow.continued = true; return; }
+                    i = close;
+                    continue;
+                }
+                long long intervalUs = 0;
+                bool validInterval = false;
+                if (tokens.size() >= 2) {
+                    const std::string intervalText = lower(trim(valueFor(tokens[1], variables)));
+                    if (cmd == "at" && intervalText.size() > 3 &&
+                        intervalText.compare(intervalText.size() - 3, 3, "fps") == 0) {
+                        try {
+                            std::size_t parsed = 0;
+                            const double rate = std::stod(intervalText.substr(0, intervalText.size() - 3), &parsed);
+                            if (parsed == intervalText.size() - 3 && std::isfinite(rate) &&
+                                rate > 0.0 && rate <= 1000.0) {
+                                intervalUs = static_cast<long long>(std::llround(1000000.0 / rate));
+                                validInterval = intervalUs > 0;
+                            }
+                        } catch (...) {
+                            validInterval = false;
+                        }
+                    } else if (cmd == "every") {
+                        long long intervalMs = 0;
+                        if (parseDurationMilliseconds(intervalText, intervalMs) && intervalMs > 0 &&
+                            intervalMs <= std::numeric_limits<long long>::max() / 1000) {
+                            intervalUs = intervalMs * 1000;
+                            validInterval = true;
+                        }
+                    }
+                }
+                if (!validInterval) {
+                    reportError(i + 1, cmd == "at"
+                        ? "use at 60fps ( ... ) with a rate above 0 and at most 1000fps"
+                        : "use every 1s ( ... ) or every 100ms ( ... )");
+                    i = close;
+                    continue;
+                }
+                EveryTask task;
+                task.body.assign(program.begin() + static_cast<std::ptrdiff_t>(open + 1),
+                                 program.begin() + static_cast<std::ptrdiff_t>(close));
+                task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
+                task.interval = std::chrono::microseconds(intervalUs);
                 task.nextRun = std::chrono::steady_clock::now() + task.interval;
                 task.manualMode = manualMode;
                 task.uiMode = uiMode;
                 everyTasks.push_back(task);
-                appendOutput("Scheduled repeating code every " + std::to_string(interval) + " ms.\r\n");
+                appendOutput(cmd == "at"
+                    ? "Scheduled code at " + trim(valueFor(tokens[1], variables)) + ".\r\n"
+                    : "Scheduled repeating code every " + std::to_string(intervalUs / 1000.0) + " ms.\r\n");
             } else if (cmd == "if") {
                 const auto conditionFromHeader = [](const std::string& header, const std::string& keyword) {
                     std::string condition = trim(header.substr(keyword.size()));
@@ -17511,28 +18142,15 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 const std::size_t conditionStart = line.find_first_of(" \t");
                 std::string condition = conditionStart == std::string::npos ? "" : trim(line.substr(conditionStart + 1));
                 if (!condition.empty() && condition.back() == '(') condition = trim(condition.substr(0, condition.size() - 1));
-                // TRG_LOOP_LIMIT controls the per-loop iteration guard.
-                // The default remains 100000; setting it to 0 explicitly disables
-                // the iteration cap for trusted local programs.
-                std::uint64_t loopLimit = 100000;
-                if (const char* configuredLimit = std::getenv("TRG_LOOP_LIMIT")) {
-                    char* end = nullptr;
-                    errno = 0;
-                    const unsigned long long parsedLimit = std::strtoull(configuredLimit, &end, 10);
-                    if (end != configuredLimit && *end == '\0' && errno != ERANGE)
-                        loopLimit = static_cast<std::uint64_t>(parsedLimit);
-                }
-                std::uint64_t guard = 0;
                 while (conditionIsTrue(condition, variables, &types)) {
-                    if (loopLimit != 0 && ++guard > loopLimit) {
-                        reportError(i + 1, "loop limit reached (set TRG_LOOP_LIMIT to change it; 0 disables the cap)");
-                        break;
-                    }
                     Flow inner;
                     executeBlock(program, open + 1, close, variables, types, defaults, inner, manualMode, uiMode, blockIndex);
                     if (inner.stopped) { flow.stopped = true; return; }
-                if (inner.returned) { flow.returned = true; flow.returnValue = inner.returnValue; return; }
+                    if (inner.returned) { flow.returned = true; flow.returnValue = inner.returnValue; return; }
                     if (inner.broke) break;
+                    // In sync mode a while is a cooperative child loop: exactly
+                    // one iteration per parent tick, even when deeply nested.
+                    if (trgSyncTickMode) break;
 #ifdef _WIN32
                     if (controlsEnabled) Sleep(10);
 #elif defined(__ANDROID__)
@@ -17817,6 +18435,10 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 } else if (type == "color") {
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(value, red, green, blue)) { reportError(i + 1, "invalid color", value); continue; }
+                    variables[name] = value;
+                } else if (type == "unit") {
+                    double measurement = 0;
+                    if (!parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "invalid measurement", value); continue; }
                     variables[name] = value;
                 } else variables[name] = value;
                 continue;
@@ -18598,30 +19220,76 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         [&](const UiText& item) { return item.name == text.name; }));
                 }
             }
+            unsigned red = 0, green = 0, blue = 0;
+            bool validText = true;
+            const auto isTextProperty = [](const std::string& token) {
+                const std::string key = lower(token);
+                return key == "x" || key == "y" || key == "size" ||
+                    key == "color" || key == "font" || key == "align" ||
+                    key == "parent" || key == "z" || key == "placeholder" ||
+                    key == "value" || key == "text" || key == "background" ||
+                    key == "w" || key == "h" || key == "name" ||
+                    key == "bold" || key == "opacity" || key == "noclip" ||
+                    key == "no_clip";
+            };
             const bool explicitTextName = !isInput && lower(tokens[1]) == "name" && tokens.size() >= 4;
-            const bool named = !isInput && !explicitTextName && tokens.size() >= 3 && validName(tokens[1]) &&
-                lower(tokens[2]) != "x" && lower(tokens[2]) != "y" &&
-                lower(tokens[2]) != "size" && lower(tokens[2]) != "color" &&
-                lower(tokens[2]) != "font" && lower(tokens[2]) != "align" &&
-                lower(tokens[2]) != "parent" && lower(tokens[2]) != "z" &&
-                lower(tokens[2]) != "placeholder" && lower(tokens[2]) != "value" &&
-                lower(tokens[2]) != "background" && lower(tokens[2]) != "w" &&
-                lower(tokens[2]) != "h" && lower(tokens[2]) != "name";
+            const bool leadingTextProperties = !isInput && isTextProperty(tokens[1]);
             if (explicitTextName) {
                 text.name = valueFor(tokens[2], variables);
                 text.value = valueFor(tokens[3], variables);
                 firstProperty = 4;
-            } else if (named) {
-                text.name = valueFor(tokens[1], variables);
-                text.value = valueFor(tokens[2], variables);
-                firstProperty = 3;
-            } else if (!isInput) {
-                text.name = "text_" + std::to_string(uiTexts.size());
-                text.value = valueFor(tokens[1], variables);
-                firstProperty = 2;
+            } else if (leadingTextProperties) {
+                // Unnamed text supports coordinates/options before its content:
+                // text x 7 "Hello" or text x 7 y 12 "Hello".
+                std::size_t part = 1;
+                while (part + 1 < tokens.size() && isTextProperty(tokens[part])) {
+                    const std::string key = lower(tokens[part]);
+                    if (key == "name" || key == "value" || key == "text") break;
+                    const std::string value = valueFor(tokens[part + 1], variables);
+                    if (key == "x") validText = parseUiMeasurement(value, 0, text.x);
+                    else if (key == "y") validText = parseUiMeasurement(value, 1, text.y);
+                    else if (key == "size") validText = parseUiMeasurement(value, 2, text.size) && text.size > 0;
+                    else if (key == "color") { text.color = value; validText = parseColor(value, red, green, blue); }
+                    else if (key == "font") {
+                        text.font = lower(value);
+                        if (text.font == "monospace") text.font = "mono";
+                        validText = text.font == "sans" || text.font == "serif" || text.font == "mono";
+                    } else if (key == "align") {
+                        text.align = lower(value);
+                        validText = text.align == "left" || text.align == "center" || text.align == "right";
+                    } else if (key == "parent") text.parent = value;
+                    else if (key == "z") { double layer = 0; validText = parseNumber(value, layer) && layer >= -50000 && layer <= 50000; if (validText) text.z = static_cast<int>(layer); }
+                    else if (key == "bold") text.bold = lower(value) == "true" || value == "1";
+                    else if (key == "opacity") validText = parseNumber(value, text.opacity) && text.opacity >= 0 && text.opacity <= 1;
+                    else if (key == "noclip" || key == "no_clip") {
+                        const std::string flag = lower(value);
+                        validText = flag == "true" || flag == "false" || flag == "1" || flag == "0";
+                        text.noClip = flag == "true" || flag == "1";
+                    } else validText = false;
+                    if (!validText) break;
+                    part += 2;
+                }
+                if (validText && part < tokens.size()) {
+                    text.name = "text_" + std::to_string(uiTexts.size());
+                    text.value = valueFor(tokens[part], variables);
+                    firstProperty = part + 1;
+                } else {
+                    validText = false;
+                }
+            } else {
+                const bool named = !isInput && tokens.size() >= 3 && validName(tokens[1]) &&
+                    !isTextProperty(tokens[1]) && !isTextProperty(tokens[2]);
+                if (named) {
+                    text.name = valueFor(tokens[1], variables);
+                    text.value = valueFor(tokens[2], variables);
+                    firstProperty = 3;
+                } else if (!isInput) {
+                    text.name = "text_" + std::to_string(uiTexts.size());
+                    text.value = valueFor(tokens[1], variables);
+                    firstProperty = 2;
+                }
             }
-            unsigned red = 0, green = 0, blue = 0;
-            bool validText = ((tokens.size() - firstProperty) % 2 == 0);
+            validText = validText && ((tokens.size() - firstProperty) % 2 == 0);
             for (std::size_t part = firstProperty; validText && part + 1 < tokens.size(); part += 2) {
                 std::string key = lower(tokens[part]);
                 if (key == "font_color" || key == "font-color") key = "color";
@@ -19067,18 +19735,63 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (!uiMode) { reportError(i + 1, "button needs add (ui)"); continue; }
             std::size_t open = i, close = i;
             bool headerHasBlock = false;
-            const std::string buttonHeader = trim(program[i]);
+            std::vector<std::string> buttonTokens = tokens;
+            std::size_t lastButtonPropertyLine = i;
+            const auto isButtonProperty = [](const std::string& rawKey) {
+                const std::string key = lower(rawKey);
+                return key == "name" || key == "label" || key == "style" ||
+                    key == "color" || key == "background" || key == "text_color" ||
+                    key == "font_color" || key == "font-color" || key == "text_size" ||
+                    key == "font_size" || key == "font-size" || key == "bold" ||
+                    key == "text-bold" || key == "text_bold" || key == "opacity" ||
+                    key == "edges" || key == "shape" || key == "radius" ||
+                    key == "gradient" || key == "gradient_angle" || key == "shadow" ||
+                    key == "shadow_blur" || key == "shadow_x" || key == "shadow_y" ||
+                    key == "font" || key == "parent" || key == "noclip" ||
+                    key == "no_clip" || key == "anchor_left" || key == "anchor_right" ||
+                    key == "anchor_top" || key == "anchor_bottom" ||
+                    key == "x" || key == "y" || key == "w" || key == "h";
+            };
+            while (lastButtonPropertyLine + 1 < end) {
+                const std::vector<std::string> continuation =
+                    tokenize(trim(program[lastButtonPropertyLine + 1]));
+                if (continuation.empty() || trim(program[lastButtonPropertyLine + 1]).rfind("//", 0) == 0) {
+                    ++lastButtonPropertyLine;
+                    continue;
+                }
+                if (!isButtonProperty(continuation.front())) break;
+                // Do not consume a typed variable declaration as a button property.
+                if ((continuation.size() >= 3 && continuation[2] == "=") ||
+                    (continuation.size() >= 2 && continuation[1] == "=")) break;
+                buttonTokens.insert(buttonTokens.end(), continuation.begin(), continuation.end());
+                ++lastButtonPropertyLine;
+            }
+            std::string buttonHeader = trim(program[i]);
+            for (std::size_t line = i + 1; line <= lastButtonPropertyLine; ++line) {
+                const std::string continuation = trim(program[line]);
+                if (!continuation.empty() && continuation.rfind("//", 0) != 0)
+                    buttonHeader += " " + continuation;
+            }
             if (!buttonHeader.empty() && (buttonHeader.back() == '(' || buttonHeader.back() == '{')) headerHasBlock = true;
             if (!headerHasBlock) {
                 for (std::size_t next = i + 1; next < end; ++next) {
                     const std::string candidate = trim(program[next]);
-                    if (candidate.empty() || candidate.rfind("//", 0) == 0) continue;
+                    if (candidate.empty() || tokenize(candidate).empty()) continue;
                     headerHasBlock = !candidate.empty() && (candidate[0] == '(' || candidate[0] == '{');
                     break;
                 }
             }
             const bool hasBody = headerHasBlock && findBlock(program, i, end, open, close, blockIndex);
             UiButton button;
+            std::string buttonSourceIdentity = currentUiGroup + "\\n" +
+                std::to_string(i) + "\\n" + buttonHeader;
+            for (const std::string& sourceLine : program) {
+                buttonSourceIdentity += "\\n";
+                buttonSourceIdentity += sourceLine;
+            }
+            button.sourceKey = std::to_string(std::hash<std::string>{}(buttonSourceIdentity));
+            const auto existingSourceButton = std::find_if(uiButtons.begin(), uiButtons.end(),
+                [&](const UiButton& item) { return item.sourceKey == button.sourceKey; });
             button.group = currentUiGroup;
             button.manualMode = manualMode;
             button.color = "#FFFFFFFF";
@@ -19086,18 +19799,22 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             // The opening parenthesis belongs to the block syntax, not to
             // the button's key/value property list.
             const std::size_t buttonHeaderEnd =
-                !tokens.empty() && (tokens.back() == "(" || tokens.back() == "{")
-                    ? tokens.size() - 1 : tokens.size();
-            // Short form: button "Visible label" ( ... ). A single header
-            // argument is the label; named properties keep their key/value form.
+                !buttonTokens.empty() && (buttonTokens.back() == "(" || buttonTokens.back() == "{")
+                    ? buttonTokens.size() - 1 : buttonTokens.size();
+            // A quoted first argument is the visible label shorthand:
+            // button "Play" [x 10 y 5 ...]. An unquoted word is never a
+            // positional name or label; names are only supplied with name NAME.
             std::size_t propertyStart = 1;
-            if (buttonHeaderEnd == 2) {
-                button.label = valueFor(tokens[1], variables);
+            std::size_t firstArgument = buttonHeader.find_first_not_of(" \t", 6);
+            const bool firstArgumentQuoted = firstArgument != std::string::npos &&
+                buttonHeader[firstArgument] == '"';
+            if (buttonHeaderEnd > 1 && firstArgumentQuoted) {
+                button.label = valueFor(buttonTokens[1], variables);
                 propertyStart = 2;
             }
             std::string referencedStyle;
             for (std::size_t a = propertyStart; a + 1 < buttonHeaderEnd; ++a)
-                if (lower(tokens[a]) == "style") { referencedStyle = lower(tokens[a + 1]); break; }
+                if (lower(buttonTokens[a]) == "style") { referencedStyle = lower(buttonTokens[a + 1]); break; }
             bool validButton = true, hasX = false, hasY = false;
             if (!referencedStyle.empty()) {
                 const auto styleIt = uiStyles.find(referencedStyle);
@@ -19127,12 +19844,12 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 }
             }
             for (std::size_t a = propertyStart; validButton && a < buttonHeaderEnd;) {
-                const std::string key = lower(tokens[a]);
+                const std::string key = lower(buttonTokens[a]);
                 if (key == "style") { a += 2; continue; }
                 if (a + 1 >= buttonHeaderEnd) { reportError(i + 1, "button properties need a value", key); validButton = false; break; }
                 std::size_t valueIndex = a + 1;
-                if (tokens[valueIndex] == "=" && valueIndex + 1 < buttonHeaderEnd) ++valueIndex;
-                const std::string property = valueFor(tokens[valueIndex], variables);
+                if (buttonTokens[valueIndex] == "=" && valueIndex + 1 < buttonHeaderEnd) ++valueIndex;
+                const std::string property = valueFor(buttonTokens[valueIndex], variables);
                 std::string k = key;
                 if (k == "background") k = "color";
                 if (k == "font_color" || k == "font-color") k = "text_color";
@@ -19214,7 +19931,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         if (!(k == "x" ? parseUiMeasurement(property, 0, number) :
                               k == "y" ? parseUiMeasurement(property, 1, number) :
                               parseUiMeasurement(property, k == "w" ? 0 : 1, number))) {
-                            reportError(i + 1, "invalid button coordinate or measurement", tokens[a + 1]); validButton = false;
+                            reportError(i + 1, "invalid button coordinate or measurement", buttonTokens[a + 1]); validButton = false;
                         } else if (k == "x") { button.x = number; hasX = true; }
                         else if (k == "y") { button.y = number; hasY = true; }
                         else if (k == "w") button.width = number;
@@ -19224,14 +19941,14 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 a = valueIndex + 1;
             }
             if (button.name.empty()) {
-                do {
-                    button.name = "button_" + std::to_string(uiAutoNameCounter++);
-                } while (std::any_of(uiButtons.begin(), uiButtons.end(),
-                    [&](const UiButton& item) { return item.name == button.name; }));
-            }
-            if (button.label.empty()) {
-                reportError(i + 1, "button label is required");
-                validButton = false;
+                if (existingSourceButton != uiButtons.end()) {
+                    button.name = existingSourceButton->name;
+                } else {
+                    do {
+                        button.name = "button_" + std::to_string(uiAutoNameCounter++);
+                    } while (std::any_of(uiButtons.begin(), uiButtons.end(),
+                        [&](const UiButton& item) { return item.name == button.name; }));
+                }
             }
             if (!validName(button.name)) {
                 reportError(i + 1, "button name must be a valid identifier", button.name);
@@ -19240,23 +19957,31 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (button.width <= 0 || button.height <= 0 || button.opacity < 0 || button.opacity > 1) {
                 reportError(i + 1, "button size and opacity are outside their valid range", button.name); validButton = false;
             }
-            if (!validButton) { if (hasBody) i = close; continue; }
+            if (!validButton) { i = hasBody ? close : lastButtonPropertyLine; continue; }
             const std::size_t flowIndex = static_cast<std::size_t>(std::count_if(
                 uiButtons.begin(), uiButtons.end(), [](const UiButton& item) { return item.autoLayout; }));
             if (!hasX) button.x = 5.0 + static_cast<double>(flowIndex % 4) * 23.0;
-            if (!hasY) button.y = 100.0 - (5.0 + static_cast<double>(flowIndex / 4) * 13.0) - button.height;
+            if (!hasY) button.y = 5.0 + static_cast<double>(flowIndex / 4) * 13.0;
             button.autoLayout = !(hasX || hasY);
-            if (std::any_of(uiButtons.begin(), uiButtons.end(), [&](const UiButton& item) { return item.name == button.name; })) {
+            if (std::any_of(uiButtons.begin(), uiButtons.end(),
+                [&](const UiButton& item) {
+                    return item.name == button.name &&
+                        (existingSourceButton == uiButtons.end() || &item != &*existingSourceButton);
+                })) {
                 reportError(i + 1, "duplicate button name", button.name);
-                if (hasBody) i = close;
+                i = hasBody ? close : lastButtonPropertyLine;
                 continue;
             }
             if (hasBody) {
                 button.body.assign(program.begin() + static_cast<std::ptrdiff_t>(open + 1), program.begin() + static_cast<std::ptrdiff_t>(close));
                 button.blockIndex = std::make_shared<ProgramBlockIndex>(button.body);
             }
-            uiButtons.push_back(std::move(button));
-            if (hasBody) i = close;
+            if (existingSourceButton != uiButtons.end()) {
+                *existingSourceButton = std::move(button);
+            } else {
+                uiButtons.push_back(std::move(button));
+            }
+            i = hasBody ? close : lastButtonPropertyLine;
             continue;
         }
         
@@ -19607,10 +20332,201 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             continue;
         }
 
+        // Spawn visual instances from a core object template.
+        if (cmd == "spawn" && tokens.size() >= 3 && lower(tokens[1]) == "object") {
+            if (tokens.size() != 4 || !objectDefinitions.count(tokens[2])) {
+                reportError(i + 1, "use spawn object TEMPLATE COUNT (define TEMPLATE with object first)");
+                continue;
+            }
+            double requested = 0.0;
+            if (!evaluateExpression(tokens[3], variables, requested) || !std::isfinite(requested) ||
+                requested < 1.0 || requested >= static_cast<double>(std::numeric_limits<std::size_t>::max()) ||
+                std::floor(requested) != requested) {
+                reportError(i + 1, "object spawn count must be a positive whole number");
+                continue;
+            }
+            const std::size_t count = static_cast<std::size_t>(requested);
+            const StructDefinition& definition = objectDefinitions[tokens[2]];
+            std::size_t& nextIndex = objectSpawnCounters[tokens[2]];
+            for (std::size_t n = 0; n < count; ++n) {
+                const std::string instanceName = tokens[2] + "_" + std::to_string(++nextIndex);
+                UiBlock visual;
+                visual.name = instanceName;
+                visual.group = currentUiGroup;
+                visual.width = 10.0;
+                visual.height = 10.0;
+                for (const auto& property : definition) {
+                    const std::string field = lower(property.first);
+                    const std::string raw = property.second.initial;
+                    const std::string key = instanceName + "." + property.first;
+                    const std::string lowered = lower(raw);
+                    std::string numeric = raw;
+                    if (!numeric.empty() && numeric.back() == '%') numeric.pop_back();
+                    double value = 0.0;
+                    if (lowered == "true" || lowered == "false") {
+                        variables[key] = lowered == "true"; types[key] = "toggle";
+                    } else if (evaluateExpression(numeric, variables, value) && std::isfinite(value)) {
+                        variables[key] = value; types[key] = "num";
+                    } else {
+                        variables[key] = valueFor(raw, variables); types[key] = "word";
+                    }
+                    if (field == "x") visual.x = value;
+                    else if (field == "y") visual.y = value;
+                    else if (field == "w") visual.width = std::max(0.1, value);
+                    else if (field == "h") visual.height = std::max(0.1, value);
+                    else if (field == "color") visual.color = valueFor(raw, variables);
+                    else if (field == "label") visual.label = valueFor(raw, variables);
+                    else if (field == "shape") visual.shape = lower(valueFor(raw, variables));
+                    else if (field == "opacity") visual.opacity = std::clamp(value, 0.0, 1.0);
+                    else if (field == "z") visual.z = static_cast<int>(value);
+                }
+                if (n > 0) visual.x += static_cast<double>(n) * (visual.width + 1.0);
+                unsigned red = 0, green = 0, blue = 0;
+                if (!parseColor(visual.color, red, green, blue)) {
+                    reportError(i + 1, "object color must be a valid color", visual.color);
+                    continue;
+                }
+                uiBlocks.push_back(visual);
+                spawnedObjectCreationOrder.push_back(instanceName);
+                if (physicsEnabled) {
+                    PhysicsBody body;
+                    body.name = instanceName;
+                    body.dynamic = true;
+                    body.solid = true;
+                    for (const auto& property : definition) {
+                        const std::string field = lower(property.first);
+                        std::string raw = property.second.initial;
+                        if (!raw.empty() && raw.back() == '%') raw.pop_back();
+                        double number = 0.0;
+                        if (!evaluateExpression(raw, variables, number) || !std::isfinite(number)) continue;
+                        if (field == "squishy") body.squishy = lower(property.second.initial) == "true";
+                        else if (field == "toughness") body.toughness = number;
+                        else if (field == "durability") body.durability = number;
+                        else if (field == "fragmentation") body.fragmentation = number;
+                        else if (field == "fragment-max") body.fragmentMax = number;
+                        else if (field == "fragment-min") body.fragmentMin = number;
+                        else if (field == "smoothness") body.smoothness = number;
+                        else if (field == "max-sides") body.maxSides = static_cast<int>(number);
+                        else if (field == "min-sides") body.minSides = static_cast<int>(number);
+                    }
+                    physicsBodies[instanceName] = body;
+                }
+            }
+            continue;
+        }
+
+        // Delete spawned instances by exact name, first N live instances, or
+        // one-based position in the immutable creation-order ledger.
+        if (cmd == "delete" && tokens.size() >= 2) {
+            std::vector<std::string> targets;
+            if (tokens[1] == "object") {
+                if (tokens.size() == 4 && lower(tokens[2]) == "c") {
+                    double indexValue = 0.0;
+                    if (!evaluateExpression(tokens[3], variables, indexValue) || !std::isfinite(indexValue) ||
+                        indexValue < 1 || std::floor(indexValue) != indexValue ||
+                        indexValue > static_cast<double>(spawnedObjectCreationOrder.size())) {
+                        reportError(i + 1, "use delete object c CREATION_INDEX");
+                        continue;
+                    }
+                    const std::string& selected = spawnedObjectCreationOrder[static_cast<std::size_t>(indexValue) - 1];
+                    if (!selected.empty()) targets.push_back(selected);
+                } else if (tokens.size() == 3 && lower(tokens[2]) == "all") {
+                    for (const std::string& created : spawnedObjectCreationOrder) {
+                        if (!created.empty() &&
+                            (std::any_of(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == created; }) ||
+                             physicsBodies.count(created))) targets.push_back(created);
+                    }
+                } else if (tokens.size() == 3) {
+                    double amountValue = 0.0;
+                    if (!evaluateExpression(tokens[2], variables, amountValue) || !std::isfinite(amountValue) ||
+                        amountValue < 1 || amountValue >= static_cast<double>(std::numeric_limits<std::size_t>::max()) || std::floor(amountValue) != amountValue) {
+                        reportError(i + 1, "use delete object all, delete object COUNT, or delete object c CREATION_INDEX");
+                        continue;
+                    }
+                    std::size_t remaining = static_cast<std::size_t>(amountValue);
+                    for (const std::string& created : spawnedObjectCreationOrder) {
+                        if (remaining == 0) break;
+                        if (!created.empty() &&
+                            (std::any_of(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == created; }) ||
+                             physicsBodies.count(created))) {
+                            targets.push_back(created);
+                            --remaining;
+                        }
+                    }
+                } else {
+                    reportError(i + 1, "use delete object COUNT or delete object c CREATION_INDEX");
+                    continue;
+                }
+            } else if (tokens.size() == 2) {
+                const std::string requestedName = valueFor(tokens[1], variables);
+                if (std::find(spawnedObjectCreationOrder.begin(), spawnedObjectCreationOrder.end(), requestedName) != spawnedObjectCreationOrder.end())
+                    targets.push_back(requestedName);
+                else {
+                    reportError(i + 1, "unknown spawned object", requestedName);
+                    continue;
+                }
+            } else {
+                reportError(i + 1, "use delete INSTANCE_NAME, delete object all, delete object COUNT, or delete object c CREATION_INDEX");
+                continue;
+            }
+            for (const std::string& target : targets) {
+                uiBlocks.erase(std::remove_if(uiBlocks.begin(), uiBlocks.end(),
+                    [&](const UiBlock& item) { return item.name == target; }), uiBlocks.end());
+                physicsBodies.erase(target);
+                for (auto it = variables.begin(); it != variables.end();) {
+                    if (it->first.compare(0, target.size() + 1, target + ".") == 0) {
+                        types.erase(it->first);
+                        it = variables.erase(it);
+                    } else ++it;
+                }
+                for (std::string& created : spawnedObjectCreationOrder)
+                    if (created == target) created.clear();
+            }
+            continue;
+        }
+
         if (cmd == "block" || cmd == "background") {
             if (!uiMode) { reportError(i + 1, cmd + " needs add (ui)"); continue; }
             const bool isBackground = cmd == "background";
+            // Accept property pairs on indented continuation lines as well as
+            // on the block declaration itself.
+            std::vector<std::string> blockTokens = tokens;
+            std::vector<std::size_t> blockTokenLines(blockTokens.size(), i);
+            std::size_t lastBlockPropertyLine = i;
+            const auto isBlockProperty = [](const std::string& rawKey) {
+                const std::string key = lower(rawKey);
+                return key == "name" || key == "label" || key == "noclip" ||
+                    key == "no_clip" || key == "parent" || key == "anchor_left" ||
+                    key == "anchor_right" || key == "anchor_top" || key == "anchor_bottom" ||
+                    key == "color" || key == "opacity" || key == "edges" || key == "shape" ||
+                    key == "glow" || key == "grid" || key == "grid_color" ||
+                    key == "gradient" || key == "gradient_angle" || key == "shadow" ||
+                    key == "shadow_blur" || key == "shadow_x" || key == "shadow_y" ||
+                    key == "radius" || key == "z" || key == "x" || key == "y" ||
+                    key == "w" || key == "h" || key == "angle" || key == "rotation" ||
+                    key == "scale_x" || key == "scale_y" || key == "visible" || key == "size";
+            };
+            while (lastBlockPropertyLine + 1 < end) {
+                const auto continuation = tokenize(program[lastBlockPropertyLine + 1]);
+                if (continuation.empty() || !isBlockProperty(continuation.front())) break;
+                // Do not swallow a new typed declaration such as
+                // color accent = #7043BE as if it were a block property.
+                if (continuation.size() >= 2 && continuation[1] == "=") break;
+                if (continuation.size() >= 3 && continuation[2] == "=") break;
+                blockTokens.insert(blockTokens.end(), continuation.begin(), continuation.end());
+                blockTokenLines.insert(blockTokenLines.end(), continuation.size(), lastBlockPropertyLine + 1);
+                ++lastBlockPropertyLine;
+            }
+            if (blockTokens.size() % 2 == 0) {
+                reportError(lastBlockPropertyLine + 1,
+                    "block properties must be complete key/value pairs",
+                    blockTokens.empty() ? std::string() : blockTokens.back());
+                i = lastBlockPropertyLine;
+                continue;
+            }
             UiBlock block;
+            bool explicitScaleX = false;
+            bool explicitScaleY = false;
             block.group = currentUiGroup;
             if (isBackground) {
                 block.z = -100;
@@ -19621,30 +20537,38 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 block.color = "#FFFFFFFF";
             }
             bool validBlock = true;
-            for (std::size_t a = 1; a + 1 < tokens.size(); a += 2) {
-                const std::string key = lower(tokens[a]);
-                const std::string value = valueFor(tokens[a + 1], variables);
+            for (std::size_t a = 1; a + 1 < blockTokens.size(); a += 2) {
+                const std::string key = lower(blockTokens[a]);
+                const std::string value = valueFor(blockTokens[a + 1], variables);
+                const std::size_t propertyLine = blockTokenLines[a];
                 double number = 0;
                 if (key == "name") block.name = value;
                 else if (key == "label") block.label = value;
                 else if (key == "noclip" || key == "no_clip") {
                     const std::string flag = lower(value);
                     if (flag != "true" && flag != "false" && flag != "1" && flag != "0") {
-                        reportError(i + 1, "noclip must be true or false", value); validBlock = false; break;
+                        reportError(propertyLine + 1, "noclip must be true or false", value); validBlock = false; break;
                     }
                     block.noClip = flag == "true" || flag == "1";
                 }
                 else if (key == "parent") block.parent = value;
                 else if (key == "anchor_left" || key == "anchor_right" || key == "anchor_top" || key == "anchor_bottom") {
-                    if (!parseUiMeasurement(value, (key == "anchor_left" || key == "anchor_right") ? 0 : 1, number) || number < 0) { reportError(i + 1, "anchor offsets must be non-negative screen measurements", value); validBlock = false; break; }
+                    if (!parseUiMeasurement(value, (key == "anchor_left" || key == "anchor_right") ? 0 : 1, number) || number < 0) { reportError(propertyLine + 1, "anchor offsets must be non-negative screen measurements", value); validBlock = false; break; }
                     if (key == "anchor_left") { block.anchorLeft = true; block.anchorLeftOffset = number; }
                     else if (key == "anchor_right") { block.anchorRight = true; block.anchorRightOffset = number; }
                     else if (key == "anchor_top") { block.anchorTop = true; block.anchorTopOffset = number; }
                     else { block.anchorBottom = true; block.anchorBottomOffset = number; }
                 }
-                else if (key == "color") block.color = value;
+                else if (key == "color") {
+                    unsigned red = 0, green = 0, blue = 0;
+                    if (!parseColor(value, red, green, blue)) {
+                        reportError(propertyLine + 1, "block color must be a valid color value or color variable", value);
+                        validBlock = false; break;
+                    }
+                    block.color = value;
+                }
                 else if (key == "opacity") {
-                    if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(i + 1, "block opacity must be between 0 and 1", value); validBlock = false; break; }
+                    if (!parseNumber(value, number) || number < 0 || number > 1) { reportError(propertyLine + 1, "block opacity must be between 0 and 1", value); validBlock = false; break; }
                     block.opacity = number;
                 }
                 else if (key == "edges" || key == "shape") {
@@ -19656,68 +20580,110 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         else if (edge == "pentagon") block.shape = "pentagon";
                         else if (edge == "hexagon") block.shape = "hexagon";
                         else if (edge == "star") block.shape = "star";
-                        else { reportError(i + 1, "block shape must be square, circle, triangle, pentagon, hexagon, or star", value); validBlock = false; break; }
+                        else { reportError(propertyLine + 1, "block shape must be square, circle, triangle, pentagon, hexagon, or star", value); validBlock = false; break; }
                         block.cornerRadius = 0;
                     } else {
                         if (edge == "round" || edge == "rounded") block.cornerRadius = 10;
                         else if (edge == "square") block.cornerRadius = 0;
-                        else { reportError(i + 1, "block edges must be round or square", value); validBlock = false; break; }
+                        else { reportError(propertyLine + 1, "block edges must be round or square", value); validBlock = false; break; }
                     }
                 } else if (key == "glow") {
                     // glow COLOR INTENSITY
                     block.glowColor = value;
-                    if (a + 3 < tokens.size()) {
-                        if (!parseNumber(tokens[a + 3], number)) { reportError(i + 1, "glow needs intensity number", tokens[a + 3]); validBlock = false; break; }
+                    if (a + 3 < blockTokens.size()) {
+                        if (!parseNumber(blockTokens[a + 3], number)) { reportError(blockTokenLines[a + 3] + 1, "glow needs intensity number", blockTokens[a + 3]); validBlock = false; break; }
                         block.glowIntensity = number;
                         a += 2; // skip intensity value
                     } else {
                         block.glowIntensity = 0.5;
                     }
                 } else if (key == "grid") {
-                    if (!parseUiMeasurement(value, 2, number) || number <= 0 || number > 50) { reportError(i + 1, "block grid spacing must be positive and no greater than 50 screen units", value); validBlock = false; break; }
+                    if (!parseUiMeasurement(value, 2, number) || number <= 0 || number > 50) { reportError(propertyLine + 1, "block grid spacing must be positive and no greater than 50 screen units", value); validBlock = false; break; }
                     block.gridSize = number;
                 } else if (key == "grid_color") {
                     unsigned red = 0, green = 0, blue = 0;
-                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block grid_color needs a valid color", value); validBlock = false; break; }
+                    if (!parseColor(value, red, green, blue)) { reportError(propertyLine + 1, "block grid_color needs a valid color", value); validBlock = false; break; }
                     block.gridColor = value;
                 } else if (key == "gradient") {
                     unsigned red = 0, green = 0, blue = 0;
-                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block gradient needs a valid color", value); validBlock = false; break; }
+                    if (!parseColor(value, red, green, blue)) { reportError(propertyLine + 1, "block gradient needs a valid color", value); validBlock = false; break; }
                     block.gradientColor = value;
                 } else if (key == "gradient_angle") {
-                    if (!parseNumber(value, number)) { reportError(i + 1, "gradient angle must be numeric", value); validBlock = false; break; }
+                    if (!parseNumber(value, number)) { reportError(propertyLine + 1, "gradient angle must be numeric", value); validBlock = false; break; }
                     block.gradientAngle = number;
                 } else if (key == "shadow") {
                     unsigned red = 0, green = 0, blue = 0;
-                    if (!parseColor(value, red, green, blue)) { reportError(i + 1, "block shadow needs a valid color", value); validBlock = false; break; }
+                    if (!parseColor(value, red, green, blue)) { reportError(propertyLine + 1, "block shadow needs a valid color", value); validBlock = false; break; }
                     block.shadowColor = value;
                 } else if (key == "shadow_blur") {
-                    if (!parseNumber(value, number) || number < 0 || number > 100) { reportError(i + 1, "shadow blur must be from 0 to 100", value); validBlock = false; break; }
+                    if (!parseNumber(value, number) || number < 0 || number > 100) { reportError(propertyLine + 1, "shadow blur must be from 0 to 100", value); validBlock = false; break; }
                     block.shadowBlur = number;
                 } else if (key == "shadow_x") {
-                    if (!parseNumber(value, number) || std::abs(number) > 100) { reportError(i + 1, "shadow x offset must be from -100 to 100", value); validBlock = false; break; }
+                    if (!parseNumber(value, number) || std::abs(number) > 100) { reportError(propertyLine + 1, "shadow x offset must be from -100 to 100", value); validBlock = false; break; }
                     block.shadowX = number;
                 } else if (key == "shadow_y") {
-                    if (!parseNumber(value, number) || std::abs(number) > 100) { reportError(i + 1, "shadow y offset must be from -100 to 100", value); validBlock = false; break; }
+                    if (!parseNumber(value, number) || std::abs(number) > 100) { reportError(propertyLine + 1, "shadow y offset must be from -100 to 100", value); validBlock = false; break; }
                     block.shadowY = number;
                 } else if (key == "radius") {
-                    if (!parseNumber(value, number) || number < 0) { reportError(i + 1, "block radius must be zero or more", value); validBlock = false; break; }
+                    if (!parseNumber(value, number) || number < 0) { reportError(propertyLine + 1, "block radius must be zero or more", value); validBlock = false; break; }
                     block.cornerRadius = number;
+                } else if (key == "angle" || key == "rotation") {
+                    if (!parseNumber(value, number) || !std::isfinite(number)) {
+                        reportError(propertyLine + 1, "block angle must be a finite number", value);
+                        validBlock = false; break;
+                    }
+                    block.angle = number;
+                } else if (key == "scale_x" || key == "scale_y") {
+                    if (!parseNumber(value, number) || !std::isfinite(number) || number <= 0 || number > 100) {
+                        reportError(propertyLine + 1, "block scale must be greater than 0 and no greater than 100", value);
+                        validBlock = false; break;
+                    }
+                    if (key == "scale_x") {
+                        block.visualScaleX = number;
+                        explicitScaleX = true;
+                    } else {
+                        block.visualScaleY = number;
+                        explicitScaleY = true;
+                    }
+                } else if (key == "visible") {
+                    const std::string flag = lower(value);
+                    if (flag != "true" && flag != "false" && flag != "1" && flag != "0") {
+                        reportError(propertyLine + 1, "block visible must be true or false", value);
+                        validBlock = false; break;
+                    }
+                    block.visible = flag == "true" || flag == "1";
+                } else if (key == "size") {
+                    if (!parseUiMeasurement(value, 2, number) || number <= 0) {
+                        reportError(propertyLine + 1, "block size must be a positive screen measurement", value);
+                        validBlock = false; break;
+                    }
+                    const double shortSide = static_cast<double>(std::max(1,
+                        std::min(trgScreenWidth, trgScreenHeight)));
+                    block.width = number * shortSide / static_cast<double>(std::max(1, trgScreenWidth));
+                    block.height = number * shortSide / static_cast<double>(std::max(1, trgScreenHeight));
                 } else if (key == "z" || key == "x" || key == "y" ||
                            key == "h" || key == "w") {
                     if (lower(value) == "auto" && key != "z") continue;
                     if (!(key == "z" ? parseNumber(value, number) :
-                          parseUiMeasurement(value, key == "x" || key == "w" ? 0 : 1, number))) {
-                        reportError(i + 1, "invalid block coordinate or measurement", value); validBlock = false; break;
+                          parseUiMeasurement(value, key == "x" || key == "w" ? 0 : 1, number)) ||
+                        !std::isfinite(number)) {
+                        reportError(propertyLine + 1, "invalid block coordinate or measurement", value);
+                        validBlock = false; break;
                     }
                     if (key == "z") block.z = static_cast<int>(number);
                     else if (key == "x") block.x = number;
                     else if (key == "y") block.y = number;
                     else if (key == "h") block.height = number;
                     else block.width = number;
-                } else { reportError(i + 1, "unknown block property", key); validBlock = false; break; }
+                } else { reportError(propertyLine + 1, "unknown block property", key); validBlock = false; break; }
             }
-            if (!validBlock) continue;
+            if (!validBlock) { i = lastBlockPropertyLine; continue; }
+            if (block.width <= 0 || block.height <= 0 ||
+                !std::isfinite(block.width) || !std::isfinite(block.height)) {
+                reportError(lastBlockPropertyLine + 1, "block width and height must be positive measurements", block.name);
+                i = lastBlockPropertyLine;
+                continue;
+            }
             // A name is optional for simple visual blocks. Generate a stable unique
             // runtime name so unnamed blocks render and can still be targeted later.
             if (block.name.empty()) {
@@ -19727,14 +20693,17 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 } while (std::any_of(uiBlocks.begin(), uiBlocks.end(),
                     [&](const UiBlock& item) { return item.name == block.name; }));
             }
-            unsigned red = 0, green = 0, blue = 0;
-            if (!parseColor(block.color, red, green, blue)) {
-                reportError(i + 1, "block color must be a color variable or #RRGGBB value", block.color);
-                continue;
-            }
             const auto existing = std::find_if(uiBlocks.begin(), uiBlocks.end(), [&](const UiBlock& item) { return item.name == block.name; });
-            if (existing != uiBlocks.end()) { reportError(i + 1, "duplicate block name", block.name); continue; }
-            uiBlocks.push_back(block);
+            if (existing != uiBlocks.end()) {
+                // Keep transient render/animation scale while refreshing the
+                // declared geometry and style from a frame-driven block line.
+                if (!explicitScaleX) block.visualScaleX = existing->visualScaleX;
+                if (!explicitScaleY) block.visualScaleY = existing->visualScaleY;
+                *existing = block;
+            } else {
+                uiBlocks.push_back(block);
+            }
+            i = lastBlockPropertyLine;
             continue;
         }
         if (cmd == "image" || cmd == "sprite") {
@@ -20121,6 +21090,10 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     unsigned red = 0, green = 0, blue = 0;
                     if (!parseColor(value, red, green, blue)) { reportError(i + 1, "invalid color", value); continue; }
                     variables[name] = value;
+                } else if (type == "unit") {
+                    double measurement = 0;
+                    if (!parseUiMeasurement(value, 2, measurement)) { reportError(i + 1, "invalid measurement", rawValue); continue; }
+                    variables[name] = value;
                 } else {
                     const std::vector<std::string> valueTokens = tokenize(rawValue);
                     const bool quotedLiteral = rawValue.size() >= 2 &&
@@ -20271,6 +21244,28 @@ bool setUiEntityPosition(const std::string& name, double x, double y) {
     return false;
 }
 
+// Physics owns all simulation bounds. Visual objects are never read back into
+// the solver: rendering is a one-way optional synchronization layer.
+bool physicsBodyBounds(const std::string& name, double& x, double& y,
+                       double& width, double& height) {
+    auto body = physicsBodies.find(name);
+    if (body == physicsBodies.end()) return false;
+    x = body->second.x;
+    y = body->second.y;
+    width = body->second.width;
+    height = body->second.height;
+    return true;
+}
+
+bool setPhysicsBodyPosition(const std::string& name, double x, double y) {
+    auto body = physicsBodies.find(name);
+    if (body == physicsBodies.end()) return false;
+    body->second.x = x;
+    body->second.y = y;
+    setUiEntityPosition(name, x, y); // Optional visual synchronization.
+    return true;
+}
+
 void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
 #ifdef __ANDROID__
     {
@@ -20313,7 +21308,7 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         if (candidate.dynamic) dynamicNames.push_back(entry.first);
         if (!candidate.solid || candidate.trigger) continue;
         double x = 0, y = 0, width = 0, height = 0;
-        if (!uiEntityBounds(entry.first, x, y, width, height)) continue;
+        if (!physicsBodyBounds(entry.first, x, y, width, height)) continue;
         colliders.push_back({&entry.first, &candidate, x, y, width, height});
         maxColliderWidth = std::max(maxColliderWidth, width);
     }
@@ -20340,7 +21335,7 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         if (found == physicsBodies.end()) continue;
         PhysicsBody& body = found->second;
         double x = 0, y = 0, width = 0, height = 0;
-        if (!uiEntityBounds(name, x, y, width, height)) continue;
+        if (!physicsBodyBounds(name, x, y, width, height)) continue;
 
         if (body.squishy) {
             const double omega = std::clamp(body.squishSpeed, 0.1, 40.0);
@@ -20411,15 +21406,8 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
                 const auto visualVertices = [&](const std::string& objectName,
                                                 double px, double py, double pw, double ph,
                                                 const PhysicsBody* physicsBody) {
-                    std::string shape = physicsBody && physicsBody->isCircle ? "circle" : "square";
-                    double rotation = 0.0;
-                    for (const UiBlock& visual : uiBlocks) {
-                        if (visual.name == objectName) {
-                            shape = visual.shape;
-                            rotation = visual.angle;
-                            break;
-                        }
-                    }
+                    const std::string shape = physicsBody ? physicsBody->shape : "square";
+                    const double rotation = physicsBody ? physicsBody->rotation : 0.0;
                     std::vector<std::pair<double,double>> points;
                     const double cx = px + pw * 0.5, cy = py + ph * 0.5;
                     if (shape == "circle") {
@@ -20533,10 +21521,10 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
 
         const double nextX = x + body.vx * body.speedMultiplier * dt;
         std::string hitX;
-        if (setUiEntityPosition(name, nextX, y)) {
+        if (setPhysicsBodyPosition(name, nextX, y)) {
             if (overlapsSolid(nextX, y, hitX)) {
                 contactPairs.insert(name + "\n" + hitX);
-                setUiEntityPosition(name, x, y);
+                setPhysicsBodyPosition(name, x, y);
                 updateCollider(name, x, y, true);
                 applySquishImpact(true, std::abs(body.vx * body.speedMultiplier));
                 body.vx = -body.vx * body.restitution;
@@ -20546,13 +21534,13 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         }
 
         double currentX = 0, currentY = 0, currentW = 0, currentH = 0;
-        if (!uiEntityBounds(name, currentX, currentY, currentW, currentH)) continue;
+        if (!physicsBodyBounds(name, currentX, currentY, currentW, currentH)) continue;
         const double nextY = currentY + body.vy * body.speedMultiplier * dt;
         std::string hitY;
-        if (setUiEntityPosition(name, currentX, nextY)) {
+        if (setPhysicsBodyPosition(name, currentX, nextY)) {
             if (overlapsSolid(currentX, nextY, hitY)) {
                 contactPairs.insert(name + "\n" + hitY);
-                setUiEntityPosition(name, currentX, currentY);
+                setPhysicsBodyPosition(name, currentX, currentY);
                 updateCollider(name, currentX, currentY, false);
                 applySquishImpact(false, std::abs(body.vy * body.speedMultiplier));
                 body.vy = -body.vy * body.restitution;
@@ -20570,8 +21558,8 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         auto second = physicsBodies.find(constraint.second);
         if (first == physicsBodies.end() || second == physicsBodies.end()) continue;
         double ax=0, ay=0, aw=0, ah=0, bx=0, by=0, bw=0, bh=0;
-        if (!uiEntityBounds(constraint.first, ax, ay, aw, ah) ||
-            !uiEntityBounds(constraint.second, bx, by, bw, bh)) continue;
+        if (!physicsBodyBounds(constraint.first, ax, ay, aw, ah) ||
+            !physicsBodyBounds(constraint.second, bx, by, bw, bh)) continue;
         const double acx=ax+aw*0.5, acy=ay+ah*0.5;
         const double bcx=bx+bw*0.5, bcy=by+bh*0.5;
         const double dx=bcx-acx, dy=bcy-acy, distance=std::hypot(dx,dy);
@@ -20596,9 +21584,9 @@ void physicsStep(double seconds, Vars& variables, Types& currentTypes) {
         if ((constraint.kind == PhysicsConstraintKind::Rope && error <= 0) ||
             invTotal <= 0) continue;
         const double correction=std::clamp(error, -distance, distance);
-        if (moveA) setUiEntityPosition(constraint.first,
+        if (moveA) setPhysicsBodyPosition(constraint.first,
             ax+nx*correction*invA/invTotal, ay+ny*correction*invA/invTotal);
-        if (moveB) setUiEntityPosition(constraint.second,
+        if (moveB) setPhysicsBodyPosition(constraint.second,
             bx-nx*correction*invB/invTotal, by-ny*correction*invB/invTotal);
     }
     refreshCollisionWatches(variables, currentTypes);
@@ -21276,6 +22264,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         exportButton = CreateWindowExW(0, L"BUTTON", L"Export TRG",
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 100, 32, window,
             reinterpret_cast<HMENU>(exportButtonId), GetModuleHandleW(nullptr), nullptr);
+        connectButton = CreateWindowExW(0, L"BUTTON", L"TRG Connect",
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 100, 32, window,
+            reinterpret_cast<HMENU>(connectButtonId), GetModuleHandleW(nullptr), nullptr);
         themeButton=CreateWindowExW(0,L"BUTTON",L"Theme: Dark",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,0,0,100,32,window,(HMENU)themeButtonId,GetModuleHandleW(nullptr),nullptr);
         autocompletePopup=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,L"LISTBOX",L"",WS_POPUP|WS_BORDER|WS_VSCROLL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT,0,0,230,150,window,(HMENU)autocompleteListId,GetModuleHandleW(nullptr),nullptr);
         richEditModule = LoadLibraryW(L"Msftedit.dll");
@@ -21357,6 +22348,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 case editor2DButtonId:
                 case editor3DButtonId: fill = RGB(82, 55, 133); break;
                 case exportButtonId: fill = RGB(73, 55, 104); break;
+                case connectButtonId: fill = RGB(40, 100, 105); break;
                 case themeButtonId: fill = RGB(91, 67, 132); break;
                 default: break;
             }
@@ -21479,6 +22471,34 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         showDesktopDictionary(window);
         return 0;
     }
+    if (message == WM_COMMAND && LOWORD(wParam) == connectButtonId) {
+        if (editorDirty && !saveSourceFile()) return 0;
+        wchar_t moduleFile[32768] = {};
+        const DWORD length = GetModuleFileNameW(nullptr, moduleFile, static_cast<DWORD>(std::size(moduleFile)));
+        if (!length || length >= std::size(moduleFile)) {
+            MessageBoxW(window, L"Could not locate the Bolt Studio installation folder.", L"TRG Connect", MB_OK | MB_ICONERROR);
+            return 0;
+        }
+        const std::filesystem::path connectPath = std::filesystem::path(moduleFile).parent_path() / L"TRG-Connect.exe";
+        if (!std::filesystem::exists(connectPath)) {
+            MessageBoxW(window, L"TRG Connect is not installed. Rebuild or reinstall Bolt Studio using the latest Windows installer.", L"TRG Connect", MB_OK | MB_ICONINFORMATION);
+            return 0;
+        }
+        std::wstring arguments;
+        if (!currentSourcePath.empty()) arguments = L"\"" + std::filesystem::absolute(currentSourcePath).wstring() + L"\"";
+        const HINSTANCE launched = ShellExecuteW(window, L"open", connectPath.c_str(),
+            arguments.empty() ? nullptr : arguments.c_str(), connectPath.parent_path().c_str(), SW_SHOWNORMAL);
+        if (reinterpret_cast<INT_PTR>(launched) <= 32) {
+            MessageBoxW(window, L"Windows could not start TRG Connect.", L"TRG Connect", MB_OK | MB_ICONERROR);
+        } else if (!currentSourcePath.empty()) {
+            std::error_code watchError;
+            desktopConnectWatchedPath = std::filesystem::absolute(currentSourcePath);
+            desktopConnectLastWriteTime = std::filesystem::last_write_time(desktopConnectWatchedPath, watchError);
+            desktopConnectWatchActive = !watchError;
+            if (desktopConnectWatchActive) SetTimer(window, 4, 750, nullptr);
+        }
+        return 0;
+    }
     if (message == WM_COMMAND && LOWORD(wParam) == exportButtonId) {
         std::filesystem::path destination = currentSourcePath.empty()
             ? std::filesystem::path(L"program.trg") : currentSourcePath.filename();
@@ -21583,7 +22603,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const double canvasHeight = static_cast<double>(std::max<LONG>(1, layout.canvasHeight));
             const LONG x = static_cast<LONG>((focused->x + focused->width * 0.5 - viewportX) * canvasWidth / 100.0);
             const LONG y = static_cast<LONG>(layout.headerHeight +
-                (100.0 - (focused->y + focused->height * 0.5 - viewportY)) * canvasHeight / 100.0);
+                (focused->y + focused->height * 0.5 - viewportY) * canvasHeight / 100.0);
             SendMessageW(window, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
             return 0;
         }
@@ -22144,18 +23164,37 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 }
                 refreshCollisionWatches(uiVariables, uiTypes);
                 if (flow.stopped) everyTasks.clear();
-                if (!uiAnimations.empty() || !everyTasks.empty()) SetTimer(window, 1, 16, nullptr);
+                if (!uiAnimations.empty() || !everyTasks.empty()) SetTimer(window, 1, 1, nullptr);
                 InvalidateRect(window, nullptr, TRUE);
                 return 0;
             }
         }
+    }
+    if (message == WM_TIMER && wParam == 4 && desktopConnectWatchActive) {
+        std::error_code watchError;
+        if (desktopConnectWatchedPath.empty() || !std::filesystem::exists(desktopConnectWatchedPath, watchError) || watchError) {
+            desktopConnectWatchActive = false;
+            KillTimer(window, 4);
+            return 0;
+        }
+        const auto latestWrite = std::filesystem::last_write_time(desktopConnectWatchedPath, watchError);
+        if (!watchError && latestWrite != desktopConnectLastWriteTime) {
+            desktopConnectLastWriteTime = latestWrite;
+            if (currentSourcePath == desktopConnectWatchedPath && !editorDirty) {
+                loadSourceFile(desktopConnectWatchedPath);
+                appendOutput("TRG Connect updated the active source file; Studio reloaded the changes.\r\n");
+            } else if (currentSourcePath == desktopConnectWatchedPath && editorDirty) {
+                appendOutput("TRG Connect changed the source file on disk, but Studio has unsaved edits. Save or reload before continuing.\r\n");
+            }
+        }
+        return 0;
     }
     if (message == WM_TIMER && wParam == 2) {
         KillTimer(window, 2);
         saveDesktopAutosave();
         return 0;
     }
-    if (message == WM_TIMER) {
+    if (message == WM_TIMER && wParam == 1) {
         const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - uiStart).count();
         const auto now = std::chrono::steady_clock::now();
         bool taskExecuted = false;
@@ -22163,14 +23202,25 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             if (now < everyTasks[index].nextRun) { ++index; continue; }
             const EveryTask task = everyTasks[index];
             everyTasks[index].nextRun = now + task.interval;
+            if (!task.condition.empty() && !conditionIsTrue(task.condition, uiVariables, &uiTypes)) {
+                everyTasks.erase(everyTasks.begin() + static_cast<std::ptrdiff_t>(index));
+                taskExecuted = true;
+                continue;
+            }
             refreshCollisionWatches(uiVariables, uiTypes);
             Flow taskFlow;
-            executeBlock(task.body, 0, task.body.size(), uiVariables, uiTypes,
-                         uiDefaults, taskFlow, task.manualMode, task.uiMode, task.blockIndex.get());
+            {
+                TrgSyncTickGuard syncTickGuard;
+                executeBlock(task.body, 0, task.body.size(), uiVariables, uiTypes,
+                             uiDefaults, taskFlow, task.manualMode, task.uiMode, task.blockIndex.get());
+            }
             taskExecuted = true;
             if (taskFlow.stopped) { everyTasks.clear(); break; }
-            if (taskFlow.broke) everyTasks.erase(everyTasks.begin() + static_cast<std::ptrdiff_t>(index));
-            else ++index;
+            // A scheduled while ends on break or return; sibling sync tasks remain active.
+            if (taskFlow.broke || taskFlow.returned)
+                everyTasks.erase(everyTasks.begin() + static_cast<std::ptrdiff_t>(index));
+            else
+                ++index;
         }
         const bool animationsFinished = std::all_of(uiAnimations.begin(), uiAnimations.end(),
             [&](const UiAnimation& animation) { return elapsed >= animation.startTime + animation.duration; });
@@ -22179,6 +23229,17 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         return 0;
     }
     if (message == WM_PAINT) {
+        const auto paintNow = std::chrono::steady_clock::now();
+        if (trgLastPaintAt.time_since_epoch().count() != 0) {
+            const double seconds = std::chrono::duration<double>(paintNow - trgLastPaintAt).count();
+            if (seconds > 0.0001) {
+                const double measured = std::min(1000.0, 1.0 / seconds);
+                const double previous = trgCurrentFps.load(std::memory_order_relaxed);
+                trgCurrentFps.store(previous > 0.0 ? previous * 0.8 + measured * 0.2 : measured,
+                                    std::memory_order_relaxed);
+            }
+        }
+        trgLastPaintAt = paintNow;
         PAINTSTRUCT paint;
         HDC dc = BeginPaint(window, &paint);
         RECT client;
@@ -22330,7 +23391,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             double by = position.second - viewportY - (visualHeight - block->height) * 0.5;
             RECT area = {
                 static_cast<LONG>(bx * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight + (100.0 - by - visualHeight) * canvasHeight / 100.0),
+                static_cast<LONG>(layout.headerHeight + (100.0 - (by + visualHeight)) * canvasHeight / 100.0),
                 static_cast<LONG>((bx + visualWidth) * canvasWidth / 100.0),
                 static_cast<LONG>(layout.headerHeight + (100.0 - by) * canvasHeight / 100.0)
             };
@@ -22450,7 +23511,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 double py = p.y - viewportY;
                 Gdiplus::RectF rect(
                     static_cast<Gdiplus::REAL>(px * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight + (100.0 - py - p.size) * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight + (100.0 - (py + p.size)) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(p.size * canvasWidth / 100.0),
                     static_cast<Gdiplus::REAL>(p.size * canvasHeight / 100.0));
                 graphics.FillEllipse(&brush, rect);
@@ -22494,8 +23555,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 applyUiAnimationPosition(sprite.name, spriteX, spriteY);
                 const Gdiplus::RectF destination(
                     static_cast<Gdiplus::REAL>(spriteX * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight +
-                        (100.0 - spriteY - drawHeight * 100.0 / canvasHeight) * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight + (100.0 - spriteY - drawHeight * 100.0 / canvasHeight) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(drawWidth),
                     static_cast<Gdiplus::REAL>(drawHeight));
                 graphics.DrawImage(image.get(), destination);
@@ -22517,8 +23577,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 if (bitmap.GetLastStatus() != Gdiplus::Ok) continue;
                 const Gdiplus::RectF destination(
                     static_cast<Gdiplus::REAL>(pixelBuffer.x * canvasWidth / 100.0),
-                    static_cast<Gdiplus::REAL>(layout.headerHeight +
-                        (100.0 - pixelBuffer.y - pixelBuffer.displayHeight) * canvasHeight / 100.0),
+                    static_cast<Gdiplus::REAL>(layout.headerHeight + (100.0 - pixelBuffer.y - pixelBuffer.displayHeight) * canvasHeight / 100.0),
                     static_cast<Gdiplus::REAL>(pixelBuffer.displayWidth * canvasWidth / 100.0),
                     static_cast<Gdiplus::REAL>(pixelBuffer.displayHeight * canvasHeight / 100.0));
                 graphics.DrawImage(&bitmap, destination, 0, 0, pixelBuffer.width,
@@ -22788,8 +23847,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 static_cast<LONG>(buttonX * canvasWidth / 100.0),
                 static_cast<LONG>(layout.headerHeight + (100.0 - buttonY - button.height) * canvasHeight / 100.0),
                 static_cast<LONG>((buttonX + button.width) * canvasWidth / 100.0),
-                static_cast<LONG>(layout.headerHeight +
-                    (100.0 - buttonY) * canvasHeight / 100.0)
+                static_cast<LONG>(layout.headerHeight + (100.0 - buttonY) * canvasHeight / 100.0)
             };
             unsigned red = 0, green = 0, blue = 0;
             parseColor(button.color, red, green, blue);
@@ -22894,12 +23952,25 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         return 0;
     }
     if (message == WM_CLOSE) {
+        // Stop scheduled script work before shutdown so a busy every-task
+        // cannot keep the application alive while the window is closing.
+        KillTimer(window, 1);
         KillTimer(window, 2);
-        saveDesktopAutosave();
+        KillTimer(window, 3);
+        KillTimer(window, 4);
+        everyTasks.clear();
+        uiAnimations.clear();
+        if (!standaloneAppMode && !standaloneTerminalMode)
+            saveDesktopAutosave();
         DestroyWindow(window);
         return 0;
     }
     if (message == WM_DESTROY) {
+        KillTimer(window, 1);
+        KillTimer(window, 2);
+        KillTimer(window, 3);
+        KillTimer(window, 4);
+        everyTasks.clear();
         mainWindow = nullptr;
         codeEditor = nullptr;
         openButton = saveButton = runButton = previewButton = newButton = buildButton = dictionaryButton = nullptr;
@@ -23061,14 +24132,15 @@ bool runUi(bool showImmediately = true, bool restoreEditorState = true) {
     const int dpi = systemDpi();
     const DWORD windowStyle = WS_OVERLAPPEDWINDOW |
         (showImmediately ? WS_VISIBLE : 0);
-    mainWindow = CreateWindowExW(0, className, L"TRG", windowStyle,
+    mainWindow = CreateWindowExW(0, className, L"Bolt Studio", windowStyle,
         CW_USEDEFAULT, CW_USEDEFAULT, MulDiv(1000, dpi, 96), MulDiv(720, dpi, 96),
         nullptr, nullptr, windowClass.hInstance, nullptr);
     if (!mainWindow) return false;
     uiStart = std::chrono::steady_clock::now();
     int fps = 60;
     for (const UiAnimation& animation : uiAnimations) fps = std::max(fps, animation.fps);
-    if (!uiAnimations.empty() || !everyTasks.empty()) SetTimer(mainWindow, 1, static_cast<UINT>(std::max(1, 1000 / fps)), nullptr);
+    if (!uiAnimations.empty() || !everyTasks.empty())
+        SetTimer(mainWindow, 1, static_cast<UINT>(std::max(1, 1000 / fps)), nullptr);
     if (showImmediately) {
         ShowWindow(mainWindow, SW_SHOWNORMAL);
         SetWindowPos(mainWindow, HWND_TOP, 0, 0, 0, 0,
@@ -23117,7 +24189,7 @@ std::vector<std::string> readProgram(std::istream& source) {
             static_cast<unsigned char>(line[2]) == 0xBF)
             line.erase(0, 3);
         firstLine = false;
-        rawLines.push_back(stripComment(line));
+        rawLines.push_back(TrgLexer::stripComments(line));
     }
 
     // Preserve source exactly as written. TRG never rewrites command names.
@@ -23272,7 +24344,7 @@ void executeProgram(const std::vector<std::string>& program) {
         ++errorCount;
         appendOutput("ERROR " + std::string(error.what()) + "\r\n");
     }
-    if (libraries.game && !flow.stopped) {
+    if (libraries.physics && !flow.stopped) {
         const bool hasDynamicBody = std::any_of(physicsBodies.begin(), physicsBodies.end(),
             [](const auto& entry) { return entry.second.dynamic; });
         const bool hasExplicitPhysicsTask = std::any_of(everyTasks.begin(), everyTasks.end(),
@@ -23289,7 +24361,7 @@ void executeProgram(const std::vector<std::string>& program) {
             task.blockIndex = std::make_shared<ProgramBlockIndex>(task.body);
             task.interval = std::chrono::milliseconds(16);
             task.nextRun = std::chrono::steady_clock::now() + task.interval;
-            task.uiMode = true;
+            task.uiMode = false;
             everyTasks.push_back(std::move(task));
         }
     }
@@ -23353,8 +24425,8 @@ void applyEditorSyntaxHighlighting() {
     SendMessageW(codeEditor, EM_SETSEL, 0, length);
     SendMessageW(codeEditor, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&base));
     static const std::unordered_set<std::wstring> keywords = {
-        L"num",L"word",L"toggle",L"color",L"list",L"record",L"struct",L"class",L"new",
-        L"if",L"else",L"try",L"catch",L"throw",L"loop",L"while",L"repeat",L"every",L"hbl",L"neuro",L"llm",L"neuron",L"connect",L"stimulate",L"learn",L"activate",L"preset",L"dopamine",L"serotonin",L"norepinephrine",L"acetylcholine",L"gaba",L"glutamate",L"oxytocin",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
+        L"num",L"word",L"toggle",L"color",L"unit",L"list",L"record",L"struct",L"class",L"new",
+        L"if",L"else",L"try",L"catch",L"throw",L"loop",L"while",L"repeat",L"every",L"sync",L"hbl",L"neuro",L"llm",L"neuron",L"connect",L"stimulate",L"learn",L"activate",L"preset",L"dopamine",L"serotonin",L"norepinephrine",L"acetylcholine",L"gaba",L"glutamate",L"oxytocin",L"wait",L"break",L"stop",L"exit",L"continue",L"return",
         L"function",L"lambda",L"define",L"call",L"for",L"each",L"group",L"hide",L"show",
         L"type_of",L"exists",L"assert",L"assert_equal",L"test",L"import",L"export",
         L"format",L"format_number",L"sort",L"reverse",L"unique",L"map",L"filter",
@@ -23440,6 +24512,10 @@ bool loadSourceFile(const std::filesystem::path& path) {
     applyEditorSyntaxHighlighting();
     currentSourcePath = std::filesystem::absolute(path);
     projectRoot = currentSourcePath.parent_path();
+    if (desktopConnectWatchActive && currentSourcePath == desktopConnectWatchedPath) {
+        std::error_code watchError;
+        desktopConnectLastWriteTime = std::filesystem::last_write_time(desktopConnectWatchedPath, watchError);
+    }
     editorDirty = false;
     previewMode = false;
     saveDesktopAutosave();
@@ -23460,10 +24536,10 @@ std::filesystem::path desktopAutosavePath() {
             const DWORD copied = GetEnvironmentVariableW(L"LOCALAPPDATA", root.data(), required);
             if (copied > 0 && copied < required) {
                 root.resize(copied);
-                return std::filesystem::path(root) / L"TRG Studio" / L"desktop-autosave.trg";
+                return std::filesystem::path(root) / L"Bolt Studio" / L"desktop-autosave.trg";
             }
         }
-        return std::filesystem::temp_directory_path() / L"TRG Studio" / L"desktop-autosave.trg";
+        return std::filesystem::temp_directory_path() / L"Bolt Studio" / L"desktop-autosave.trg";
     }();
     return path;
 }
@@ -23768,12 +24844,12 @@ int runApplication(int argc, char** argv) {
 #if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
     if (editMode) {
         if (argc != 3) {
-            MessageBoxW(nullptr, L"Usage: TRG.exe edit <file.trg>", L"TRG Editor", MB_OK | MB_ICONERROR);
+            MessageBoxW(nullptr, L"Usage: TRG.exe edit <file.trg>", L"Bolt Studio", MB_OK | MB_ICONERROR);
             return 2;
         }
         const std::filesystem::path editPath = std::filesystem::u8path(argv[2]);
         if (!loadSourceFile(editPath)) {
-            MessageBoxW(nullptr, L"TRG could not open this file in the editor.", L"TRG Editor", MB_OK | MB_ICONERROR);
+            MessageBoxW(nullptr, L"Bolt could not open this file in the editor.", L"Bolt Studio", MB_OK | MB_ICONERROR);
             return 1;
         }
         ShowWindow(mainWindow, SW_SHOW);
@@ -23931,7 +25007,7 @@ int runApplication(int argc, char** argv) {
         Defaults defaults = standardDefaults();
         Flow flow;
         while (std::getline(std::cin, line)) {
-            line = stripComment(line);
+            line = TrgLexer::stripComments(line);
             if (trim(line).empty()) continue;
             std::vector<std::string> interactiveProgram = {line};
             registerFunctions(interactiveProgram);
@@ -23990,6 +25066,30 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         return 1;
     }
     std::vector<std::string> arguments;
+    std::vector<char*> narrowArguments;
+    arguments.reserve(static_cast<std::size_t>(argumentCount));
+    narrowArguments.reserve(static_cast<std::size_t>(argumentCount));
+    for (int i = 0; i < argumentCount; ++i) arguments.push_back(utf8FromWide(wideArguments[i]));
+    LocalFree(wideArguments);
+    for (std::string& argument : arguments) narrowArguments.push_back(&argument[0]);
+    return runApplication(argumentCount, narrowArguments.data());
+}
+#endif
+#if !defined(_WIN32) || defined(TRG_TEST_CONSOLE)
+#if defined(TRG_BUILD_SHARED)
+int trg_embedded_main(int argc, char** argv) {
+    return runApplication(argc, argv);
+}
+#else
+int main(int argc, char** argv) {
+    return runApplication(argc, argv);
+}
+#endif
+#endif
+#endif
+
+MEMORY VARIANTS
+nts;
     std::vector<char*> narrowArguments;
     arguments.reserve(static_cast<std::size_t>(argumentCount));
     narrowArguments.reserve(static_cast<std::size_t>(argumentCount));
