@@ -236,9 +236,9 @@ void registerTrgFileType() {
     return;
 #else
     const std::wstring applicationId = L"Axolotl.SourceFile";
+    // .axo is the canonical Axolotl-LANG extension; .trg remains a legacy alias.
     setRegistryString(HKEY_LOCAL_MACHINE, L"Software\\Classes\\.axo", L"", applicationId);
-    setRegistryString(HKEY_LOCAL_MACHINE, L"Software\\Classes\\.axo", L"", applicationId);
-    setRegistryString(HKEY_CURRENT_USER, L"Software\\Classes\\.trg", L"", applicationId);
+    setRegistryString(HKEY_LOCAL_MACHINE, L"Software\\Classes\\.trg", L"", applicationId);
     setRegistryString(HKEY_LOCAL_MACHINE, L"Software\\Classes\\" + applicationId, L"", L"Axolotl-LANG source file");
     setRegistryString(HKEY_LOCAL_MACHINE,
         L"Software\\Classes\\" + applicationId + L"\\DefaultIcon", L"",
@@ -250,11 +250,11 @@ void registerTrgFileType() {
         L"Software\\Classes\\" + applicationId + L"\\shell\\Edit in Axolotl\\command", L"",
         L"\"" + editorPath.wstring() + L"\" edit \"%1\"");
 
-    // Per-user file associations take precedence over machine-wide classes.
-    // Replace any previous Runtime.exe registration left by older installs.
+    // Per-user registrations take precedence over machine-wide associations.
+    setRegistryString(HKEY_CURRENT_USER, L"Software\\Classes\\.axo", L"", applicationId);
     setRegistryString(HKEY_CURRENT_USER, L"Software\\Classes\\.trg", L"", applicationId);
     setRegistryString(HKEY_CURRENT_USER,
-        L"Software\\Classes\\" + applicationId, L"", L"TRG source file");
+        L"Software\\Classes\\" + applicationId, L"", L"Axolotl-LANG source file");
     setRegistryString(HKEY_CURRENT_USER,
         L"Software\\Classes\\" + applicationId + L"\\DefaultIcon", L"",
         L"\"" + checkerPath.wstring() + L"\",0");
@@ -262,7 +262,7 @@ void registerTrgFileType() {
         L"Software\\Classes\\" + applicationId + L"\\shell\\open\\command", L"",
         L"\"" + checkerPath.wstring() + L"\" \"%1\"");
     setRegistryString(HKEY_CURRENT_USER,
-        L"Software\\Classes\\" + applicationId + L"\\shell\\Edit in TRG\\command", L"",
+        L"Software\\Classes\\" + applicationId + L"\\shell\\Edit in Axolotl\\command", L"",
         L"\"" + editorPath.wstring() + L"\" edit \"%1\"");
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 #endif
