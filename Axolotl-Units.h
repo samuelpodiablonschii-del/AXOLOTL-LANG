@@ -43,7 +43,7 @@ inline const std::unordered_map<std::string, Definition>& registry() {
         // Speed and acceleration
         {"mps",{"speed",1,0}}, {"kmh",{"speed",1.0/3.6,0}},
         {"mph",{"speed",0.44704,0}}, {"knot",{"speed",0.514444444444,0}},
-        {"fps",{"speed",0.3048,0}}, {"mps2",{"acceleration",1,0}},
+        {"fps",{"speed",0.3048,0}}, {"frame",{"frame",1,0}}, {"mps2",{"acceleration",1,0}},
         {"gforce",{"acceleration",9.80665,0}},
         // Temperature (Kelvin canonical)
         {"degC",{"temperature",1,273.15}}, {"degF",{"temperature",5.0/9.0,459.67}},
@@ -68,7 +68,7 @@ inline const std::unordered_map<std::string, Definition>& registry() {
         // Frequency and angle
         {"Hz",{"frequency",1,0}}, {"kHz",{"frequency",1e3,0}},
         {"MHz",{"frequency",1e6,0}}, {"GHz",{"frequency",1e9,0}},
-        {"THz",{"frequency",1e12,0}}, {"deg",{"angle",0.017453292519943295,0}},
+        {"THz",{"frequency",1e12,0}}, {"fps",{"frame_rate",1,0}}, {"deg",{"angle",0.017453292519943295,0}},
         {"rad",{"angle",1,0}}, {"turn",{"angle",6.283185307179586,0}},
         {"arcmin",{"angle",0.0002908882086657216,0}},
         {"arcsec",{"angle",4.84813681109536e-6,0}},
