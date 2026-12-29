@@ -108,8 +108,10 @@ cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG.cpp" "%RESOURCE_RES%" /link /
 if errorlevel 1 goto :failed
 copy /Y "%OUTPUT%" "%ROOT%TRG.exe" >nul
 if errorlevel 1 (
-    echo WARNING: Could not update TRG.exe. Close TRG Studio and rebuild.
+    echo WARNING: Could not update the legacy TRG.exe alias. Close Axolotl Studio and rebuild.
 )
+copy /Y "%OUTPUT%" "%ROOT%Axolotl.exe" >nul
+if errorlevel 1 goto :failed
 
 echo.
 echo [3/6] Building UI-app.exe...
