@@ -1675,18 +1675,15 @@ void layoutOutputControls(HWND window) {
     const LONG headerHeight = scaleForDpi(window, 124);
     const LONG gap = scaleForDpi(window, 5);
     const LONG margin = scaleForDpi(window, 12);
+    const LONG statusHeight = scaleForDpi(window, 24);
 
     if (standaloneAppMode) {
-        const HWND controls[] = {openButton, saveButton, runButton, previewButton,
-            newButton, buildButton, dictionaryButton, editor2DButton, editor3DButton,
-            exportButton, connectButton, themeButton, autocompletePopup, codeEditor, outputControl, terminalInputControl, terminalSendButton};
+        const HWND controls[] = {openButton, saveButton, runButton, previewButton,newButton,buildButton,dictionaryButton,editor2DButton,editor3DButton,exportButton,connectButton,themeButton,projectFolderButton,findButton,commandPaletteButton,terminalToggleButton,autocompletePopup,codeEditor,outputControl,terminalInputControl,terminalSendButton,projectExplorerList};
         for (HWND control : controls) if (control) ShowWindow(control, SW_HIDE);
         return;
     }
     if (standaloneTerminalMode) {
-        const HWND controls[] = {openButton, saveButton, runButton, previewButton,
-            newButton, buildButton, dictionaryButton, editor2DButton, editor3DButton,
-            exportButton, connectButton, themeButton, autocompletePopup, codeEditor};
+        const HWND controls[] = {openButton,saveButton,runButton,previewButton,newButton,buildButton,dictionaryButton,editor2DButton,editor3DButton,exportButton,connectButton,themeButton,projectFolderButton,findButton,commandPaletteButton,terminalToggleButton,autocompletePopup,codeEditor,projectExplorerList};
         for (HWND control : controls) if (control) ShowWindow(control, SW_HIDE);
         const LONG terminalMargin = scaleForDpi(window, 16);
         const LONG header = scaleForDpi(window, 66);
@@ -1714,8 +1711,7 @@ void layoutOutputControls(HWND window) {
     }
 
     if (previewMode) {
-        const HWND controls[] = {openButton, saveButton, runButton, newButton, buildButton,
-            dictionaryButton, editor2DButton, editor3DButton, exportButton, connectButton, themeButton, autocompletePopup};
+        const HWND controls[] = {openButton,saveButton,runButton,newButton,buildButton,dictionaryButton,editor2DButton,editor3DButton,exportButton,connectButton,themeButton,projectFolderButton,findButton,commandPaletteButton,terminalToggleButton,autocompletePopup,projectExplorerList};
         for (HWND control : controls) if (control) ShowWindow(control, SW_HIDE);
         if (previewButton) {
             if (standaloneAppMode) {
@@ -1732,8 +1728,7 @@ void layoutOutputControls(HWND window) {
             }
         }
     } else {
-        const HWND buttons[] = {openButton, saveButton, runButton, previewButton, newButton,
-            buildButton, dictionaryButton, editor2DButton, editor3DButton, exportButton, connectButton, themeButton, autocompletePopup};
+        const HWND buttons[] = {openButton,saveButton,runButton,previewButton,newButton,buildButton,dictionaryButton,editor2DButton,editor3DButton,exportButton,connectButton,themeButton,projectFolderButton,findButton,commandPaletteButton,terminalToggleButton};
         const LONG toolbarLeft = scaleForDpi(window, 166);
         const LONG usableWidth = std::max<LONG>(scaleForDpi(window, 8 * 62),
             width - toolbarLeft - margin);
@@ -1767,12 +1762,12 @@ void layoutOutputControls(HWND window) {
         const LONG editorMargin = scaleForDpi(window, 10);
         const LONG top = headerHeight + scaleForDpi(window, 38);
         editorCodeTop = top;
-        editorGutterRect = {scaleForDpi(window,246), top, scaleForDpi(window,290), panelTop};
         const LONG outputMinimum = scaleForDpi(window, 112);
         const LONG canvasMinimum = scaleForDpi(window, 100);
         const LONG panelMinimum = std::min(height, headerHeight + canvasMinimum);
         const LONG panelMaximum = std::max(panelMinimum, height - outputMinimum);
-        panelTop = std::clamp<LONG>(height * 65 / 100, panelMinimum, panelMaximum);
+        panelTop = bottomPanelVisible ? std::clamp<LONG>(height * 65 / 100, panelMinimum, panelMaximum) : height - statusHeight;
+        editorGutterRect = {scaleForDpi(window,246), top, scaleForDpi(window,290), panelTop};
         if (codeEditor) {
             const LONG bottom = std::max<LONG>(top + 1, panelTop - editorMargin);
             MoveWindow(codeEditor, scaleForDpi(window, 290), top,
@@ -1785,14 +1780,15 @@ void layoutOutputControls(HWND window) {
     const LONG outputTop = panelTop + outputHeaderHeight;
     const LONG outputBottom = std::max<LONG>(outputTop + 1, height - margin - scaleForDpi(window, 24) - inputHeight);
     if (outputControl) {
-        MoveWindow(outputControl, scaleForDpi(window, 290), outputTop, std::max<LONG>(1, width - scaleForDpi(window, 302)),
-            outputBottom - outputTop, TRUE);
-        ShowWindow(outputControl, SW_SHOW);
+        if (bottomPanelVisible || terminalInputActive) {
+            MoveWindow(outputControl, scaleForDpi(window, 290), outputTop, std::max<LONG>(1, width - scaleForDpi(window, 302)), outputBottom - outputTop, TRUE);
+            ShowWindow(outputControl, SW_SHOW);
+        } else ShowWindow(outputControl, SW_HIDE);
     }
     if (terminalInputControl && terminalSendButton) {
         const LONG inputWidth = std::min<LONG>(scaleForDpi(window, 430),
             std::max<LONG>(scaleForDpi(window, 150), width - margin * 2 - scaleForDpi(window, 82)));
-        const LONG inputY = height - margin - scaleForDpi(window, terminalInputHeight);
+        const LONG inputY = height - margin - statusHeight - scaleForDpi(window, terminalInputHeight);
         MoveWindow(terminalInputControl, margin, inputY, inputWidth, scaleForDpi(window, 28), TRUE);
         MoveWindow(terminalSendButton, margin + inputWidth + scaleForDpi(window, 7), inputY,
             scaleForDpi(window, 72), scaleForDpi(window, 28), TRUE);
