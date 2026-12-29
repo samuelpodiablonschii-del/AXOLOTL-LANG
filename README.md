@@ -131,7 +131,7 @@ Package a source file as a single-file executable:
 TRG.exe compile hello.axo
 ```
 
-This creates `hello.exe`, which contains the TRG app and source program. It runs without a separate `.trg` file, but is an interpreter package rather than native machine-code compilation. Packaged apps use the purple TRG icon. Launching a `.trg` file or a compiled app that enables `add (ui)` opens a separate full-window TRG UI app with the editor, code pane, and terminal hidden. Programs without `add (ui)` open in a dedicated purple TRG Terminal window; the desktop editor's own Preview button remains available when you run a project from the editor.
+This creates `hello.exe`, which contains the Axolotl runtime and source program. It runs without a separate `.axo` file, but is an interpreter package rather than native machine-code compilation. Packaged apps use the purple TRG icon. Launching an `.axo` file (or legacy `.trg` file) or a compiled app that enables `add (ui)` opens a separate full-window TRG UI app with the editor, code pane, and terminal hidden. Programs without `add (ui)` open in a dedicated purple TRG Terminal window; the desktop editor's own Preview button remains available when you run a project from the editor.
 
 Open `Axolotl-Example.axo` from your Desktop for a clickable tour. Each button explains the feature, shows the relevant code, and runs it; UI and animation examples appear in the display area.
 
@@ -1412,7 +1412,7 @@ powershell version ps_version
 powershell os ps_os
 powershell processes process_list
 powershell services service_list
-powershell exists "main.trg" project_file_exists
+powershell exists "main.axo" project_file_exists
 
 say ps_version
 say ps_os
