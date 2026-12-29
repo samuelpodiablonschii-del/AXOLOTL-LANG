@@ -30,5 +30,6 @@ button style studio-run name run label "RUN" x 17 y 23 w 13 h 54 (
 )
 
 text "AXOLOTL" x 64 y 42 size 22 color #F4ECFF bold true
+text "PHEXORA" x 64 y 27 size 4 color #A64DFF bold true
 text "STUDIO" x 65 y 18 size 7 color accent bold true
 text "C++ ENGINE  •  LIVE PREVIEW" x 98 y 61 size 3.2 color #A99ABD align right
