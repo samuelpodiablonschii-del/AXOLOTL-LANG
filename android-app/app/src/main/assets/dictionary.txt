@@ -25,8 +25,8 @@ The running program opens its own preview window; close it to return to Studio.
 Linux UI backend: 2D blocks/circles, text, buttons, pixel buffers, BMP sprites,
 pointer input, repeating tasks, physics updates, and resizable windows.
 The Linux 3D viewport remains a placeholder; the Win32 3D editor is not ported.
-Register .trg double-click launching with bash install-linux.sh.
-The installer registers .trg to run programs, adds an Edit in TRG Studio file action,
+Register .axo double-click launching with bash install-linux.sh.
+The installer registers .axo to run programs, keeps .trg compatibility, and adds an Edit in Axolotl Studio file action,
 and adds a separate TRG Studio application launcher.
 
 LINUX LIBRARY
@@ -144,6 +144,7 @@ FLOW CONTROL AND FUNCTIONS
   while — condition-controlled loop with no fixed iteration cap
   sync — run multiple while sections as independent frame tasks
   every
+  at
   for
   break
   continue
@@ -1640,7 +1641,7 @@ values with one space, period starts a new output line, and "/" remains division
 ## Canonical syntax quick reference
 
 ### Source files and declarations
-TRG source files use the .trg extension. Commands are case-insensitive.
+Axolotl-LANG source files use the .axo extension. Legacy .trg files remain readable for compatibility. Commands are case-insensitive.
 Declare variables with an explicit type:
 - `word name = "Sam"` — text.
 - `num score = 10` — numeric value.
@@ -1866,6 +1867,29 @@ MEMORY VARIANTS
   Types: word, num, toggle, f32/f64, and signed/unsigned i1 through i256.
   Wide integers are exact decimal words, not floating-point numbers.
 
+FRAME MEASUREMENT
+  f is the frame-count duration suffix. Use 6f for six frames.
+  Every and wait accept f alongside ms and s (example: every 6f ( ... )).
+  TRG currently converts frame durations using a 60 FPS timebase:
+  1f = 1/60 second; 6f = 100 milliseconds.
+  The suffix measures frame counts, not pixels or physical units.
+
+
+FPS SCHEDULING
+  at RATEfps ( ... ) schedules a repeating block at the requested target rate.
+  Example: at 60fps ( ... ) targets one execution every 1/60 second.
+  Rates must be greater than 0 and no higher than 1000fps.
+  The block runs cooperatively on the runtime scheduler; it does not create a worker thread.
+  If a scheduler tick is delayed, the next run is scheduled from the current tick to avoid catch-up bursts.
+
+
+FPS GLOBAL
+  fps is a read-only global numeric value containing the latest measured UI frame rate.
+  Compare it with FPS literals in conditions, for example: if fps < 30fps ( ... ).
+  FPS literals use the fps suffix, such as 30fps; they are numeric measurements, not text.
+  The value is refreshed from desktop paint timing and exposed to each executing TRG block.
+  A runtime without an active frame-render callback may report 0 until frames are measured.
+
 
 # Core objects
 
@@ -1947,11 +1971,3 @@ edit object water (
 Editing a template updates those properties on every currently spawned, live instance created from that template. It also updates the template, so future spawns inherit the new values. Existing properties not listed in the edit block remain unchanged. Physics material values are synchronized to each matching live physics body.
 
 Use delete object all to delete every currently spawned object instance. It removes their visual blocks, physics bodies, and instance properties. It does not erase the object templates, so you can spawn them again afterwards.
-
-
-FPS SCHEDULING
-  at RATEfps ( ... ) schedules a repeating block at the requested target rate.
-  Example: at 60fps ( ... ) targets one execution every 1/60 second.
-  Rates must be greater than 0 and no higher than 1000fps.
-  The block runs cooperatively on the runtime scheduler; it does not create a worker thread.
-  If a scheduler tick is delayed, the next run is scheduled from the current tick to avoid catch-up bursts.
