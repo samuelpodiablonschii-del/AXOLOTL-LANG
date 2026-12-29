@@ -52,7 +52,7 @@ A quoted `add` path or `import "path.trg" as alias` loads a source module from i
 
 ~~~trg
 num shared_value
-import "modules/settings.trg" as settings
+import "modules/settings.axo" as settings
 say shared_value
 ~~~
 
@@ -123,15 +123,15 @@ Builds an experimental trg-c executable. It reads a .trg source file, compiles i
 Example:
 
 ```text
-trg-c run program.trg
-trg-c compile program.trg -o program.trgc
-trg-c run program.trgc
-trg-c build program.trg -o program.exe
-trg-c program.trg
+trg-c run program.axo
+trg-c compile program.axo -o program.axoc
+trg-c run program.axoc
+trg-c build program.axo -o program.exe
+trg-c program.axo
 trg-c --version
 ```
 
-The CLI reads `.trg` source and the C-specific `.trgc` bytecode format. The `build` command creates a standalone native launcher by copying the C runtime executable and appending the validated TRG source with a length-checked footer; the launcher runs the embedded source without requiring a separate `.trg` or `.trgc` file. On run, the source/bytecode file's containing directory becomes the project root for file, CSV and model operations. `.trgc` version 4 is versioned and portable (the reader remains backward-compatible with version 3) but is not yet compatible with the existing C++ `TRGBYTE1` `.trgb` format. The CLI does not ship platform libraries; imports and extension commands require host callbacks.
+The CLI reads `.axo` source (and legacy `.trg` source) and the C-specific `.trgc` bytecode format. The `build` command creates a standalone native launcher by copying the C runtime executable and appending the validated TRG source with a length-checked footer; the launcher runs the embedded source without requiring a separate `.trg` or `.trgc` file. On run, the source/bytecode file's containing directory becomes the project root for file, CSV and model operations. `.trgc` version 4 is versioned and portable (the reader remains backward-compatible with version 3) but is not yet compatible with the existing C++ `TRGBYTE1` `.trgb` format. The CLI does not ship platform libraries; imports and extension commands require host callbacks.
 
 ## Build and test
 
