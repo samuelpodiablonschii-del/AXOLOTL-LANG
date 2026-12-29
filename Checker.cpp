@@ -130,7 +130,7 @@ bool uiDirective(const std::string& raw){
 bool allDirective(const std::string& raw){std::string s=lower(uncomment(raw));trim(s);return s.rfind("add (all)",0)==0;}
 bool uiCommand(const std::string& raw){
     std::string s=lower(uncomment(raw));trim(s);
-    static const std::set<std::string> cmds={"text","button","block","rectangle","circle","image","sprite","animate","scroll","particle","box","sphere","camera","spawn","plane","3d","set_text","set_color"};
+    static const std::set<std::string> cmds={"text","input","button","block","background","rectangle","circle","image","sprite","gif","art","joystick","animate","scroll","particle","box","sphere","camera","spawn","plane","3d","set_text","set_color","pixel_buffer"};
     size_t p=s.find_first_of(" \t("); return cmds.count(s.substr(0,p))!=0;
 }
 bool usesUi(const std::filesystem::path& path){
