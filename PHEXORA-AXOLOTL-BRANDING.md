@@ -16,9 +16,10 @@ This document is the initial source of truth for the ecosystem rebrand.
 - Documentation name: **Axolotl programming language**
 - Mascot: a distinctive purple axolotl character, not a lettermark.
 - Visual identity: recognizable character illustration plus a separate AXOLOTL wordmark.
-- Existing source extension: `.trg` remains supported and unchanged during the compatibility phase.
+- Canonical source extension: `.axo` for all new Axolotl-LANG projects.
+- Legacy source extension: `.trg` remains readable and runnable for backwards compatibility.
 - Existing interpreter/runtime identifiers, C++ symbols, package IDs, build paths and APIs must not be renamed until each dependent tool has a tested migration.
-- A future `.axo` extension may be introduced only alongside dual-extension support, project migration tooling, editor autocomplete updates, file associations, installers and tests.
+- `.axo` is now introduced as the primary extension with dual-extension file handling, updated editor defaults, Windows/Linux associations, and documentation. Remaining app/platform paths and migration tests must be completed before removing any `.trg` support.
 
 ## Migration rules
 
