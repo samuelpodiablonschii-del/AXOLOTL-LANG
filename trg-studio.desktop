@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Bolt Studio
-GenericName=Bolt IDE
-Comment=Edit and run Bolt programs
+Name=Axolotl
+GenericName=Axolotl IDE
+Comment=Edit and run Axolotl programs
 Exec=trg-linux --studio
 Terminal=false
 Categories=Development;Education;
