@@ -11,7 +11,7 @@
 
 IDI_TRG ICON "trg.ico"
 IDR_EDITOR RCDATA "TRG-build.exe"
-IDR_EXAMPLE RCDATA "TRG-Example.axo"
+IDR_EXAMPLE RCDATA "Axolotl-Example.axo"
 IDR_README RCDATA "README.md"
 IDR_ICON RCDATA "trg.ico"
 IDR_2D_EDITOR RCDATA "2DEditor.axo"
