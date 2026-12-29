@@ -986,7 +986,7 @@ public final class MainActivity extends Activity {
             try (InputStream chrome = getAssets().open("StudioChrome.trg")) {
                 studioChromeSource = readText(chrome);
             }
-            try (InputStream example = getAssets().open("Example.axo")) {
+            try (InputStream example = getAssets().open("Example.trg")) {
                 exampleSource = readText(example);
             }
             try (InputStream studioMenu = getAssets().open("StudioMenu.trg")) {
@@ -5765,7 +5765,7 @@ public final class MainActivity extends Activity {
         if (entries == null) return;
         for (File entry : entries) {
             if (entry.isDirectory()) collectProjectSources(entry, files);
-            else if (entry.getName().toLowerCase(Locale.ROOT).endsWith(".trg")) files.add(entry);
+            else { String lowerName = entry.getName().toLowerCase(Locale.ROOT); if (lowerName.endsWith(".axo") || lowerName.endsWith(".trg")) files.add(entry); }
         }
     }
 
@@ -5799,7 +5799,8 @@ public final class MainActivity extends Activity {
                 String name = names.next();
                 String normalizedName = name.toLowerCase(Locale.ROOT);
                 if (normalizedName.equals("2d editor") || normalizedName.equals("3d editor")
-                        || normalizedName.equals("2deditor.trg") || normalizedName.equals("3deditor.trg"))
+                        || normalizedName.equals("2deditor.trg") || normalizedName.equals("3deditor.trg")
+                        || normalizedName.equals("2deditor.axo") || normalizedName.equals("3deditor.axo"))
                     continue;
                 restored.put(name, stored.optString(name, ""));
             }
@@ -5992,15 +5993,15 @@ public final class MainActivity extends Activity {
         final EditText nameInput = new EditText(this);
         nameInput.setSingleLine(true);
         nameInput.setInputType(InputType.TYPE_CLASS_TEXT);
-        nameInput.setText("program" + (openDocuments.size() + 1) + ".trg");
-        nameInput.setHint("filename.trg");
+        nameInput.setText("program" + (openDocuments.size() + 1) + ".axo");
+        nameInput.setHint("filename.axo");
         new AlertDialog.Builder(this)
-                .setTitle("New TRG file")
+                .setTitle("New Axolotl-LANG file")
                 .setView(nameInput)
                 .setNegativeButton("CANCEL", null)
                 .setPositiveButton("CREATE", (dialog, which) -> {
                     String name = nameInput.getText().toString().trim();
-                    if (name.isEmpty()) name = "program.trg";
+                    if (name.isEmpty()) name = "program.axo";
                     try { name = normalizeSourceName(name); }
                     catch (IOException exception) { showError("Invalid project source path", exception); return; }
                     if (openDocuments.containsKey(name)) {
@@ -6165,10 +6166,10 @@ public final class MainActivity extends Activity {
         nameInput.setInputType(InputType.TYPE_CLASS_TEXT);
         nameInput.setText(oldName);
         nameInput.setSelection(nameInput.getText().length());
-        nameInput.setHint("src/file.trg");
+        nameInput.setHint("src/file.axo");
         new AlertDialog.Builder(this)
                 .setTitle("Rename project file")
-                .setMessage("Use a project-relative path. The .trg extension is added automatically.")
+                .setMessage("Use a project-relative path. The .axo extension is added automatically; legacy .trg files remain supported.")
                 .setView(nameInput)
                 .setNegativeButton("CANCEL", null)
                 .setPositiveButton("RENAME", (dialog, which) -> {
@@ -7397,7 +7398,7 @@ public final class MainActivity extends Activity {
             }
             boolean packaged = displayName.toLowerCase(Locale.ROOT).endsWith(".trgpack");
             sourceText = packaged ? readPackagedSource(input) : readText(input);
-            currentDocumentName = normalizeSourceName(packaged ? "program.trg" : displayName);
+            currentDocumentName = normalizeSourceName(packaged ? "program.axo" : displayName);
             openDocuments.put(currentDocumentName, sourceText);
             File projectCopy = safeProjectFile(currentDocumentName);
             if (projectCopy.getParentFile() != null) projectCopy.getParentFile().mkdirs();
@@ -7433,17 +7434,17 @@ public final class MainActivity extends Activity {
         // Only TRG source and project packages are source imports. Everything
         // else (images, audio, models, fonts, data files, and unknown assets)
         // belongs in the project's assets folder.
-        return !lowerName.endsWith(".trg") && !lowerName.endsWith(".trgpack");
+        return !lowerName.endsWith(".axo") && !lowerName.endsWith(".trg") && !lowerName.endsWith(".trgpack");
     }
 
     private String readPackagedSource(InputStream input) throws Exception {
         try (ZipInputStream zip = new ZipInputStream(input)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
-                if ("program.trg".equals(entry.getName())) return readText(zip);
+                if ("program.axo".equals(entry.getName()) || "program.trg".equals(entry.getName())) return readText(zip);
             }
         }
-        throw new IllegalArgumentException("The package does not contain program.trg.");
+        throw new IllegalArgumentException("The package does not contain program.axo or legacy program.trg.");
     }
 
     private String readText(InputStream input) {
@@ -7478,11 +7479,11 @@ public final class MainActivity extends Activity {
             openDocuments.put(currentDocumentName, sourceText);
             try (ZipOutputStream zip = new ZipOutputStream(outputStream)) {
                 byte[] source = sourceText.getBytes(StandardCharsets.UTF_8);
-                zip.putNextEntry(new ZipEntry("program.trg"));
+                zip.putNextEntry(new ZipEntry("program.axo"));
                 zip.write(source);
                 zip.closeEntry();
                 zip.putNextEntry(new ZipEntry("README.txt"));
-                zip.write(("TRG source package. Import this .trgpack in TRG Studio to edit or run it.\n"
+                zip.write(("Axolotl-LANG source package. Import this .trgpack in Axolotl Studio to edit or run it.\n"
                         + "This is not a standalone native executable or APK.\n").getBytes(StandardCharsets.UTF_8));
                 zip.closeEntry();
             }
