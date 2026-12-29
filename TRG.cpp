@@ -1463,6 +1463,13 @@ constexpr int dictionaryButtonId = 107;
 constexpr int editor2DButtonId = 108;
 constexpr int editor3DButtonId = 109;
 constexpr int codeEditorId = 301;
+constexpr int projectExplorerListId = 306;
+constexpr int projectFolderButtonId = 113, findButtonId = 114, commandPaletteButtonId = 115, terminalToggleButtonId = 116;
+HWND projectExplorerList = nullptr;
+std::vector<std::filesystem::path> projectExplorerEntries;
+bool bottomPanelVisible = true;
+RECT editorGutterRect = {};
+LONG editorCodeTop = 0;
 constexpr int themeButtonId=111, connectButtonId=112, autocompleteListId=305;
 HWND themeButton=nullptr, autocompletePopup=nullptr;
 int editorThemeIndex=0; bool applyingAutocomplete=false;
@@ -1477,6 +1484,7 @@ HWND editor2DButton = nullptr;
 HWND editor3DButton = nullptr;
 HWND exportButton = nullptr;
 HWND connectButton = nullptr;
+HWND projectFolderButton = nullptr, findButton = nullptr, commandPaletteButton = nullptr, terminalToggleButton = nullptr;
 HWND codeEditor = nullptr;
 HWND outputControl = nullptr;
 HWND terminalInputControl = nullptr;
@@ -1613,14 +1621,15 @@ void setOpenButtonFont(HWND window) {
     openButtonFont = CreateFontW(scaleForDpi(window, 13), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
         DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
-    const HWND buttons[] = {openButton, saveButton, runButton, previewButton, newButton, buildButton, dictionaryButton, editor2DButton, editor3DButton, exportButton, themeButton};
+    const HWND buttons[] = {openButton, saveButton, runButton, previewButton, newButton, buildButton, dictionaryButton, editor2DButton, editor3DButton, exportButton, connectButton, themeButton, projectFolderButton, findButton, commandPaletteButton, terminalToggleButton};
     if (openButtonFont) for (HWND button : buttons) if (button)
         SendMessageW(button, WM_SETFONT, reinterpret_cast<WPARAM>(openButtonFont), TRUE);
     if (codeEditorFont) DeleteObject(codeEditorFont);
     codeEditorFont = CreateFontW(-scaleForDpi(window, 15), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
         FIXED_PITCH | FF_MODERN, L"Consolas");
-    if (codeEditor && codeEditorFont) SendMessageW(codeEditor, WM_SETFONT,
+    if (projectExplorerList && openButtonFont) SendMessageW(projectExplorerList,WM_SETFONT,reinterpret_cast<WPARAM>(openButtonFont),TRUE);
+        if (codeEditor && codeEditorFont) SendMessageW(codeEditor, WM_SETFONT,
         reinterpret_cast<WPARAM>(codeEditorFont), TRUE);
 }
 
@@ -1663,7 +1672,7 @@ void layoutOutputControls(HWND window) {
     GetClientRect(window, &client);
     const LONG width = std::max<LONG>(0, client.right - client.left);
     const LONG height = std::max<LONG>(0, client.bottom - client.top);
-    const LONG headerHeight = scaleForDpi(window, 118);
+    const LONG headerHeight = scaleForDpi(window, 124);
     const LONG gap = scaleForDpi(window, 5);
     const LONG margin = scaleForDpi(window, 12);
 
@@ -1725,18 +1734,18 @@ void layoutOutputControls(HWND window) {
     } else {
         const HWND buttons[] = {openButton, saveButton, runButton, previewButton, newButton,
             buildButton, dictionaryButton, editor2DButton, editor3DButton, exportButton, connectButton, themeButton, autocompletePopup};
-        const LONG toolbarLeft = scaleForDpi(window, 170);
-        const LONG usableWidth = std::max<LONG>(scaleForDpi(window, 5 * 58),
+        const LONG toolbarLeft = scaleForDpi(window, 166);
+        const LONG usableWidth = std::max<LONG>(scaleForDpi(window, 8 * 62),
             width - toolbarLeft - margin);
         const LONG buttonWidth = std::max<LONG>(scaleForDpi(window, 1),
-            (usableWidth - gap * 4) / 5);
-        const LONG buttonHeight = scaleForDpi(window, 30);
+            (usableWidth - gap * 7) / 8);
+        const LONG buttonHeight = scaleForDpi(window, 29);
         const LONG rowGap = scaleForDpi(window, 5);
         for (std::size_t index = 0; index < std::size(buttons); ++index) {
-            const LONG row = static_cast<LONG>(index / 5);
-            const LONG column = static_cast<LONG>(index % 5);
+            const LONG row = static_cast<LONG>(index / 8);
+            const LONG column = static_cast<LONG>(index % 8);
             const LONG x = toolbarLeft + column * (buttonWidth + gap);
-            const LONG y = scaleForDpi(window, 8) + row * (buttonHeight + rowGap);
+            const LONG y = scaleForDpi(window, 43) + row * (buttonHeight + rowGap);
             if (buttons[index]) {
                 MoveWindow(buttons[index], x, y, buttonWidth, buttonHeight, TRUE);
                 ShowWindow(buttons[index], SW_SHOW);
@@ -1744,6 +1753,8 @@ void layoutOutputControls(HWND window) {
         }
         if (previewButton) SetWindowTextW(previewButton, L"Preview");
     }
+    if (projectExplorerList && !previewMode && !standaloneTerminalMode && !standaloneAppMode) { MoveWindow(projectExplorerList, scaleForDpi(window,52), headerHeight + scaleForDpi(window,40), scaleForDpi(window,186), std::max<LONG>(1,height-headerHeight-scaleForDpi(window,78)), TRUE); ShowWindow(projectExplorerList,SW_SHOW); }
+    if (projectExplorerList && previewMode) ShowWindow(projectExplorerList, SW_HIDE);
     if (codeEditor && previewMode) ShowWindow(codeEditor, SW_HIDE);
 
     LONG panelTop = 0;
@@ -1754,7 +1765,9 @@ void layoutOutputControls(HWND window) {
         panelTop = std::max<LONG>(scaleForDpi(window, 120), height - outputHeight);
     } else {
         const LONG editorMargin = scaleForDpi(window, 10);
-        const LONG top = headerHeight + editorMargin;
+        const LONG top = headerHeight + scaleForDpi(window, 38);
+        editorCodeTop = top;
+        editorGutterRect = {scaleForDpi(window,246), top, scaleForDpi(window,290), panelTop};
         const LONG outputMinimum = scaleForDpi(window, 112);
         const LONG canvasMinimum = scaleForDpi(window, 100);
         const LONG panelMinimum = std::min(height, headerHeight + canvasMinimum);
@@ -1762,17 +1775,17 @@ void layoutOutputControls(HWND window) {
         panelTop = std::clamp<LONG>(height * 65 / 100, panelMinimum, panelMaximum);
         if (codeEditor) {
             const LONG bottom = std::max<LONG>(top + 1, panelTop - editorMargin);
-            MoveWindow(codeEditor, editorMargin, top,
-                std::max<LONG>(1, width - editorMargin * 2), bottom - top, TRUE);
+            MoveWindow(codeEditor, scaleForDpi(window, 290), top,
+                std::max<LONG>(1, width - scaleForDpi(window, 302)), bottom - top, TRUE);
             ShowWindow(codeEditor, SW_SHOW);
         }
     }
     const LONG outputHeaderHeight = scaleForDpi(window, 25);
     const LONG inputHeight = terminalInputActive ? scaleForDpi(window, terminalInputHeight + 5) : 0;
     const LONG outputTop = panelTop + outputHeaderHeight;
-    const LONG outputBottom = std::max<LONG>(outputTop + 1, height - margin - inputHeight);
+    const LONG outputBottom = std::max<LONG>(outputTop + 1, height - margin - scaleForDpi(window, 24) - inputHeight);
     if (outputControl) {
-        MoveWindow(outputControl, margin, outputTop, std::max<LONG>(1, width - margin * 2),
+        MoveWindow(outputControl, scaleForDpi(window, 290), outputTop, std::max<LONG>(1, width - scaleForDpi(window, 302)),
             outputBottom - outputTop, TRUE);
         ShowWindow(outputControl, SW_SHOW);
     }
@@ -1807,7 +1820,48 @@ std::string utf8FromWide(const std::wstring& value) {
 }
 
 
+void refreshProjectExplorer() {
+    if (!projectExplorerList) return;
+    SendMessageW(projectExplorerList, LB_RESETCONTENT, 0, 0);
+    projectExplorerEntries.clear();
+    std::error_code ec;
+    const auto root = projectRoot.empty() ? std::filesystem::current_path(ec) : projectRoot;
+    if (ec || root.empty() || !std::filesystem::exists(root, ec)) return;
+    std::vector<std::filesystem::directory_entry> entries;
+    for (std::filesystem::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+        const auto& entry = *it;
+        const auto name = entry.path().filename().wstring();
+        if (name.empty() || name.front() == L'.') continue;
+        std::error_code te; const bool dir = entry.is_directory(te);
+        if (!dir) {
+            auto ext = entry.path().extension().wstring();
+            std::transform(ext.begin(), ext.end(), ext.begin(), [](wchar_t ch){return static_cast<wchar_t>(std::towlower(ch));});
+            if (ext != L".axo" && ext != L".trg" && ext != L".txt" && ext != L".cpp" && ext != L".h" && ext != L".hpp" && ext != L".md" && ext != L".bat") continue;
+        }
+        entries.push_back(entry);
+    }
+    std::sort(entries.begin(), entries.end(), [](const auto& a,const auto& b){
+        std::error_code ea,eb; const bool ad=a.is_directory(ea),bd=b.is_directory(eb); if(ad!=bd)return ad>bd;
+        auto an=a.path().filename().wstring(),bn=b.path().filename().wstring();
+        std::transform(an.begin(),an.end(),an.begin(),[](wchar_t ch){return static_cast<wchar_t>(std::towlower(ch));});
+        std::transform(bn.begin(),bn.end(),bn.begin(),[](wchar_t ch){return static_cast<wchar_t>(std::towlower(ch));}); return an<bn;
+    });
+    for(const auto& entry:entries){if(projectExplorerEntries.size()>=500)break;std::error_code te;const bool dir=entry.is_directory(te);projectExplorerEntries.push_back(entry.path());std::wstring label=dir?L"[DIR]  ":L"       ";label+=entry.path().filename().wstring();SendMessageW(projectExplorerList,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(label.c_str()));}
+}
+
+void findInEditor(bool replaceAll = false) {
+    if(!codeEditor)return;
+    std::string q;if(!askForInput(replaceAll?"Find text to replace:":"Find text:",q)||q.empty())return;
+    const std::wstring query=wideFromUtf8(q);std::wstring replacement;
+    if(replaceAll){std::string r;if(!askForInput("Replace with:",r))return;replacement=wideFromUtf8(r);}
+    const int n=GetWindowTextLengthW(codeEditor);std::wstring source(static_cast<std::size_t>(n)+1,L'\\0');GetWindowTextW(codeEditor,source.data(),n+1);source.resize(n);
+    if(replaceAll){std::size_t count=0,pos=0;while((pos=source.find(query,pos))!=std::wstring::npos){source.replace(pos,query.size(),replacement);pos+=replacement.size();++count;}if(count){loadingEditorText=true;SetWindowTextW(codeEditor,source.c_str());loadingEditorText=false;editorDirty=true;applyEditorSyntaxHighlighting();updateEditorWindowTitle();saveDesktopAutosave();}appendOutput("Replaced "+std::to_string(count)+" occurrence(s).\\r\\n");return;}
+    DWORD s=0,e=0;SendMessageW(codeEditor,EM_GETSEL,reinterpret_cast<WPARAM>(&s),reinterpret_cast<LPARAM>(&e));std::size_t pos=source.find(query,e);if(pos==std::wstring::npos)pos=source.find(query,0);if(pos==std::wstring::npos){appendOutput("No match found: "+q+"\\r\\n");return;}SendMessageW(codeEditor,EM_SETSEL,pos,pos+query.size());SendMessageW(codeEditor,EM_SCROLLCARET,0,0);SetFocus(codeEditor);
+}
+
 LRESULT CALLBACK codeEditorWindowProc(HWND control, UINT message, WPARAM wParam, LPARAM lParam) {
+    if(message==WM_KEYDOWN&&(GetKeyState(VK_CONTROL)&0x8000)){const bool shift=(GetKeyState(VK_SHIFT)&0x8000)!=0;if(wParam=='S'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(saveButtonId,BN_CLICKED),0);return 0;}if(wParam=='O'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(openButtonId,BN_CLICKED),0);return 0;}if(wParam=='N'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(newButtonId,BN_CLICKED),0);return 0;}if(wParam=='F'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(findButtonId,BN_CLICKED),0);return 0;}if(wParam=='H'){findInEditor(true);return 0;}if(wParam=='J'){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(terminalToggleButtonId,BN_CLICKED),0);return 0;}if(wParam=='P'&&shift){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(commandPaletteButtonId,BN_CLICKED),0);return 0;}}
+    if(message==WM_KEYDOWN&&wParam==VK_F1){SendMessageW(mainWindow,WM_COMMAND,MAKEWPARAM(dictionaryButtonId,BN_CLICKED),0);return 0;}
     if(message==WM_KEYDOWN && wParam==VK_SPACE && (GetKeyState(VK_CONTROL)&0x8000)){updateWindowsAutocomplete();return 0;}
     if(message==WM_KEYDOWN && (wParam==VK_RETURN||wParam==VK_TAB) && autocompletePopup && IsWindowVisible(autocompletePopup)){applyWindowsAutocomplete();return 0;}
     if(message==WM_KEYDOWN && (wParam==VK_UP||wParam==VK_DOWN) && autocompletePopup && IsWindowVisible(autocompletePopup)){int count=(int)SendMessageW(autocompletePopup,LB_GETCOUNT,0,0);if(count>0){int selected=(int)SendMessageW(autocompletePopup,LB_GETCURSEL,0,0);if(selected==LB_ERR)selected=0;else selected=(selected+(wParam==VK_DOWN?1:count-1))%count;SendMessageW(autocompletePopup,LB_SETCURSEL,selected,0);}return 0;}
@@ -20379,13 +20433,18 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         editor3DButton = CreateWindowExW(0, L"BUTTON", L"3D Engine",
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 100, 32, window,
             reinterpret_cast<HMENU>(editor3DButtonId), GetModuleHandleW(nullptr), nullptr);
-        exportButton = CreateWindowExW(0, L"BUTTON", L"Export TRG",
+        exportButton = CreateWindowExW(0, L"BUTTON", L"Export .AXO",
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 100, 32, window,
             reinterpret_cast<HMENU>(exportButtonId), GetModuleHandleW(nullptr), nullptr);
         connectButton = CreateWindowExW(0, L"BUTTON", L"Axolotl Connect",
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 100, 32, window,
             reinterpret_cast<HMENU>(connectButtonId), GetModuleHandleW(nullptr), nullptr);
         themeButton=CreateWindowExW(0,L"BUTTON",L"Theme: Dark",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,0,0,100,32,window,(HMENU)themeButtonId,GetModuleHandleW(nullptr),nullptr);
+        projectFolderButton=CreateWindowExW(0,L"BUTTON",L"Folder",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,0,0,100,30,window,(HMENU)projectFolderButtonId,GetModuleHandleW(nullptr),nullptr);
+        findButton=CreateWindowExW(0,L"BUTTON",L"Find",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,0,0,100,30,window,(HMENU)findButtonId,GetModuleHandleW(nullptr),nullptr);
+        commandPaletteButton=CreateWindowExW(0,L"BUTTON",L"Commands",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,0,0,100,30,window,(HMENU)commandPaletteButtonId,GetModuleHandleW(nullptr),nullptr);
+        terminalToggleButton=CreateWindowExW(0,L"BUTTON",L"Terminal",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,0,0,100,30,window,(HMENU)terminalToggleButtonId,GetModuleHandleW(nullptr),nullptr);
+        projectExplorerList=CreateWindowExW(WS_EX_CLIENTEDGE,L"LISTBOX",L"",WS_CHILD|WS_VISIBLE|WS_VSCROLL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT,0,0,100,100,window,(HMENU)projectExplorerListId,GetModuleHandleW(nullptr),nullptr);
         autocompletePopup=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,L"LISTBOX",L"",WS_POPUP|WS_BORDER|WS_VSCROLL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT,0,0,230,150,window,(HMENU)autocompleteListId,GetModuleHandleW(nullptr),nullptr);
         richEditModule = LoadLibraryW(L"Msftedit.dll");
         const wchar_t* editorClass = richEditModule ? MSFTEDIT_CLASS : L"EDIT";
@@ -20449,6 +20508,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             SendMessageW(codeEditor, EM_SETCHARFORMAT, SCF_ALL, reinterpret_cast<LPARAM>(&baseFormat));
         }
         layoutOutputControls(window);
+        refreshProjectExplorer();
         updateEditorWindowTitle();
         return 0;
     }
@@ -20468,6 +20528,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 case exportButtonId: fill = RGB(73, 55, 104); break;
                 case connectButtonId: fill = RGB(40, 100, 105); break;
                 case themeButtonId: fill = RGB(91, 67, 132); break;
+                case projectFolderButtonId: case findButtonId: case terminalToggleButtonId: fill = RGB(47,39,62); break;
+                case commandPaletteButtonId: fill = RGB(72,53,105); break;
                 default: break;
             }
             if (item->itemState & ODS_SELECTED) {
@@ -20506,6 +20568,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             return TRUE;
         }
     }
+    if (message == WM_CTLCOLORLISTBOX && reinterpret_cast<HWND>(lParam) == projectExplorerList) { HDC dc=reinterpret_cast<HDC>(wParam); SetTextColor(dc,RGB(221,214,235)); SetBkColor(dc,RGB(29,24,39)); static HBRUSH b=CreateSolidBrush(RGB(29,24,39)); return reinterpret_cast<LRESULT>(b); }
     if ((message == WM_CTLCOLOREDIT || message == WM_CTLCOLORSTATIC) &&
         reinterpret_cast<HWND>(lParam) == terminalInputControl) {
         HDC dc = reinterpret_cast<HDC>(wParam);
@@ -20563,6 +20626,11 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
     if (message == WM_COMMAND && LOWORD(wParam) == runButtonId) { runEditorSource(); return 0; }
     if (message == WM_COMMAND && LOWORD(wParam) == themeButtonId) { editorThemeIndex=(editorThemeIndex+1)%3; const wchar_t* n[]={L"Theme: Dark",L"Theme: Light",L"Theme: Ocean"}; SetWindowTextW(themeButton,n[editorThemeIndex]); applyEditorSyntaxHighlighting(); InvalidateRect(window,nullptr,TRUE); return 0; }
     if (message == WM_COMMAND && LOWORD(wParam) == autocompleteListId && HIWORD(wParam) == LBN_DBLCLK) { applyWindowsAutocomplete(); return 0; }
+    if(message==WM_COMMAND&&LOWORD(wParam)==projectExplorerListId&&HIWORD(wParam)==LBN_DBLCLK){LRESULT s=SendMessageW(projectExplorerList,LB_GETCURSEL,0,0);if(s>=0&&static_cast<std::size_t>(s)<projectExplorerEntries.size()){auto p=projectExplorerEntries[static_cast<std::size_t>(s)];std::error_code ec;if(std::filesystem::is_directory(p,ec)){projectRoot=p;refreshProjectExplorer();}else if(confirmDiscardEditorChanges(window))loadSourceFile(p);}return 0;}
+    if(message==WM_COMMAND&&LOWORD(wParam)==projectFolderButtonId){auto folder=projectRoot.empty()?std::filesystem::current_path():projectRoot;ShellExecuteW(window,L"open",folder.c_str(),nullptr,nullptr,SW_SHOWNORMAL);return 0;}
+    if(message==WM_COMMAND&&LOWORD(wParam)==findButtonId){findInEditor(false);return 0;}
+    if(message==WM_COMMAND&&LOWORD(wParam)==commandPaletteButtonId){std::string q;if(askForInput("Command: run, save, open, new, build, preview, find, replace, dictionary, 2d, 3d, connect, folder, terminal",q)){q=lower(trim(q));if(q=="replace")findInEditor(true);else{const std::vector<std::pair<std::string,int>> actions={{"run",runButtonId},{"save",saveButtonId},{"open",openButtonId},{"new",newButtonId},{"build",buildButtonId},{"preview",previewButtonId},{"find",findButtonId},{"dictionary",dictionaryButtonId},{"2d",editor2DButtonId},{"3d",editor3DButtonId},{"connect",connectButtonId},{"folder",projectFolderButtonId},{"terminal",terminalToggleButtonId}};for(const auto& a:actions)if(q==a.first){SendMessageW(window,WM_COMMAND,MAKEWPARAM(a.second,BN_CLICKED),0);break;}}}return 0;}
+    if(message==WM_COMMAND&&LOWORD(wParam)==terminalToggleButtonId){bottomPanelVisible=!bottomPanelVisible;layoutOutputControls(window);InvalidateRect(window,nullptr,TRUE);return 0;}
     if(message==WM_APP+41){
         if(wParam==VK_F9){
             DWORD c=0,e=0;SendMessageW(codeEditor,EM_GETSEL,(WPARAM)&c,(LPARAM)&e);
@@ -20597,7 +20665,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             MessageBoxW(window, L"Could not locate the Axolotl Studio installation folder.", L"Axolotl Connect", MB_OK | MB_ICONERROR);
             return 0;
         }
-        const std::filesystem::path connectPath = std::filesystem::path(moduleFile).parent_path() / L"TRG-Connect.exe";
+        std::filesystem::path connectPath = std::filesystem::path(moduleFile).parent_path() / L"Axolotl-Connect.exe";
+        if (!std::filesystem::exists(connectPath)) connectPath = std::filesystem::path(moduleFile).parent_path() / L"TRG-Connect.exe";
         if (!std::filesystem::exists(connectPath)) {
             MessageBoxW(window, L"Axolotl Connect is not installed. Rebuild or reinstall Axolotl Studio using the latest Windows installer.", L"Axolotl Connect", MB_OK | MB_ICONINFORMATION);
             return 0;
@@ -20619,10 +20688,10 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
     }
     if (message == WM_COMMAND && LOWORD(wParam) == exportButtonId) {
         std::filesystem::path destination = currentSourcePath.empty()
-            ? std::filesystem::path(L"program.trg") : currentSourcePath.filename();
+            ? std::filesystem::path(L"program.axo") : currentSourcePath.filename();
         if (saveSourceDialog(destination, window)) {
-            if (lower(destination.extension().u8string()) != ".trg")
-                destination.replace_extension(".trg");
+            if (lower(destination.extension().u8string()) != ".axo")
+                destination.replace_extension(".axo");
             const int length = GetWindowTextLengthW(codeEditor);
             std::wstring wideSource(static_cast<std::size_t>(length) + 1, L'\0');
             GetWindowTextW(codeEditor, wideSource.data(), length + 1);
@@ -22630,6 +22699,7 @@ bool loadSourceFile(const std::filesystem::path& path) {
     applyEditorSyntaxHighlighting();
     currentSourcePath = std::filesystem::absolute(path);
     projectRoot = currentSourcePath.parent_path();
+    refreshProjectExplorer();
     if (desktopConnectWatchActive && currentSourcePath == desktopConnectWatchedPath) {
         std::error_code watchError;
         desktopConnectLastWriteTime = std::filesystem::last_write_time(desktopConnectWatchedPath, watchError);
