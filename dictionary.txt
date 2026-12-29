@@ -935,7 +935,7 @@ Supported dimensions and suffixes:
   UI/display: px, dp, sp, vw, vh, dpi, %
   Time: ns, us, µs, ms, s, sec, min, h, hr, day, week, month, year, yr
   Mass: ug, µg, mg, g, kg, t, lb, oz
-  Speed: mps, kmh, mph, knot, fps
+  Speed: mps, kmh, mph, knot, ftps; frame rate: fps
   Acceleration: mps2, gforce
   Temperature: C, F, K, degC, degF, celsius, fahrenheit, kelvin
   Area: mm2, cm2, m2, km2, ha, acre
