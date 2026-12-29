@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cctype>
 #include <cstdlib>
 #include <string>
 #include <unordered_map>
@@ -33,7 +34,7 @@ inline const std::unordered_map<std::string, Definition>& registry() {
         {"s",{"time",1,0}}, {"sec",{"time",1,0}},
         {"min",{"time",60,0}}, {"h",{"time",3600,0}},
         {"hr",{"time",3600,0}}, {"day",{"time",86400,0}},
-        {"week",{"time",604800,0}}, {"year",{"time",31557600,0}},
+        {"week",{"time",604800,0}}, {"month",{"time",2629800,0}}, {"year",{"time",31557600,0}}, {"yr",{"time",31557600,0}},
         // Mass
         {"ug",{"mass",1e-9,0}}, {"µg",{"mass",1e-9,0}},
         {"mg",{"mass",1e-6,0}}, {"g",{"mass",0.001,0}},
