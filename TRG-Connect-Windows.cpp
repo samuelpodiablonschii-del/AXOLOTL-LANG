@@ -204,7 +204,7 @@ void socketLoop(std::string room,std::string access) {
         jsonString(packet,"type",kind);
         if(kind=="connected") {
             std::string content;
-            const std::string current=g_file.empty()?"main.trg":g_file.filename().u8string();
+            const std::string current=g_file.empty()?"main.axo":g_file.filename().u8string();
             const size_t fileEntry=packet.find("\""+jsonEscape(current)+"\"");
             if(fileEntry!=std::string::npos && jsonString(packet,"content",content,fileEntry)) {
                 PostMessageW(g_window,WM_REMOTE_TEXT,1,(LPARAM)new std::string(content));
@@ -223,7 +223,7 @@ void socketLoop(std::string room,std::string access) {
         } else if(kind=="edit"||kind=="snapshot") {
             std::string incomingPath,text;
             if(jsonString(packet,"path",incomingPath)&&jsonString(packet,"text",text)) {
-                std::string current=g_file.empty()?"main.trg":g_file.filename().u8string();
+                std::string current=g_file.empty()?"main.axo":g_file.filename().u8string();
                 if(incomingPath==current) { { std::lock_guard<std::mutex> lock(g_syncMutex); g_lastSent=text; } PostMessageW(g_window,WM_REMOTE_TEXT,1,(LPARAM)new std::string(text)); }
             }
         }
