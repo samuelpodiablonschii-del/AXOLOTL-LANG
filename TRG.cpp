@@ -2244,7 +2244,7 @@ void showDesktopDictionary(HWND owner) {
     if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return;
     if (!dictionaryWindow) {
         dictionaryWindow = CreateWindowExW(WS_EX_TOOLWINDOW, className,
-            L"TRG Command Dictionary", WS_OVERLAPPEDWINDOW,
+            L"Axolotl Command Dictionary", WS_OVERLAPPEDWINDOW,
             CW_USEDEFAULT, CW_USEDEFAULT, scaleForDpi(owner, 760), scaleForDpi(owner, 680),
             owner, nullptr, wc.hInstance, nullptr);
     }
@@ -2257,7 +2257,7 @@ void showDesktopDictionary(HWND owner) {
 
 void updateEditorWindowTitle() {
     if (!mainWindow) return;
-    std::wstring title = L"Bolt Studio - ";
+    std::wstring title = L"Axolotl Studio - ";
     title += currentSourcePath.empty() ? L"Untitled.trg" : currentSourcePath.filename().wstring();
     if (editorDirty) title += L" *";
     SetWindowTextW(mainWindow, title.c_str());
@@ -2265,7 +2265,7 @@ void updateEditorWindowTitle() {
 
 bool confirmDiscardEditorChanges(HWND owner) {
     if (!editorDirty) return true;
-    return MessageBoxW(owner, L"Discard unsaved changes to this TRG file?", L"Unsaved TRG code",
+    return MessageBoxW(owner, L"Discard unsaved changes to this Axolotl source file?", L"Unsaved Axolotl code",
                        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
 }
 
@@ -10497,7 +10497,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "desktop studio supports studio code while a built-in visual editor is open");
             }
 #else
-            reportError(i + 1, "studio actions are only available in Bolt Studio");
+            reportError(i + 1, "studio actions are only available in Axolotl Studio");
 #endif
 #endif
             continue;
@@ -15473,7 +15473,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             const HINSTANCE opened = ShellExecuteW(mainWindow, L"open", previewPath.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             if (reinterpret_cast<INT_PTR>(opened) <= 32) reportError(i + 1, "could not open the TRG Web preview");
 #else
-            appendOutput("TRG Web preview is available in Bolt Studio.\r\n");
+            appendOutput("Axolotl Web preview is available in Axolotl Studio.\r\n");
 #endif
             continue;
         }
@@ -20382,7 +20382,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         exportButton = CreateWindowExW(0, L"BUTTON", L"Export TRG",
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 100, 32, window,
             reinterpret_cast<HMENU>(exportButtonId), GetModuleHandleW(nullptr), nullptr);
-        connectButton = CreateWindowExW(0, L"BUTTON", L"TRG Connect",
+        connectButton = CreateWindowExW(0, L"BUTTON", L"Axolotl Connect",
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 100, 32, window,
             reinterpret_cast<HMENU>(connectButtonId), GetModuleHandleW(nullptr), nullptr);
         themeButton=CreateWindowExW(0,L"BUTTON",L"Theme: Dark",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,0,0,100,32,window,(HMENU)themeButtonId,GetModuleHandleW(nullptr),nullptr);
@@ -20594,12 +20594,12 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         wchar_t moduleFile[32768] = {};
         const DWORD length = GetModuleFileNameW(nullptr, moduleFile, static_cast<DWORD>(std::size(moduleFile)));
         if (!length || length >= std::size(moduleFile)) {
-            MessageBoxW(window, L"Could not locate the Bolt Studio installation folder.", L"TRG Connect", MB_OK | MB_ICONERROR);
+            MessageBoxW(window, L"Could not locate the Axolotl Studio installation folder.", L"Axolotl Connect", MB_OK | MB_ICONERROR);
             return 0;
         }
         const std::filesystem::path connectPath = std::filesystem::path(moduleFile).parent_path() / L"TRG-Connect.exe";
         if (!std::filesystem::exists(connectPath)) {
-            MessageBoxW(window, L"TRG Connect is not installed. Rebuild or reinstall Bolt Studio using the latest Windows installer.", L"TRG Connect", MB_OK | MB_ICONINFORMATION);
+            MessageBoxW(window, L"Axolotl Connect is not installed. Rebuild or reinstall Axolotl Studio using the latest Windows installer.", L"Axolotl Connect", MB_OK | MB_ICONINFORMATION);
             return 0;
         }
         std::wstring arguments;
@@ -20607,7 +20607,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const HINSTANCE launched = ShellExecuteW(window, L"open", connectPath.c_str(),
             arguments.empty() ? nullptr : arguments.c_str(), connectPath.parent_path().c_str(), SW_SHOWNORMAL);
         if (reinterpret_cast<INT_PTR>(launched) <= 32) {
-            MessageBoxW(window, L"Windows could not start TRG Connect.", L"TRG Connect", MB_OK | MB_ICONERROR);
+            MessageBoxW(window, L"Windows could not start TRG Connect.", L"Axolotl Connect", MB_OK | MB_ICONERROR);
         } else if (!currentSourcePath.empty()) {
             std::error_code watchError;
             desktopConnectWatchedPath = std::filesystem::absolute(currentSourcePath);
@@ -20661,7 +20661,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         if (!buildStandaloneTrgExecutable(currentSourcePath, outputPath, errorMessage)) {
             appendOutput("ERROR " + errorMessage + "\r\n");
         } else {
-            appendOutput("Created " + outputPath.u8string() + " (standalone TRG app).\r\n");
+            appendOutput("Created " + outputPath.u8string() + " (standalone Axolotl app).\r\n");
         }
         return 0;
     }
@@ -21383,7 +21383,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             HGDIOBJ oldTerminalFont = SelectObject(dc, terminalTitleFont);
             RECT titleRect = {scaleForDpi(window, 18), scaleForDpi(window, 10),
                 client.right - scaleForDpi(window, 18), scaleForDpi(window, 42)};
-            DrawTextW(dc, L"TRG TERMINAL", -1, &titleRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+            DrawTextW(dc, L"AXOLOTL TERMINAL", -1, &titleRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
             SelectObject(dc, oldTerminalFont);
             DeleteObject(terminalTitleFont);
             SetTextColor(dc, RGB(198, 169, 242));
@@ -22250,7 +22250,7 @@ bool runUi(bool showImmediately = true, bool restoreEditorState = true) {
     const int dpi = systemDpi();
     const DWORD windowStyle = WS_OVERLAPPEDWINDOW |
         (showImmediately ? WS_VISIBLE : 0);
-    mainWindow = CreateWindowExW(0, className, L"Bolt Studio", windowStyle,
+    mainWindow = CreateWindowExW(0, className, L"Axolotl Studio", windowStyle,
         CW_USEDEFAULT, CW_USEDEFAULT, MulDiv(1000, dpi, 96), MulDiv(720, dpi, 96),
         nullptr, nullptr, windowClass.hInstance, nullptr);
     if (!mainWindow) return false;
@@ -22654,10 +22654,10 @@ std::filesystem::path desktopAutosavePath() {
             const DWORD copied = GetEnvironmentVariableW(L"LOCALAPPDATA", root.data(), required);
             if (copied > 0 && copied < required) {
                 root.resize(copied);
-                return std::filesystem::path(root) / L"Bolt Studio" / L"desktop-autosave.trg";
+                return std::filesystem::path(root) / L"Axolotl Studio" / L"desktop-autosave.trg";
             }
         }
-        return std::filesystem::temp_directory_path() / L"Bolt Studio" / L"desktop-autosave.trg";
+        return std::filesystem::temp_directory_path() / L"Axolotl Studio" / L"desktop-autosave.trg";
     }();
     return path;
 }
@@ -22954,7 +22954,7 @@ int runApplication(int argc, char** argv) {
     // Keep program launches hidden until source/library inspection chooses
     // the final terminal or UI layout. This removes the initial wrong-menu flash.
     if (!runUi(!launchingProgram, !launchingProgram)) {
-        MessageBoxW(nullptr, L"Could not create the TRG window.", L"TRG error", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, L"Could not create the Axolotl window.", L"Axolotl error", MB_OK | MB_ICONERROR);
         return 1;
     }
 #endif
@@ -22962,12 +22962,12 @@ int runApplication(int argc, char** argv) {
 #if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
     if (editMode) {
         if (argc != 3) {
-            MessageBoxW(nullptr, L"Usage: TRG.exe edit <file.trg>", L"Bolt Studio", MB_OK | MB_ICONERROR);
+            MessageBoxW(nullptr, L"Usage: Axolotl.exe edit <file.axo> (legacy .trg files are also supported)", L"Axolotl Studio", MB_OK | MB_ICONERROR);
             return 2;
         }
         const std::filesystem::path editPath = std::filesystem::u8path(argv[2]);
         if (!loadSourceFile(editPath)) {
-            MessageBoxW(nullptr, L"Bolt could not open this file in the editor.", L"Bolt Studio", MB_OK | MB_ICONERROR);
+            MessageBoxW(nullptr, L"Axolotl could not open this file in the editor.", L"Axolotl Studio", MB_OK | MB_ICONERROR);
             return 1;
         }
         ShowWindow(mainWindow, SW_SHOW);
@@ -22981,7 +22981,7 @@ int runApplication(int argc, char** argv) {
 
     if (argc > 1 && lower(argv[1]) == "compile") {
         if (argc != 3) {
-            appendOutput("ERROR Usage: TRG compile <file.trg>\r\n");
+            appendOutput("ERROR Usage: Axolotl compile <file.axo>\r\n");
 #if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
             runMessageLoop();
 #endif
@@ -23001,7 +23001,7 @@ int runApplication(int argc, char** argv) {
         wchar_t executableBuffer[32768];
         const DWORD executableLength = GetModuleFileNameW(nullptr, executableBuffer, 32768);
         if (executableLength == 0 || executableLength >= 32768) {
-            appendOutput("ERROR Could not locate the TRG executable.\r\n");
+            appendOutput("ERROR Could not locate the Axolotl executable.\r\n");
 #if !defined(TRG_TEST_CONSOLE)
             runMessageLoop();
 #endif
@@ -23025,7 +23025,7 @@ int runApplication(int argc, char** argv) {
         output.write("TRGPKG01", 8);
         output.close();
         if (!output) { appendOutput("ERROR Could not finish writing " + outputPath.u8string() + "\r\n"); return 1; }
-        appendOutput("Created " + outputPath.u8string() + " (standalone TRG app).\r\n");
+        appendOutput("Created " + outputPath.u8string() + " (standalone Axolotl app).\r\n");
 #if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
         runMessageLoop();
 #endif
@@ -23099,7 +23099,7 @@ int runApplication(int argc, char** argv) {
 #if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
             standaloneTerminalMode = true;
             previewMode = true;
-            SetWindowTextW(mainWindow, L"TRG Terminal - Launch error");
+            SetWindowTextW(mainWindow, L"Axolotl Terminal - Launch error");
             layoutOutputControls(mainWindow);
             ShowWindow(mainWindow, SW_SHOW);
             UpdateWindow(mainWindow);
@@ -23108,7 +23108,7 @@ int runApplication(int argc, char** argv) {
             return 1;
         }
 #ifdef _WIN32
-        SetWindowTextW(mainWindow, (L"TRG - " + scriptPath.filename().wstring()).c_str());
+        SetWindowTextW(mainWindow, (L"Axolotl - " + scriptPath.filename().wstring()).c_str());
 #endif
         program = readProgram(file);
         currentSourcePath = std::filesystem::absolute(scriptPath);
@@ -23155,7 +23155,7 @@ int runApplication(int argc, char** argv) {
     previewMode = true;
     if (mainWindow) {
         const std::wstring appName = scriptPath.empty() ? L"Untitled" : scriptPath.filename().wstring();
-        SetWindowTextW(mainWindow, ((standaloneAppMode ? L"TRG App - " : L"TRG Terminal - ") + appName).c_str());
+        SetWindowTextW(mainWindow, ((standaloneAppMode ? L"Axolotl App - " : L"Axolotl Terminal - ") + appName).c_str());
         layoutOutputControls(mainWindow);
     }
     // Display the selected app window before executing user code. Programs that
@@ -23180,7 +23180,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int argumentCount = 0;
     LPWSTR* wideArguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
     if (!wideArguments) {
-        MessageBoxW(nullptr, L"Could not read the TRG command line.", L"TRG error", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, L"Could not read the TRG command line.", L"Axolotl error", MB_OK | MB_ICONERROR);
         return 1;
     }
     std::vector<std::string> arguments;
