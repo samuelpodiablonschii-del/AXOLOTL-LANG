@@ -26,6 +26,12 @@ The original documentation files remain in the repository root; the script copie
 
 Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning guide, syntax examples, and a complete copy of the C++ interpreter source. Read [`dictionary.txt`](dictionary.txt) for the full language reference, syntax glossary, library index, and editor vocabulary. See [`TRG-PLATFORM-ROADMAP.md`](TRG-PLATFORM-ROADMAP.md) for the cross-platform widget catalogue and the next data, AI, and language upgrades. Read [`TRG-SAFETY.md`](TRG-SAFETY.md) for the Rust-inspired memory-safety, ownership, borrow-checking, type-system, and concurrency plan, including a clear list of guarantees that are not implemented yet.
 
+## Measurement units
+
+Axolotl's `unit` type accepts measurement literals from the built-in dimensional registry, including length, time, mass, speed, acceleration, temperature, area, volume, digital storage, frequency, angles, mechanics, electricity, chemistry, light, data rates, and ratios. Unit conversion is available through `units convert VALUE FROM_UNIT TO_UNIT RESULT` after `add (units)`, or `unitsx_convert VALUE FROM_UNIT TO_UNIT RESULT` after `add (unitsx)`. Conversions reject incompatible dimensions.
+
+Run `bash tests/build-measurement-units.sh` to compile and execute the standalone C++ unit-registry regression tests. The UI layout parser retains its existing viewport-specific interpretation of `px`, `vw`, `vh`, and `s`.
+
 ## Easy game library
 
 Enable the beginner-friendly game syntax with `add (easy)`. It creates menu buttons, switches between screens, and sets up a draggable bouncing player and screen-edge walls using short declarative statements. See [the easy library guide](TRG-GAME-GUIDE.md) and [the runnable example](examples/game-menu-drag-launch.axo).
