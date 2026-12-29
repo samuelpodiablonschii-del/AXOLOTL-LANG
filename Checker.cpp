@@ -171,6 +171,6 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int){
     std::wstring params=L"\""+source.wstring()+L"\"";auto cwd=source.parent_path();
     SHELLEXECUTEINFOW launch={};launch.cbSize=sizeof(launch);launch.fMask=SEE_MASK_NOCLOSEPROCESS|SEE_MASK_NOASYNC;
     launch.lpVerb=L"open";launch.lpFile=app.c_str();launch.lpParameters=params.c_str();launch.lpDirectory=cwd.c_str();launch.nShow=SW_SHOWNORMAL;
-    if(!ShellExecuteExW(&launch)){showError(L"Could not launch TRG application. Windows error: "+std::to_wstring(GetLastError()));return 1;}
+    if(!ShellExecuteExW(&launch)){showError(L"Could not launch Axolotl application. Windows error: "+std::to_wstring(GetLastError()));return 1;}
     if(launch.hProcess){showApp(launch.hProcess);CloseHandle(launch.hProcess);}return 0;
 }
