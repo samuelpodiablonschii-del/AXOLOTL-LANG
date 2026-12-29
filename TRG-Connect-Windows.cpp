@@ -356,7 +356,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         auto make=[&](DWORD ex,const wchar_t* cls,const wchar_t* text,DWORD style,int id) {
             return CreateWindowExW(ex,cls,text,WS_CHILD|WS_VISIBLE|style,0,0,100,26,w,(HMENU)(INT_PTR)id,GetModuleHandleW(nullptr),nullptr);
         };
-        CreateWindowExW(0,L"STATIC",L"TRG CONNECT  ·  WINDOWS",WS_CHILD|WS_VISIBLE,14,14,420,24,w,nullptr,GetModuleHandleW(nullptr),nullptr);
+        CreateWindowExW(0,L"STATIC",L"AXOLOTL CONNECT  ·  WINDOWS",WS_CHILD|WS_VISIBLE,14,14,420,24,w,nullptr,GetModuleHandleW(nullptr),nullptr);
         g_user=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_AUTOHSCROLL,ID_USER);
         g_pass=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_PASSWORD|ES_AUTOHSCROLL,ID_PASS);
         g_totp=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_AUTOHSCROLL,ID_TOTP);
