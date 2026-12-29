@@ -2,8 +2,6 @@
 
 Bolt is the new public-facing name for the language and its development environment. The existing TRG interpreter, syntax, libraries, `.trg` source files, and internal C++ identifiers are retained during this branding transition so existing projects remain compatible.
 
-## 
-
 ## Android build and Info folder
 
 On Termux or Linux, run:
