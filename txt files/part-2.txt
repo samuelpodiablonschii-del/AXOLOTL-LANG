@@ -1120,7 +1120,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (target.empty() && tokens.size() >= 3) target = tokens[2];
                 if (target.size() >= 2 && target.front() == '(' && target.back() == ')')
                     target = target.substr(1, target.size() - 2);
-                if (target.empty()) { reportError(i + 1, "use add connect (file.trg)"); continue; }
+                if (target.empty()) { reportError(i + 1, "use add connect (file.axo)"); continue; }
                 bool pathValid = false;
                 const std::filesystem::path connectedPath = projectExistingFile(target, pathValid);
                 if (!pathValid) { reportError(i + 1, "connected file must stay inside the TRG project folder", target); continue; }
@@ -1269,7 +1269,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (target.size() >= 2 && target.front() == '(' && target.back() == ')')
                     target = target.substr(1, target.size() - 2);
             }
-            if (target.empty()) { reportError(i + 1, "use run (file.trg)"); continue; }
+            if (target.empty()) { reportError(i + 1, "use run (file.axo)"); continue; }
             bool pathValid = false;
             const std::filesystem::path runPath = projectExistingFile(target, pathValid);
             if (!pathValid) { reportError(i + 1, "run target must stay inside the TRG project folder", target); continue; }
