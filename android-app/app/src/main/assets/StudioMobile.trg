@@ -19,6 +19,7 @@ block z 1 x 0 y 98.5 w 100 h 1.5 color #A64DFF name MOBILE_ACCENT
 text "AXOLOTL" x 50 y 83 size 13 color #F4ECFF bold true align center
 text "STUDIO" x 50 y 75 size 5.5 color #A64DFF bold true align center
 text "C++ ENGINE  •  LIVE PREVIEW" x 50 y 69 size 2.2 color #A99ABD align center
+text "BY PHEXORA" x 50 y 64 size 2 color #A64DFF bold true align center
 
 button style mobile-menu name menu label "MENU" x 7 y 42 w 41 h 19 (
     studio menu
