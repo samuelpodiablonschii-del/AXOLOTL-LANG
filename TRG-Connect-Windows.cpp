@@ -31,6 +31,7 @@ constexpr int ID_USER=101, ID_PASS=102, ID_TOTP=103, ID_REGISTER=104, ID_LOGIN=1
 constexpr int ID_ROOM_NAME=110, ID_VISIBILITY=111, ID_CREATE=112, ID_REFRESH=113, ID_ROOMS=114, ID_JOIN=115, ID_ROOM_PASS=116, ID_ROOM_CODE=117, ID_RENAME=118, ID_SHARE=119;
 constexpr int ID_PATH=120, ID_OPEN=121, ID_SAVE=122, ID_EDITOR=123, ID_STATUS=124;
 constexpr UINT WM_REMOTE_TEXT=WM_APP+77;
+constexpr UINT WM_SEND_SNAPSHOT=WM_APP+78;
 HWND g_window=nullptr, g_user=nullptr, g_pass=nullptr, g_totp=nullptr, g_roomName=nullptr;
 HWND g_visibility=nullptr, g_rooms=nullptr, g_roomPass=nullptr, g_roomCode=nullptr, g_path=nullptr, g_editor=nullptr, g_status=nullptr;
 std::string g_token, g_roomId, g_roomToken;
@@ -62,6 +63,11 @@ std::string controlText(HWND h) {
     GetWindowTextW(h,s.data(),n+1); s.resize(n); return utf8(s);
 }
 void setStatus(const std::string& s) { if(g_status) SetWindowTextW(g_status,wide(s).c_str()); }
+void postStatus(const std::string& s) {
+    if (!g_window) return;
+    auto* message = new std::string(s);
+    if (!PostMessageW(g_window, WM_REMOTE_TEXT, 0, (LPARAM)message)) delete message;
+}
 std::string jsonEscape(const std::string& s) {
     std::string o; o.reserve(s.size()+8);
     for(unsigned char c:s) {
@@ -169,26 +175,41 @@ void sendSnapshot(const char* type) {
 void socketLoop(std::string room,std::string access) {
     HINTERNET session=WinHttpOpen(L"Axolotl-Connect/1.0",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
         WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
-    if(!session) return;
+    if(!session) { postStatus("CONNECT_ERROR: Could not initialise Windows networking."); return; }
     WinHttpSetTimeouts(session,8000,8000,12000,1500);
     HINTERNET connect=WinHttpConnect(session,kHost,INTERNET_DEFAULT_HTTPS_PORT,0);
+    if(!connect) {
+        postStatus("CONNECT_ERROR: Could not reach the Axolotl Connect relay.");
+        WinHttpCloseHandle(session);
+        return;
+    }
     std::wstring path=L"/api/rooms/"+wide(room)+L"/ws";
     HINTERNET request=connect?WinHttpOpenRequest(connect,L"GET",path.c_str(),nullptr,
         WINHTTP_NO_REFERER,WINHTTP_DEFAULT_ACCEPT_TYPES,WINHTTP_FLAG_SECURE):nullptr;
-    if(!request) { if(connect)WinHttpCloseHandle(connect);WinHttpCloseHandle(session);return; }
+    if(!request) {
+        postStatus("CONNECT_ERROR: Could not create the secure room connection request.");
+        WinHttpCloseHandle(connect);
+        WinHttpCloseHandle(session);
+        return;
+    }
     std::wstring auth=L"Authorization: Bearer "+wide(access)+L"\r\n";
     WinHttpAddRequestHeaders(request,auth.c_str(),(DWORD)-1,WINHTTP_ADDREQ_FLAG_ADD);
     WinHttpSetOption(request,WINHTTP_OPTION_UPGRADE_TO_WEB_SOCKET,nullptr,0);
     if(!WinHttpSendRequest(request,WINHTTP_NO_ADDITIONAL_HEADERS,0,WINHTTP_NO_REQUEST_DATA,0,0,0)||
        !WinHttpReceiveResponse(request,nullptr)) {
-        PostMessageW(g_window,WM_REMOTE_TEXT,0,(LPARAM)new std::string("CONNECT_ERROR: WebSocket connection failed."));
+        postStatus("CONNECT_ERROR: WebSocket handshake failed. Check your sign-in and room access.");
         WinHttpCloseHandle(request);WinHttpCloseHandle(connect);WinHttpCloseHandle(session);return;
     }
     HINTERNET ws=WinHttpWebSocketCompleteUpgrade(request,0);
     WinHttpCloseHandle(request);
-    if(!ws) { WinHttpCloseHandle(connect);WinHttpCloseHandle(session);return; }
+    if(!ws) {
+        postStatus("CONNECT_ERROR: The relay did not upgrade the connection to WebSocket.");
+        WinHttpCloseHandle(connect);
+        WinHttpCloseHandle(session);
+        return;
+    }
     { std::lock_guard<std::mutex> lock(g_socketMutex); g_socket=ws; }
-    PostMessageW(g_window,WM_REMOTE_TEXT,0,(LPARAM)new std::string("CONNECTED: Live project sync is active."));
+    postStatus("CONNECTED: Live project sync is active.");
     std::string messageBuffer;
     while(!g_socketStop) {
         char buffer[8192];DWORD received=0;WINHTTP_WEB_SOCKET_BUFFER_TYPE type{};
@@ -209,7 +230,7 @@ void socketLoop(std::string room,std::string access) {
             if(fileEntry!=std::string::npos && jsonString(packet,"content",content,fileEntry)) {
                 PostMessageW(g_window,WM_REMOTE_TEXT,1,(LPARAM)new std::string(content));
                 { std::lock_guard<std::mutex> lock(g_syncMutex); g_lastSent=content; }
-            } else sendSnapshot("snapshot");
+            } else if (g_window) PostMessageW(g_window, WM_SEND_SNAPSHOT, 0, 0);
         } else if(kind=="file_create") {
             std::string incomingPath,text;
             if(jsonString(packet,"path",incomingPath)&&jsonString(packet,"text",text)) {
@@ -231,7 +252,7 @@ void socketLoop(std::string room,std::string access) {
     { std::lock_guard<std::mutex> lock(g_socketMutex); if(g_socket==ws)g_socket=nullptr; }
     WinHttpWebSocketClose(ws,WINHTTP_WEB_SOCKET_SUCCESS_CLOSE_STATUS,nullptr,0);
     WinHttpCloseHandle(ws);WinHttpCloseHandle(connect);WinHttpCloseHandle(session);
-    if(!g_socketStop) PostMessageW(g_window,WM_REMOTE_TEXT,0,(LPARAM)new std::string("DISCONNECTED: Rejoin the room to resume synchronisation."));
+    if(!g_socketStop) postStatus("DISCONNECTED: Rejoin the room to resume synchronisation.");
 }
 void startSocket() {
     if(g_socketThread.joinable()) { g_socketStop=true; g_socketThread.join(); }
@@ -347,7 +368,8 @@ void layout(HWND w) {
     MoveWindow(g_roomCode,m,284,120,26,TRUE);MoveWindow(GetDlgItem(w,ID_JOIN),m+128,284,100,28,TRUE);
     MoveWindow(g_path,m+360,170,std::max(100,width-m-370),25,TRUE);
     MoveWindow(GetDlgItem(w,ID_OPEN),m+360,201,80,28,TRUE);MoveWindow(GetDlgItem(w,ID_SAVE),m+448,201,80,28,TRUE);MoveWindow(GetDlgItem(w,ID_SHARE),m+536,201,100,28,TRUE);
-    MoveWindow(g_editor,m+360,236,std::max(100,width-m-370),std::max(100,r.bottom-286),TRUE);
+    const int editorHeight = std::max<int>(100, static_cast<int>(r.bottom) - 286);
+    MoveWindow(g_editor,m+360,236,std::max(100,width-m-370),editorHeight,TRUE);
     MoveWindow(g_status,m,324,std::max(100,width-2*m),25,TRUE);
 }
 LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
@@ -391,6 +413,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         SetTimer(w,1,700, nullptr);layout(w);return 0;
     }
     if(msg==WM_SIZE){layout(w);return 0;}
+    if(msg==WM_SEND_SNAPSHOT){sendSnapshot("snapshot");return 0;}
     if(msg==WM_TIMER&&wp==1) {
         if(!g_socketStop) sendSnapshot("edit");
         return 0;
@@ -431,7 +454,9 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
     }
     if(msg==WM_DESTROY) {
         KillTimer(w,1);g_socketStop=true;
-        {std::lock_guard<std::mutex> lock(g_socketMutex);if(g_socket)WinHttpWebSocketClose(g_socket,WINHTTP_WEB_SOCKET_SUCCESS_CLOSE_STATUS,nullptr,0);}
+        // The socket thread owns the WebSocket handle. Let its bounded receive
+        // timeout observe the stop flag and close the handle itself; closing it
+        // here would race WinHttpWebSocketReceive on the same handle.
         if(g_socketThread.joinable())g_socketThread.join();
         PostQuitMessage(0);return 0;
     }
