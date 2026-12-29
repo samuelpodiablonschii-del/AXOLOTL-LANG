@@ -154,7 +154,7 @@ static int report(const trg_diagnostic *diagnostic) {
     const char *suggestion=(diagnostic->code==TRG_ERROR_SYNTAX||diagnostic->code==TRG_ERROR_UNSUPPORTED||diagnostic->code==TRG_ERROR_RUNTIME)&&n?report_suggestion(token):NULL;
     const char *category=suggestion&&diagnostic->code==TRG_ERROR_RUNTIME?"syntax":report_category(diagnostic->code);
     fprintf(stderr,"%s | %s error | line %zu | column %zu",
-            diagnostic->source[0]&&strcmp(diagnostic->source,"TRGVM")!=0?diagnostic->source:(report_filename[0]?report_filename:"program.trg"),
+            diagnostic->source[0]&&strcmp(diagnostic->source,"TRGVM")!=0?diagnostic->source:(report_filename[0]?report_filename:"program.axo"),
             category,diagnostic->line,diagnostic->column);
     if(n)fprintf(stderr," | \"%s\"",token);
     if(suggestion)fprintf(stderr," | try %s",suggestion);
@@ -165,10 +165,10 @@ static int report(const trg_diagnostic *diagnostic) {
 
 static void usage(const char *program) {
     fprintf(stderr, "TRG C runtime (experimental core)\n");
-    fprintf(stderr, "Usage: %s run <program.trg|program.trgc>\n", program);
-    fprintf(stderr, "       %s compile <program.trg> -o <program.trgc>\n", program);
-    fprintf(stderr, "       %s build <program.trg> -o <program.exe>\n", program);
-    fprintf(stderr, "       %s <program.trg>\n", program);
+    fprintf(stderr, "Usage: %s run <program.axo|program.axoc>\n", program);
+    fprintf(stderr, "       %s compile <program.axo> -o <program.axoc>\n", program);
+    fprintf(stderr, "       %s build <program.axo> -o <program.exe>\n", program);
+    fprintf(stderr, "       %s <program.axo>\n", program);
     fprintf(stderr, "       %s --version\n", program);
 }
 
