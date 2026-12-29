@@ -968,17 +968,33 @@ For blocks, buttons, images, and sprites, x/y identifies the top-left
 corner. w extends right; h extends downwards.
 Coordinates and dimensions are not clamped to 0–100. Objects may extend
 beyond any edge; only pixels inside the viewport are rendered. Nothing wraps.
-Measurements support:
+Measurements support plain percentages and CSS-style units:
   x 20       = 20% of screen width
   y 10       = 10% of screen height
   w 120      = 120% of screen width (allowed)
-  h 300px    = 300 physical pixels high
-  x 10px     = 10 physical pixels from the left
-  y 10s      = 10% of screen height
-x/w use screen width; y/h use screen height. Text px sizes use the shorter
-screen axis, while text s sizes are relative to screen height. px is converted
-to the internal percentage scale; s means screen-relative percentage. A 10s
-vertical measurement on a 10 cm-tall display is approximately 1 cm.
+  h 300px    = 300 CSS pixels high
+  x 10px     = 10 CSS pixels from the left
+  y 10s      = legacy 10% of screen height
+  w 50vw     = 50% of viewport width
+  h 50dvh    = 50% of dynamic viewport height
+  w 80vmin   = 80% of the smaller viewport dimension
+  size 2rem  = twice the default root font size
+
+Absolute CSS lengths: px, in, cm, mm, Q, pt, pc.
+Viewport lengths: vw, vh, vmin, vmax; svw, svh, svmin, svmax;
+lvw, lvh, lvmin, lvmax; dvw, dvh, dvmin, dvmax.
+Logical viewport lengths: vi, vb, svi, svb, lvi, lvb, dvi, dvb.
+Font-relative lengths: em, rem, ex, rex, ch, rch, cap, rcap, ic,
+ric, lh, rlh.
+Container-query lengths: cqw, cqh, cqi, cqb, cqmin, cqmax.
+Legacy Axolotl screen-relative length: s.
+
+All lengths convert to the internal 0..100 coordinate scale. x/w use screen
+width; y/h use screen height; text sizes use the shorter screen axis. Native
+sv*, lv*, and dv* units currently resolve against the live viewport. Container
+units use the CSS small-viewport fallback without an explicit query container.
+Font-relative units use a 16 CSS-pixel default root font. The old s unit remains
+screen-relative for compatibility.
 For text objects, y is the text baseline measured upwards from the bottom;
 it is not the top edge of the glyphs. Increase y to move text higher.
 Pointer/touch input coordinates, pointer_y, UI movement, and 2D physics
