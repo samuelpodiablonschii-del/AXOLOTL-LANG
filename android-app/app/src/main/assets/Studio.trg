@@ -1,8 +1,8 @@
-// TRG Studio — compact modern IDE toolbar
+// Bolt Studio — compact modern IDE toolbar
 add (ui)
 add (style)
 
-color accent = #9B6BFF
+color accent = #A64DFF
 style studio-menu (
     color #30243F
     text_color #F4ECFF
@@ -10,7 +10,7 @@ style studio-menu (
     edges round
 )
 style studio-run (
-    color #6B46A8
+    color #7136C9
     text_color #FFFFFF
     text_size 0.30
     bold true
@@ -29,6 +29,6 @@ button style studio-run name run label "RUN" x 17 y 23 w 13 h 54 (
     studio run
 )
 
-text "TRG" x 64 y 42 size 22 color #F4ECFF bold true
+text "BOLT" x 64 y 42 size 22 color #F4ECFF bold true
 text "STUDIO" x 65 y 18 size 7 color accent bold true
 text "C++ ENGINE  •  LIVE PREVIEW" x 98 y 61 size 3.2 color #A99ABD align right
