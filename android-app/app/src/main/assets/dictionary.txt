@@ -124,7 +124,7 @@ VARIABLES AND OUTPUT
   num
   toggle
   color
-  unit — measurement value (vw, vh, px, s, or a plain number)
+  unit — typed measurement value; accepts physical, digital, scientific, angular, and UI units
   code
   say
   ask
@@ -918,6 +918,45 @@ query players score >= 100 qualified
 row update players 0 score 275
 database save
 database close
+
+MEASUREMENT UNIT SYSTEM
+The unit variable type accepts a numeric value followed by a registered suffix.
+Examples:
+  unit distance = 12.5km
+  unit duration = 250ms
+  unit mass = 2.5kg
+  unit temperature = 21degC
+  unit rotation = 90deg
+  unit storage = 512MiB
+  unit speed = 60kmh
+
+Supported dimensions and suffixes:
+  Length: mm, cm, m, km, um, µm, nm, in, ft, yd, mi
+  UI/display: px, dp, sp, vw, vh, dpi, %
+  Time: ns, us, µs, ms, s, sec, min, h, hr, day, week, month, year, yr
+  Mass: ug, µg, mg, g, kg, t, lb, oz
+  Speed: mps, kmh, mph, knot, fps
+  Acceleration: mps2, gforce
+  Temperature: C, F, K, degC, degF, celsius, fahrenheit, kelvin
+  Area: mm2, cm2, m2, km2, ha, acre
+  Volume: ml, l, m3, cm3, gal, floz
+  Storage: bit, b, B, byte, KB, MB, GB, TB, KiB, MiB, GiB, TiB
+  Frequency: Hz, kHz, MHz, GHz, THz
+  Angles: deg, rad, turn, arcmin, arcsec
+  Mechanics: N, kN, J, kJ, W, kW, MW, Pa, kPa, bar, atm
+  Electricity: V, A, ohm, Ω, Coulomb, farad
+  Chemistry: mol, mmol, M, pH
+  Light: lm, lx, cd, nit
+  Data rates: bps, Kbps, Mbps, Gbps, Tbps
+  Ratios: %, ppm, ppb, ppt
+
+Unit spelling is case-sensitive where SI symbols differ (for example B/bit,
+m/M, C/Coulomb, and degC). Use units convert VALUE FROM_UNIT TO_UNIT RESULT
+or unitsx_convert VALUE FROM_UNIT TO_UNIT RESULT to convert compatible units.
+Conversions reject mismatched dimensions. Temperature conversions include
+absolute offsets; calendar months are represented by an average month length.
+The UI renderer continues to interpret px, dp/sp, vw, vh, and s according to
+its screen-coordinate rules; those layout semantics are not general SI conversions.
 
 13. UI, GRAPHICS, ANIMATION, AND PHYSICS
 COORDINATE SYSTEM — TOP-LEFT ORIGIN
