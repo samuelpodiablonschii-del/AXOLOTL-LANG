@@ -129,7 +129,7 @@ void createDesktopShortcut() {
 
     result = shellLink->SetPath(editorPath.c_str());
     if (SUCCEEDED(result)) result = shellLink->SetWorkingDirectory(installDirectory.c_str());
-    if (SUCCEEDED(result)) result = shellLink->SetIconLocation((installDirectory / L"trg.ico").c_str(), 0);
+    if (SUCCEEDED(result)) result = shellLink->SetIconLocation((installDirectory / L"axolotl.ico").c_str(), 0);
     if (SUCCEEDED(result)) result = shellLink->SetDescription(L"Open Phexora Axolotl Studio");
 
     IPersistFile* persistFile = nullptr;
@@ -300,7 +300,7 @@ void installPackage() {
         std::error_code legacyRuntimeError;
         std::filesystem::remove(installDirectory / L"Runtime.exe", legacyRuntimeError);
         writeEmbeddedFile(readmeResourceId, installDirectory / L"README.md", L"README.md");
-        writeEmbeddedFile(iconResourceId, installDirectory / L"trg.ico", L"trg.ico");
+        writeEmbeddedFile(iconResourceId, installDirectory / L"axolotl.ico", L"axolotl.ico");
         writeEmbeddedFile(editor2DResourceId, installDirectory / L"2DEditor.axo", L"2DEditor.axo");
         writeEmbeddedFile(editor3DResourceId, installDirectory / L"3DEditor.axo", L"3DEditor.axo");
         writeEmbeddedFile(exampleResourceId, examplePath,
@@ -352,7 +352,7 @@ LRESULT CALLBACK installerWindowProc(HWND window, UINT message, WPARAM wParam, L
     if (message == WM_CREATE) {
         installerWindow = window;
         CreateWindowExW(0, L"STATIC",
-            L"Axolotl includes Checker.exe, UI-app.exe, Console-app.exe, the purple icon, checker.txt rules, README, and an interactive example. "
+            L"Axolotl includes Checker.exe, UI-app.exe, Console-app.exe, the Axolotl logo, checker.txt rules, README, and an interactive example. "
             L"The installer does not include C++ source code or require an internet connection.",
             WS_CHILD | WS_VISIBLE | SS_LEFT, 24, 88, 532, 54, window, nullptr,
             GetModuleHandleW(nullptr), nullptr);
@@ -525,7 +525,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     windowClass.lpfnWndProc = installerWindowProc;
     windowClass.hInstance = instance;
     windowClass.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
-    windowClass.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(IDI_TRG));
+    windowClass.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(IDI_AXOLOTL));
     windowClass.lpszClassName = className;
     if (!RegisterClassW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
         MessageBoxW(nullptr, systemMessage(L"Could not register the installer window").c_str(),
