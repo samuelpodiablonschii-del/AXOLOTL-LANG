@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=TRG Studio
-GenericName=TRG IDE
-Comment=Edit and run TRG programs
+Name=Bolt Studio
+GenericName=Bolt IDE
+Comment=Edit and run Bolt programs
 Exec=trg-linux --studio
 Terminal=false
 Categories=Development;Education;
