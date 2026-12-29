@@ -981,25 +981,25 @@ public final class MainActivity extends Activity {
             refreshTrgControllerPresence();
         }
         trgMonetization = new TrgMonetization(this);
-        try (InputStream input = getAssets().open("Studio.trg")) {
+        try (InputStream input = getAssets().open("Studio.axo")) {
             studioSource = readText(input);
-            try (InputStream chrome = getAssets().open("StudioChrome.trg")) {
+            try (InputStream chrome = getAssets().open("StudioChrome.axo")) {
                 studioChromeSource = readText(chrome);
             }
-            try (InputStream example = getAssets().open("Example.trg")) {
+            try (InputStream example = getAssets().open("Example.axo")) {
                 exampleSource = readText(example);
             }
-            try (InputStream studioMenu = getAssets().open("StudioMenu.trg")) {
+            try (InputStream studioMenu = getAssets().open("StudioMenu.axo")) {
                 studioMenuSource = readText(studioMenu);
             }
             // Phones in portrait use dedicated layouts. Keep the desktop assets
             // unchanged for landscape and larger-screen workspaces.
             if (getResources().getConfiguration().orientation
                     == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
-                try (InputStream mobileStudio = getAssets().open("StudioMobile.trg")) {
+                try (InputStream mobileStudio = getAssets().open("StudioMobile.axo")) {
                     studioSource = readText(mobileStudio);
                 }
-                try (InputStream mobileMenu = getAssets().open("StudioMenuMobile.trg")) {
+                try (InputStream mobileMenu = getAssets().open("StudioMenuMobile.axo")) {
                     studioMenuSource = readText(mobileMenu);
                 }
             }
