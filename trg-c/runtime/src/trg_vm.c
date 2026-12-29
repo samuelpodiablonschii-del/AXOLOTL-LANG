@@ -1610,7 +1610,7 @@ case BC_IMPORT:{
  if(strcmp(module_name,"network")==0){state->network_loaded=true;break;}
  if(strcmp(module_name,"regex")==0){state->regex_loaded=true;break;}
  if(io&&io->load_module&&io->load_module(io->context,module_name,module_length))break;
- if(module_length>=4&&strcmp(module_name+module_length-4,".trg")==0){
+ if((module_length>=4&&strcmp(module_name+module_length-4,".trg")==0)||(module_length>=4&&strcmp(module_name+module_length-4,".axo")==0)){
   char *module_path=vm_project_path(module_name);if(!module_path){trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"source module path must remain inside the project directory");goto raise_error;}
   FILE *module_file=fopen(module_path,"rb");if(!module_file){free(module_path);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"unable to open source module");goto raise_error;}
   if(fseek(module_file,0,SEEK_END)!=0){fclose(module_file);free(module_path);goto type_error;}long module_size=ftell(module_file);if(module_size<0||module_size>64L*1024L*1024L||fseek(module_file,0,SEEK_SET)!=0){fclose(module_file);free(module_path);trg_diagnostic_set(d,TRG_ERROR_RUNTIME,"TRGVM",active_line,1,"source module exceeds the 64 MiB limit");goto raise_error;}
