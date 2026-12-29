@@ -5,12 +5,12 @@ if errorlevel 1 (
     echo ERROR: Could not enter the TRG project folder.
     goto :failed_no_push
 )
-title TRG - BUILD INSTALLER
+title Axolotl - BUILD INSTALLER
 
 if exist "C:\mingw64\bin\g++.exe" set "PATH=C:\mingw64\bin;%PATH%"
 if exist "C:\msys64\mingw64\bin\g++.exe" set "PATH=C:\msys64\mingw64\bin;%PATH%"
 
-echo [1/3] Building the TRG desktop apps and Checker...
+echo [1/3] Building Axolotl desktop apps and Checker...
 set "TRG_NO_PAUSE=1"
 call build.bat
 if errorlevel 1 (
@@ -58,7 +58,7 @@ windres.exe TRG-Installer.rc -O coff -o trg-installer-resource.o
 if errorlevel 1 goto :failed
 
 echo.
-echo [3/3] Building TRG-Installer.exe...
+echo [3/3] Building Axolotl installer...
 g++ -std=c++17 -O2 -static -static-libgcc -static-libstdc++ -mwindows -municode TRG-Installer.cpp trg-installer-resource.o -lcomctl32 -lshell32 -ladvapi32 -lole32 -luuid -luser32 -lgdi32 -o TRG-Installer.exe
 if errorlevel 1 goto :failed
 goto :success
@@ -85,8 +85,12 @@ if not exist "TRG-Installer.exe" (
     goto :failed
 )
 echo.
+copy /Y "TRG-Installer.exe" "Axolotl-Installer.exe" >nul
+if errorlevel 1 goto :failed
+if not exist "Axolotl-Installer.exe" goto :failed
+for %%F in ("Axolotl-Installer.exe") do if %%~zF LEQ 0 goto :failed
 echo BUILD SUCCESSFUL
-echo Output: TRG-Installer.exe
+echo Output: Axolotl-Installer.exe (legacy TRG-Installer.exe retained)
 echo Embedded files: Checker.exe, checker.txt, UI-app.exe, Console-app.exe, TRG-build.exe
 goto :finish_success
 
