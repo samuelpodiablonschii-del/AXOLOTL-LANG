@@ -2468,12 +2468,12 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
         why = "This command opens a block, but its matching closing parenthesis was not found.";
         fix = "End the header with ( and close the body with ) on its own line.";
         example = "if ready = true (\n    say Ready\n)";
-    } else if (reason == "TRG blocks use ( and ); braces are not supported") {
-        why = "TRG blocks use parentheses, not C/C++ curly braces.";
+    } else if (reason == "Axolotl blocks use ( and ); braces are not supported") {
+        why = "Axolotl blocks use parentheses, not C/C++ curly braces.";
         fix = "Replace { with ( and close the block with ) on its own line.";
         example = "while running = true (\n    say Running\n)";
     } else if (reason == "end commands are not used") {
-        why = "TRG blocks end with a closing parenthesis; there is no end keyword.";
+        why = "Axolotl blocks end with a closing parenthesis; there is no end keyword.";
         fix = "Remove end and put ) on its own line at the end of the block.";
         example = "if ready = true (\n    say Ready\n)";
     } else if (reason.find("sync child is missing") == 0) {
@@ -4959,7 +4959,7 @@ std::vector<std::string> mergePrograms(const std::vector<std::string>& mainProgr
         bool valid = false;
         const std::filesystem::path path = projectExistingFile(raw, valid);
         if (!valid) {
-            connectionErrors[owner].push_back("connect target must stay inside the TRG project folder: \"" + raw + "\"");
+            connectionErrors[owner].push_back("connect target must stay inside the Axolotl project folder: \"" + raw + "\"");
             return {};
         }
         const std::filesystem::path canonical = canonicalProjectPath(path);
@@ -5302,17 +5302,17 @@ bool psResolveProjectPath(const std::string& raw, std::filesystem::path& resolve
     if (raw.empty()) { error = "PowerShell path cannot be empty"; return false; }
     const auto supplied = std::filesystem::u8path(raw);
     if (supplied.is_absolute() || supplied.has_root_name() || supplied.has_root_directory()) {
-        error = "PowerShell paths must be relative to the TRG project folder";
+        error = "PowerShell paths must be relative to the Axolotl project folder";
         return false;
     }
     std::error_code ec;
     const auto root = std::filesystem::weakly_canonical(projectRoot.empty() ? std::filesystem::current_path() : projectRoot, ec);
-    if (ec) { error = "could not resolve the TRG project folder: " + ec.message(); return false; }
+    if (ec) { error = "could not resolve the Axolotl project folder: " + ec.message(); return false; }
     resolved = std::filesystem::weakly_canonical(root / supplied, ec);
     if (ec) { error = "could not resolve the requested project path: " + ec.message(); return false; }
     const auto relative = resolved.lexically_relative(root);
     if (relative.empty() || (relative != "." && *relative.begin() == "..")) {
-        error = "PowerShell path must stay inside the TRG project folder";
+        error = "PowerShell path must stay inside the Axolotl project folder";
         return false;
     }
     if (!std::filesystem::exists(resolved, ec) || ec) {
@@ -5431,7 +5431,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         const std::string& sourceLine = blockIndex->trimmedLine(i);
         if (sourceLine.empty() || sourceLine == "(" || sourceLine == ")") continue;
         if (sourceLine == "{" || sourceLine == "}") {
-            reportError(i + 1, "TRG blocks use ( and ); braces are not supported");
+            reportError(i + 1, "Axolotl blocks use ( and ); braces are not supported");
             continue;
         }
 
@@ -5489,7 +5489,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         const std::vector<std::string>* activeTokenSource = tokenSource;
         std::string cmd = lower(activeTokenSource->front());
         if (cmd == "end" || cmd == "endif" || cmd == "endloop" || cmd == "endwhile") {
-            reportError(i + 1, "TRG blocks close with ) on its own line; end commands are not used");
+            reportError(i + 1, "Axolotl blocks close with ) on its own line; end commands are not used");
             continue;
         }
         if (cmd == "show" && uiMode && activeTokenSource->size() == 2) {
@@ -10573,7 +10573,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (target.empty()) { reportError(i + 1, "use connect (file.trg)"); continue; }
                 bool pathValid = false;
                 const std::filesystem::path connectedPath = projectExistingFile(target, pathValid);
-                if (!pathValid) { reportError(i + 1, "connected file must stay inside the TRG project folder", target); continue; }
+                if (!pathValid) { reportError(i + 1, "connected file must stay inside the Axolotl project folder", target); continue; }
                 if (executedFileKeys.count(lower(canonicalProjectPath(connectedPath).u8string()))) continue;
                 static thread_local unsigned connectDepth = 0;
                 if (connectDepth >= 16) { reportError(i + 1, "connect depth exceeded", target); continue; }
@@ -10630,9 +10630,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (includeDepth >= 16) { reportError(i + 1, "module include depth exceeded", tokens[1]); continue; }
                     bool pathValid = false;
                     const std::filesystem::path modulePath = projectExistingFile(moduleName, pathValid);
-                    if (!pathValid) { reportError(i + 1, "module must be inside the TRG project folder", moduleName); continue; }
+                    if (!pathValid) { reportError(i + 1, "module must be inside the Axolotl project folder", moduleName); continue; }
                     std::ifstream module(modulePath, std::ios::binary);
-                    if (!module) { reportError(i + 1, "could not open TRG module", moduleName); continue; }
+                    if (!module) { reportError(i + 1, "could not open Axolotl module", moduleName); continue; }
                     const std::vector<std::string> moduleProgram = readProgram(module);
                     LibraryState moduleLibraries;
                     scanLibraries(moduleProgram, moduleLibraries);
@@ -10678,17 +10678,17 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 tokens[1].front() == '(' && tokens[1].back() == ')') {
                 const std::string library = lower(tokens[1]);
                 static const std::unordered_set<std::string> extensionNames = {"video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps","pdf","email","websocket","server","image","spreadsheet","markdown","fonts","clipboard","notifications","archive","datetime","geometry","color","uuid","xml","yaml","checksum","csv","validation","encoding","hashing","randomx","collections","vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph","statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode","permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier","angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2"};
-                if (library.size() > 2 && library.front() == '(' && library.back() == ')' && extensionNames.count(library.substr(1, library.size()-2))) { extendedLibrariesEnabled.insert(library.substr(1, library.size()-2)); appendOutput("TRG extension library enabled.\r\n"); continue; }
-                if (library == "(files)") { filesEnabled = true; appendOutput("TRG files library enabled.\r\n"); continue; }
-                if (library == "(json)") { jsonEnabled = true; appendOutput("TRG JSON library enabled.\r\n"); continue; }
-                if (library == "(database)" || library == "(db)") { databaseEnabled = true; appendOutput("TRG Database library enabled.\r\n"); continue; }
-                if (library == "(crypto)") { cryptoEnabled = true; appendOutput("TRG Crypto library enabled.\r\n"); continue; }
-                if (library == "(logging)" || library == "(log)") { loggingEnabled = true; appendOutput("TRG Logging library enabled.\r\n"); continue; }
-                if (library == "(profiler)" || library == "(profile)") { profilerEnabled = true; appendOutput("TRG Profiler library enabled.\r\n"); continue; }
-                if (library == "(web)") { webEnabled = true; appendOutput("TRG WebAssembly commands enabled.\r\n"); continue; }
+                if (library.size() > 2 && library.front() == '(' && library.back() == ')' && extensionNames.count(library.substr(1, library.size()-2))) { extendedLibrariesEnabled.insert(library.substr(1, library.size()-2)); appendOutput("Axolotl extension library enabled.\r\n"); continue; }
+                if (library == "(files)") { filesEnabled = true; appendOutput("Axolotl files library enabled.\r\n"); continue; }
+                if (library == "(json)") { jsonEnabled = true; appendOutput("Axolotl JSON library enabled.\r\n"); continue; }
+                if (library == "(database)" || library == "(db)") { databaseEnabled = true; appendOutput("Axolotl Database library enabled.\r\n"); continue; }
+                if (library == "(crypto)") { cryptoEnabled = true; appendOutput("Axolotl Crypto library enabled.\r\n"); continue; }
+                if (library == "(logging)" || library == "(log)") { loggingEnabled = true; appendOutput("Axolotl Logging library enabled.\r\n"); continue; }
+                if (library == "(profiler)" || library == "(profile)") { profilerEnabled = true; appendOutput("Axolotl Profiler library enabled.\r\n"); continue; }
+                if (library == "(web)") { webEnabled = true; appendOutput("Axolotl WebAssembly commands enabled.\r\n"); continue; }
                 if (library == "(collision)") { collisionEnabled = true; appendOutput("TRG collision helpers enabled.\r\n"); continue; }
                 if (library == "(physics)") { physicsEnabled = true; appendOutput("TRG physics library enabled.\r\n"); continue; }
-                if (library == "(engine)") { engineEnabled = true; appendOutput("TRG native engine enabled.\r\n"); continue; }
+                if (library == "(engine)") { engineEnabled = true; appendOutput("Axolotl native engine enabled.\r\n"); continue; }
                 if (library == "(3d)") { threeDEnabled = true; appendOutput("TRG 3D library enabled.\r\n"); continue; }
                 if (library == "(manual)") { manualMode = true; continue; }
                 if (library == "(ui)" || library == "(animation)") { uiMode = true; continue; }
@@ -10711,9 +10711,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(time)") { timeEnabled = true; appendOutput("TRG time library enabled.\r\n"); continue; }
                 if (library == "(convert)") { convertEnabled = true; appendOutput("TRG convert library enabled.\r\n"); continue; }
                 if (library == "(stats)") { statsEnabled = true; appendOutput("TRG stats library enabled.\r\n"); continue; }
-                if (library == "(units)") { unitsEnabled = true; appendOutput("TRG units library enabled.\r\n"); continue; }
+                if (library == "(units)") { unitsEnabled = true; appendOutput("Axolotl units library enabled.\r\n"); continue; }
                 if (library == "(style)") { styleEnabled = true; appendOutput("TRG style library enabled.\r\n"); continue; }
-                if (library == "(art)") { artEnabled = true; appendOutput("TRG art library enabled.\r\n"); continue; }
+                if (library == "(art)") { artEnabled = true; appendOutput("Axolotl art library enabled.\r\n"); continue; }
 #ifdef __ANDROID__
                 if (library == "(ads)") { androidEnabled = adsEnabled = true; appendOutput("TRG ads library enabled.\r\n"); continue; }
                 if (library == "(purchase)") { androidEnabled = purchasesEnabled = true; appendOutput("TRG Play Billing library enabled.\r\n"); continue; }
@@ -10742,7 +10742,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     initializeControls(variables, types);
                     manualMode = true;
                     uiMode = true;
-                    appendOutput("All built-in TRG libraries enabled.\r\n");
+                    appendOutput("All built-in Axolotl libraries enabled.\r\n");
                     continue;
                 }
                 reportError(i + 1, "unknown library", tokens[1]);
@@ -10774,7 +10774,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             bool pathValid = false;
             const std::filesystem::path modulePath = projectExistingFile(valueFor(tokens[1], variables), pathValid);
             if (!pathValid) {
-                reportError(i + 1, "module path must exist inside the TRG project folder", tokens[1]);
+                reportError(i + 1, "module path must exist inside the Axolotl project folder", tokens[1]);
                 continue;
             }
             const std::string moduleKey = lower(canonicalProjectPath(modulePath).u8string());
@@ -10910,7 +10910,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (target.empty()) { reportError(i + 1, "use run (file.trg)"); continue; }
             bool pathValid = false;
             const std::filesystem::path runPath = projectExistingFile(target, pathValid);
-            if (!pathValid) { reportError(i + 1, "run target must stay inside the TRG project folder", target); continue; }
+            if (!pathValid) { reportError(i + 1, "run target must stay inside the Axolotl project folder", target); continue; }
             const std::string runKey = lower(canonicalProjectPath(runPath).u8string());
             
             
@@ -10999,7 +10999,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (trgDatabaseTransactionActive) { reportError(i + 1, "commit or roll back before opening another database"); continue; }
                     bool validPath = false;
                     const auto path = projectFilePath(valueFor(tokens[2], variables), validPath);
-                    if (!validPath) { reportError(i + 1, "database path must stay inside the TRG project folder", tokens[2]); continue; }
+                    if (!validPath) { reportError(i + 1, "database path must stay inside the Axolotl project folder", tokens[2]); continue; }
                     if (std::filesystem::exists(path)) {
                         if (!loadTrgDatabase(path, dbError)) { reportError(i + 1, dbError, tokens[2]); continue; }
                     } else {
@@ -11011,7 +11011,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (trgDatabaseTransactionActive) { reportError(i + 1, "commit or roll back before opening another database"); continue; }
                     bool validPath = false;
                     const auto path = projectFilePath(valueFor(tokens[1], variables), validPath);
-                    if (!validPath) { reportError(i + 1, "database path must stay inside the TRG project folder", tokens[1]); continue; }
+                    if (!validPath) { reportError(i + 1, "database path must stay inside the Axolotl project folder", tokens[1]); continue; }
                     if (std::filesystem::exists(path)) {
                         if (!loadTrgDatabase(path, dbError)) { reportError(i + 1, dbError, tokens[1]); continue; }
                     } else {
@@ -11380,7 +11380,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (target.empty()) { reportError(i + 1, "use json read (file.json)"); continue; }
                 bool pathValid = false;
                 const std::filesystem::path jsonPath = projectExistingFile(target, pathValid);
-                if (!pathValid) { reportError(i + 1, "JSON file must stay inside the TRG project folder", target); continue; }
+                if (!pathValid) { reportError(i + 1, "JSON file must stay inside the Axolotl project folder", target); continue; }
                 std::string jsonError;
                 if (!readJsonIntoVariables(jsonPath, variables, types, jsonError)) {
                     reportError(i + 1, jsonError, target);
@@ -11439,7 +11439,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const std::string relative = location.empty() ? fileName : location + "/" + fileName;
             bool pathValid = false;
             const std::filesystem::path outputPath = projectFilePath(relative, pathValid);
-            if (!pathValid) { reportError(i + 1, "file must stay inside the TRG project folder", relative); continue; }
+            if (!pathValid) { reportError(i + 1, "file must stay inside the Axolotl project folder", relative); continue; }
             std::error_code directoryError;
             if (!outputPath.parent_path().empty())
                 std::filesystem::create_directories(outputPath.parent_path(), directoryError);
@@ -13749,7 +13749,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (tokens.size() != 2) { reportError(i + 1, "use engine create [GRAVITY_X GRAVITY_Y GRAVITY_Z]"); continue; }
                 if (nativeTrgEngine) trg_engine_destroy(nativeTrgEngine);
                 nativeTrgEngine = trg_engine_create(&config); nativeTrgBodies.clear();
-                if (!nativeTrgEngine) reportError(i + 1, "could not create native engine"); else appendOutput("TRG engine created (fixed 60 Hz simulation).\r\n");
+                if (!nativeTrgEngine) reportError(i + 1, "could not create native engine"); else appendOutput("Axolotl engine created (fixed 60 Hz simulation).\r\n");
                 continue;
             }
             if (action == "destroy") {
@@ -14638,7 +14638,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (tokens.size() < minimum) { reportError(i + 1, "missing file command arguments", cmd); continue; }
             bool pathValid = false;
             const std::filesystem::path filePath = projectFilePath(valueFor(tokens[1], variables), pathValid);
-            if (!pathValid) { reportError(i + 1, "file path must stay inside the TRG project folder", tokens[1]); continue; }
+            if (!pathValid) { reportError(i + 1, "file path must stay inside the Axolotl project folder", tokens[1]); continue; }
             try {
                 if (cmd == "read_file") {
                     if (!validName(tokens[2])) { reportError(i + 1, "read_file needs a destination variable", tokens[2]); continue; }
@@ -14724,7 +14724,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (tokens.size() < required) { reportError(i + 1, "missing file command arguments", cmd); continue; }
             bool firstValid = false;
             const std::filesystem::path firstPath = projectFilePath(valueFor(tokens[1], variables), firstValid);
-            if (!firstValid) { reportError(i + 1, "file path must stay inside the TRG project folder", tokens[1]); continue; }
+            if (!firstValid) { reportError(i + 1, "file path must stay inside the Axolotl project folder", tokens[1]); continue; }
             try {
                 if (cmd == "create_directory" || cmd == "make_directory") {
                     std::filesystem::create_directories(firstPath);
@@ -14758,7 +14758,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     } else {
                         secondPath = projectFilePath(valueFor(tokens[2], variables), secondValid);
                     }
-                    if (!secondValid) { reportError(i + 1, "destination must stay inside the TRG project folder", tokens[2]); continue; }
+                    if (!secondValid) { reportError(i + 1, "destination must stay inside the Axolotl project folder", tokens[2]); continue; }
                     if (!secondPath.parent_path().empty()) std::filesystem::create_directories(secondPath.parent_path());
                     if (cmd == "copy_file") {
                         std::filesystem::copy_file(firstPath, secondPath, std::filesystem::copy_options::overwrite_existing);
@@ -15052,7 +15052,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             } else if (action == "open_file" || action == "open_folder") {
                 bool pathValid = false;
                 const std::filesystem::path targetPath = projectFilePath(valueFor(tokens[2], variables), pathValid);
-                if (!pathValid) { reportError(i + 1, "path must stay inside the TRG project folder", tokens[2]); continue; }
+                if (!pathValid) { reportError(i + 1, "path must stay inside the Axolotl project folder", tokens[2]); continue; }
                 if (action == "open_folder" && !std::filesystem::is_directory(targetPath)) { reportError(i + 1, "folder does not exist", tokens[2]); continue; }
                 if (action == "open_file" && !std::filesystem::is_regular_file(targetPath)) { reportError(i + 1, "file does not exist", tokens[2]); continue; }
                 const std::wstring target = targetPath.wstring();
@@ -15254,7 +15254,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (tokens.size() != 3) { reportError(i + 1, "use audio render FILE.wav"); continue; }
                 bool pathValid = false;
                 const std::filesystem::path outputPath = projectFilePath(valueFor(tokens[2], variables), pathValid);
-                if (!pathValid) { reportError(i + 1, "audio output must stay inside the TRG project folder", tokens[2]); continue; }
+                if (!pathValid) { reportError(i + 1, "audio output must stay inside the Axolotl project folder", tokens[2]); continue; }
                 std::string audioError;
                 if (!trgAudioProject.renderWav(outputPath.u8string(), audioError)) reportError(i + 1, audioError, tokens[2]);
                 else appendOutput("Audio rendered: " + outputPath.filename().u8string() + "\r\n");
@@ -15281,7 +15281,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             bool pathValid = false;
             const std::filesystem::path mediaPath = projectFilePath(valueFor(tokens[1], variables), pathValid);
             if (!pathValid || !std::filesystem::is_regular_file(mediaPath)) {
-                reportError(i + 1, "media file must exist inside the TRG project folder", tokens[1]);
+                reportError(i + 1, "media file must exist inside the Axolotl project folder", tokens[1]);
                 continue;
             }
 #ifdef __ANDROID__
@@ -15298,7 +15298,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 
         if (cmd == "web_page") {
-            if (!webEnabled) { reportError(i + 1, "enable TRG Web with add (web)"); continue; }
+            if (!webEnabled) { reportError(i + 1, "enable Axolotl Web with add (web)"); continue; }
             if (tokens.size() < 2) { reportError(i + 1, "use page TITLE"); continue; }
             std::string title; for(std::size_t n=1;n<tokens.size();++n){if(n>1)title+=' ';title+=valueFor(tokens[n],variables);}
             const std::string safeTitle=htmlEscape(title); webRowOpen=false;
@@ -15422,7 +15422,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         if (cmd == "web_video") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use video PROJECT_FILE");continue;}
             bool valid=false;const auto path=projectFilePath(valueFor(tokens[1],variables),valid);
-            if(!valid||!std::filesystem::is_regular_file(path)){reportError(i+1,"video must be inside the TRG project folder");continue;}
+            if(!valid||!std::filesystem::is_regular_file(path)){reportError(i+1,"video must be inside the Axolotl project folder");continue;}
             std::ifstream file(path,std::ios::binary);std::ostringstream bytes;bytes<<file.rdbuf();const std::string ext=lower(path.extension().u8string());
             const std::string mime=ext==".webm"?"video/webm":"video/mp4";
             webPageHtml+="<video controls playsinline preload=\"metadata\" src=\"data:"+mime+";base64,"+base64Encode(bytes.str())+"\"></video>";continue;
@@ -15450,7 +15450,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (!webEnabled || webPageHtml.empty() || tokens.size() != 2) { reportError(i + 1, "use web_image PROJECT_FILE after web_page"); continue; }
             bool pathValid = false;
             const auto imagePath = projectFilePath(valueFor(tokens[1], variables), pathValid);
-            if (!pathValid || !std::filesystem::is_regular_file(imagePath)) { reportError(i + 1, "image must be inside the TRG project folder", tokens[1]); continue; }
+            if (!pathValid || !std::filesystem::is_regular_file(imagePath)) { reportError(i + 1, "image must be inside the Axolotl project folder", tokens[1]); continue; }
             std::ifstream imageFile(imagePath, std::ios::binary);
             std::ostringstream bytes; bytes << imageFile.rdbuf();
             const std::string extension = lower(imagePath.extension().u8string());
@@ -15484,7 +15484,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             bool pathValid = false;
             const std::filesystem::path wasmPath = projectFilePath(valueFor(tokens[1], variables), pathValid);
             if (!pathValid || !std::filesystem::is_regular_file(wasmPath) || lower(wasmPath.extension().u8string()) != ".wasm") {
-                reportError(i + 1, "run_wasm needs an existing .wasm file inside the TRG project folder", tokens[1]);
+                reportError(i + 1, "run_wasm needs an existing .wasm file inside the Axolotl project folder", tokens[1]);
                 continue;
             }
 #ifdef __ANDROID__
