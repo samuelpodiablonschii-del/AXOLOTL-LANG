@@ -133,7 +133,7 @@ TRG.exe compile hello.axo
 
 This creates `hello.exe`, which contains the TRG app and source program. It runs without a separate `.trg` file, but is an interpreter package rather than native machine-code compilation. Packaged apps use the purple TRG icon. Launching a `.trg` file or a compiled app that enables `add (ui)` opens a separate full-window TRG UI app with the editor, code pane, and terminal hidden. Programs without `add (ui)` open in a dedicated purple TRG Terminal window; the desktop editor's own Preview button remains available when you run a project from the editor.
 
-Open `TRG-Example.axo` from your Desktop for a clickable tour. Each button explains the feature, shows the relevant code, and runs it; UI and animation examples appear in the display area.
+Open `Axolotl-Example.axo` from your Desktop for a clickable tour. Each button explains the feature, shows the relevant code, and runs it; UI and animation examples appear in the display area.
 
 `TRG-ComputationalEngine.axo` is a non-interactive, loop-heavy example that performs prime and perfect-number searches, generates Fibonacci numbers, approximates pi, applies Newton's square-root method, and calculates a harmonic sum.
 
