@@ -27,11 +27,11 @@ Read [`manual.txt`](manual.txt) for the command dictionary, ordered TRG learning
 
 ## Easy game library
 
-Enable the beginner-friendly game syntax with `add (easy)`. It creates menu buttons, switches between screens, and sets up a draggable bouncing player and screen-edge walls using short declarative statements. See [the easy library guide](TRG-GAME-GUIDE.md) and [the runnable example](examples/game-menu-drag-launch.trg).
+Enable the beginner-friendly game syntax with `add (easy)`. It creates menu buttons, switches between screens, and sets up a draggable bouncing player and screen-edge walls using short declarative statements. See [the easy library guide](TRG-GAME-GUIDE.md) and [the runnable example](examples/game-menu-drag-launch.axo).
 
 ## Joke library
 
-Enable the deliberately pointless command collection with `add (joke)`. Every joke command is standalone and takes no arguments. See [JOKE-LIBRARY.md](JOKE-LIBRARY.md) and [the runnable example](examples/joke-library.trg).
+Enable the deliberately pointless command collection with `add (joke)`. Every joke command is standalone and takes no arguments. See [JOKE-LIBRARY.md](JOKE-LIBRARY.md) and [the runnable example](examples/joke-library.axo).
 
 ## Audio synthesis
 
@@ -56,7 +56,7 @@ sound save
 sound play clubBeat
 \`\`\`
 
-Use \`audio play\` to play the current sequence immediately, or \`audio render beat.wav\` when you explicitly want a WAV export. Playback uses Android AudioTrack, Windows waveOut, or SDL queued audio on Linux. See [the complete beat example](examples/audio-beats.trg) and [the command manual](manual.txt).
+Use \`audio play\` to play the current sequence immediately, or \`audio render beat.wav\` when you explicitly want a WAV export. Playback uses Android AudioTrack, Windows waveOut, or SDL queued audio on Linux. See [the complete beat example](examples/audio-beats.axo) and [the command manual](manual.txt).
 
 ## Low-level memory library
 
@@ -77,7 +77,7 @@ pixel_buffer line frame 0 0 319 179 #FFFFFFFF
 pixel_buffer present frame 10 10 80 45
 ```
 
-The C++ pixel kernels use AVX2 or SSE2 on supported x86 builds and ARM NEON on supported ARM builds; other targets use a portable fallback. The `copy` action validates both rectangles and handles overlapping copies like `memmove`. Circle and text drawing clip pixels to the buffer. `swap` exchanges equal-sized pixel arrays so scripts can render into a back buffer before presenting the front buffer. Row/address results are buffer-relative pixel offsets, not arbitrary native pointers. Run `tests/pixel_buffer/run-tests.sh` (or the `.bat` equivalent) for the standalone C++ kernel tests. See [examples/manual-pixel-buffer.trg](examples/manual-pixel-buffer.trg) and [examples/manual-ui-bounce-game.trg](examples/manual-ui-bounce-game.trg) for examples.
+The C++ pixel kernels use AVX2 or SSE2 on supported x86 builds and ARM NEON on supported ARM builds; other targets use a portable fallback. The `copy` action validates both rectangles and handles overlapping copies like `memmove`. Circle and text drawing clip pixels to the buffer. `swap` exchanges equal-sized pixel arrays so scripts can render into a back buffer before presenting the front buffer. Row/address results are buffer-relative pixel offsets, not arbitrary native pointers. Run `tests/pixel_buffer/run-tests.sh` (or the `.bat` equivalent) for the standalone C++ kernel tests. See [examples/manual-pixel-buffer.axo](examples/manual-pixel-buffer.axo) and [examples/manual-ui-bounce-game.axo](examples/manual-ui-bounce-game.axo) for examples.
 
 ## Experimental TRG-C migration
 
@@ -133,7 +133,7 @@ TRG.exe compile hello.trg
 
 This creates `hello.exe`, which contains the TRG app and source program. It runs without a separate `.trg` file, but is an interpreter package rather than native machine-code compilation. Packaged apps use the purple TRG icon. Launching a `.trg` file or a compiled app that enables `add (ui)` opens a separate full-window TRG UI app with the editor, code pane, and terminal hidden. Programs without `add (ui)` open in a dedicated purple TRG Terminal window; the desktop editor's own Preview button remains available when you run a project from the editor.
 
-Open `TRG-Example.trg` from your Desktop for a clickable tour. Each button explains the feature, shows the relevant code, and runs it; UI and animation examples appear in the display area.
+Open `TRG-Example.axo` from your Desktop for a clickable tour. Each button explains the feature, shows the relevant code, and runs it; UI and animation examples appear in the display area.
 
 `TRG-ComputationalEngine.trg` is a non-interactive, loop-heavy example that performs prime and perfect-number searches, generates Fibonacci numbers, approximates pi, applies Newton's square-root method, and calculates a harmonic sum.
 
@@ -979,7 +979,7 @@ wall = edges
 - Drag and release the player to launch it.
 - The player bounces off the screen-edge walls.
 
-See [TRG-GAME-GUIDE.md](TRG-GAME-GUIDE.md) and [the runnable example](examples/game-menu-drag-launch.trg).
+See [TRG-GAME-GUIDE.md](TRG-GAME-GUIDE.md) and [the runnable example](examples/game-menu-drag-launch.axo).
 
 ### Physics
 
@@ -1348,7 +1348,7 @@ ads hide
 
 **Purchases:** the integration uses Google Play Billing for one-time products (`inapp`) and subscriptions (`subs`). Product IDs must exist in the app's Play Console catalogue. `purchase buy` reports `purchased_unverified` for a completed device-side purchase; this is deliberately not an entitlement grant. Send the returned token from `purchase token PRODUCT_ID RESULT` to a secure backend and verify it with Google Play before unlocking content. Only then acknowledge a non-consumable/subscription purchase with `purchase acknowledge`, or consume a verified consumable with `purchase consume`. `purchase restore` checks currently owned products; it does not prove server-side validity. Test purchases with Play's test environment, not real customer transactions.
 
-The Android monetization bridge is not available in desktop or Linux builds. Build the Android app with the repository's Gradle wrapper to include the Mobile Ads SDK 25.5.0, UMP 4.0.0, and Play Billing 9.2.1. See `examples/android-monetization.trg` for a complete source example.
+The Android monetization bridge is not available in desktop or Linux builds. Build the Android app with the repository's Gradle wrapper to include the Mobile Ads SDK 25.5.0, UMP 4.0.0, and Play Billing 9.2.1. See `examples/android-monetization.axo` for a complete source example.
 
 ### Mobile run preview
 
@@ -1392,7 +1392,7 @@ button name first label "First action" parent panel w 80 h 12 (
 )
 ```
 
-The same computed geometry feeds the native render data and shared hit testing. See `examples/ui-layout.trg` and the “Shared C++ UI layout engine” section in `manual.txt`. Run `tests/run-ui-contract.bat` (Windows) or `tests/run-ui-contract.sh` (Linux) to run the C++ UI contract and layout regression tests.
+The same computed geometry feeds the native render data and shared hit testing. See `examples/ui-layout.axo` and the “Shared C++ UI layout engine” section in `manual.txt`. Run `tests/run-ui-contract.bat` (Windows) or `tests/run-ui-contract.sh` (Linux) to run the C++ UI contract and layout regression tests.
 
 
 ## PowerShell and system libraries
