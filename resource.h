@@ -1,1 +1,1 @@
-#define IDI_TRG 101
+#define IDI_AXOLOTL 101
