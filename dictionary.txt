@@ -16,9 +16,9 @@ LINUX DESKTOP RUNTIME
 Build on Linux with bash build-linux.sh, or on Windows with compile-linux.bat (WSL).
 Dependencies: g++, pkg-config, libsdl2-dev, libsdl2-ttf-dev, fonts-dejavu-core.
 The build creates libtrg.so and trg-linux.
-Run a program: ./trg-linux program.trg
+Run a program: ./trg-linux program.axo
 Open TRG Studio: ./trg-linux (or ./trg-linux --studio).
-Edit an existing file: ./trg-linux edit path/to/file.trg.
+Edit an existing file: ./trg-linux edit path/to/file.axo.
 Studio includes a native SDL2 source editor, syntax colouring, line numbers,
 keyboard editing, clipboard, undo/redo, open/save/save-as, output panel, F5 run, and a 2D Scene editor.
 The running program opens its own preview window; close it to return to Studio.
@@ -657,7 +657,7 @@ Replace FILE_PATH with a real project file path and RESULT_VARIABLE with
 the name of a word variable that should receive the file contents.
 
 1. SOURCE FILES AND COMMENTS
-A TRG program is normally saved as a .trg file and executed by Checker/TRG.
+An Axolotl-LANG program is normally saved as a .axo file and executed by the Axolotl runtime. Legacy .trg source files remain supported.
 A comment starts with // and continues to the end of that line.
 Parentheses define code blocks. Use round parentheses, not curly braces.
 Libraries are enabled for the whole source file with: use LIBRARY
@@ -897,7 +897,7 @@ minimum, maximum, format_number, and random.
 File commands include read_file, write_file, append_file, copy_file,
 move_file, delete_file, rename_file, file_exists, file_size, list_files,
 create_directory, and make_directory.
-connect FILE.trg loads another TRG source file into a project.
+connect FILE.axo loads another Axolotl source file into a project (legacy .trg paths also work).
 Keep file paths inside the project directory unless a platform-specific
 command explicitly documents a different scope.
 Android TRG Studio maintains projects/default/ with src/, assets/, data/,
