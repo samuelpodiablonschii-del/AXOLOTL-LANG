@@ -398,16 +398,16 @@ static bool hit(int x,int y,int bx,int by,int bw,int bh){return x>=bx&&x<bx+bw&&
 static int runStudio(const std::filesystem::path& initial={}) {
     if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)!=0){std::cerr<<"SDL init failed: "<<SDL_GetError()<<"\n";return 1;}
     if(TTF_Init()!=0){std::cerr<<"SDL_ttf init failed: "<<TTF_GetError()<<"\n";SDL_Quit();return 1;}
-    SDL_Window* window=SDL_CreateWindow("TRG Studio",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1280,820,
+    SDL_Window* window=SDL_CreateWindow("Bolt Studio",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1280,820,
         SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
-    if(!window){std::cerr<<"Could not create TRG Studio: "<<SDL_GetError()<<"\n";TTF_Quit();SDL_Quit();return 1;}
+    if(!window){std::cerr<<"Could not create Bolt Studio: "<<SDL_GetError()<<"\n";TTF_Quit();SDL_Quit();return 1;}
     SDL_SetWindowMinimumSize(window,760,520);
     SDL_Renderer* renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
     if(!renderer)renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
     if(!renderer){SDL_DestroyWindow(window);TTF_Quit();SDL_Quit();return 1;}
     EditorState e;
     if(!initial.empty())load(e,initial);
-    if(e.source.empty()&&e.path.empty())e.source="// Welcome to TRG Studio\n// Open a .trg file or start writing TRG code.\n\nadd (ui)\n\ntext heading \"Hello from TRG\" x 10 y 80 size 5 color #FFFFFF\nbutton name demo label \"Run this program\" x 10 y 60 w 30 h 10 color #7043BE (\n    say \"TRG Studio is running your code.\"\n)\n";
+    if(e.source.empty()&&e.path.empty())e.source="// Welcome to Bolt Studio\n// Open a .trg file or start writing TRG code.\n\nadd (ui)\n\ntext heading \"Hello from TRG\" x 10 y 80 size 5 color #FFFFFF\nbutton name demo label \"Run this program\" x 10 y 60 w 30 h 10 color #7043BE (\n    say \"Bolt Studio is running your code.\"\n)\n";
     TTF_Font* font=monoFont(16);TTF_Font* small=trg_linux_ui::openFont(14,false);TTF_Font* title=trg_linux_ui::openFont(18,true);
     if(!font)font=title;
     if(!small)small=title;
