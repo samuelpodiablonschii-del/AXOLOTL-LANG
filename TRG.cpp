@@ -21516,9 +21516,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 editorTabRects.push_back(tabRect);
                 if(activeTab)fill(tabRect,RGB(43,35,57));
                 const std::wstring tabName=tabPath.empty()?L"Untitled.axo":tabPath.filename().wstring();
-                const std::wstring tabLabel=L"  ◈  "+tabName+(activeTab&&editorDirty?L"  ●":L"");
+                const std::wstring tabLabel=L"  >  "+tabName+(activeTab&&editorDirty?L"  ●":L"");
                 label(tabLabel.c_str(),{tabRect.left+scaleForDpi(window,5),tabRect.top,tabRect.right-scaleForDpi(window,22),tabRect.bottom},activeTab?RGB(245,239,255):RGB(155,146,170),10,activeTab);
-                label(L"×",{tabRect.right-scaleForDpi(window,22),tabRect.top,tabRect.right-scaleForDpi(window,4),tabRect.bottom},RGB(151,139,170),11,false,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+                label(L"x",{tabRect.right-scaleForDpi(window,22),tabRect.top,tabRect.right-scaleForDpi(window,4),tabRect.bottom},RGB(151,139,170),11,false,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
                 tabX+=tabWidth;
             }
             fill(editorGutterRect,RGB(19,17,26));
@@ -21550,14 +21550,14 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 fill({codeLeft,panelTop,width,height-status},RGB(23,20,31));
                 fill({codeLeft,panelTop,width,panelTop+scaleForDpi(window,26)},RGB(29,25,39));
                 label(L"TERMINAL",{codeLeft+scaleForDpi(window,14),panelTop,width-scaleForDpi(window,100),panelTop+scaleForDpi(window,26)},RGB(215,204,232),10,true);
-                label(L"OUTPUT  •  AXOLOTL RUNTIME",{codeLeft+scaleForDpi(window,100),panelTop,width-scaleForDpi(window,12),panelTop+scaleForDpi(window,26)},RGB(135,126,151),9);
+                label(L"OUTPUT  |  AXOLOTL RUNTIME",{codeLeft+scaleForDpi(window,100),panelTop,width-scaleForDpi(window,12),panelTop+scaleForDpi(window,26)},RGB(135,126,151),9);
             }
             fill({0,height-status,width,height},RGB(105,67,170));
             DWORD caret=0,caretEnd=0;if(codeEditor)SendMessageW(codeEditor,EM_GETSEL,reinterpret_cast<WPARAM>(&caret),reinterpret_cast<LPARAM>(&caretEnd));
             const LONG line=codeEditor?static_cast<LONG>(SendMessageW(codeEditor,EM_LINEFROMCHAR,caret,0))+1:1;
             const LONG lineStart=codeEditor?static_cast<LONG>(SendMessageW(codeEditor,EM_LINEINDEX,line-1,0)):0;
             const LONG column=std::max<LONG>(1,static_cast<LONG>(caret)-lineStart+1);
-            wchar_t statusText[160];swprintf(statusText,160,L"  Axolotl  |  .AXO  |  Ln %ld, Col %ld  |  %s  |  UTF-8",line,column,editorDirty?L"Modified":L"Ready");
+            wchar_t statusText[160];swprintf(statusText,160,L"  Axolotl  |  .AXO  |  Ln %ld, Col %ld  |  %ls  |  UTF-8",line,column,editorDirty?L"Modified":L"Ready");
             label(statusText,{scaleForDpi(window,8),height-status,width-scaleForDpi(window,10),height},RGB(255,255,255),9);
             EndPaint(window,&paint);return 0;
         }
