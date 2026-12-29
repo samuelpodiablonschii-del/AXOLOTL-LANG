@@ -3,14 +3,14 @@ setlocal EnableExtensions
 pushd "%~dp0" >nul 2>nul
 if errorlevel 1 goto :failed_no_push
 
-title TRG - Windows Desktop Builder
+title Axolotl - Windows Desktop Builder
 set "ROOT=%~dp0"
 set "OUTPUT=%ROOT%TRG-build.exe"
 set "RESOURCE_OBJ=%ROOT%trg-resource.o"
 set "RESOURCE_RES=%ROOT%trg-resource.res"
 
 echo ========================================
-echo       TRG - WINDOWS DESKTOP BUILD
+echo       AXOLOTL - WINDOWS DESKTOP BUILD
 echo ========================================
 echo.
 
@@ -47,13 +47,15 @@ windres.exe "%ROOT%TRG.rc" -O coff -o "%RESOURCE_OBJ%"
 if errorlevel 1 goto :failed
 
 echo.
-echo [2/8] Building TRG Studio...
+echo [2/8] Building Axolotl Studio...
 g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode "%ROOT%TRG.cpp" "%RESOURCE_OBJ%" -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinspool -lwinmm -ladvapi32 -loleacc -luuid -lole32 -loleaut32 -o "%OUTPUT%"
 if errorlevel 1 goto :failed
 copy /Y "%OUTPUT%" "%ROOT%TRG.exe" >nul
 if errorlevel 1 (
-    echo WARNING: Could not update TRG.exe. Close TRG Studio and rebuild.
+    echo WARNING: Could not update the legacy TRG.exe alias. Close Axolotl Studio and rebuild.
 )
+copy /Y "%OUTPUT%" "%ROOT%Axolotl.exe" >nul
+if errorlevel 1 goto :failed
 
 echo.
 echo [3/8] Building UI-app.exe...
@@ -101,7 +103,7 @@ rc.exe /nologo /fo "%RESOURCE_RES%" "%ROOT%TRG.rc"
 if errorlevel 1 goto :failed
 
 echo.
-echo [2/6] Building TRG Studio...
+echo [2/6] Building Axolotl Studio...
 cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG.cpp" "%RESOURCE_RES%" /link /SUBSYSTEM:WINDOWS comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winspool.lib winmm.lib advapi32.lib oleacc.lib uuid.lib ole32.lib oleaut32.lib /OUT:"%OUTPUT%"
 if errorlevel 1 goto :failed
 copy /Y "%OUTPUT%" "%ROOT%TRG.exe" >nul
@@ -140,7 +142,7 @@ cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG-Connect-Windows.cpp" /link /S
 if errorlevel 1 goto :failed
 
 :check_output
-for %%F in ("%ROOT%TRG-build.exe" "%ROOT%TRG.exe" "%ROOT%UI-app.exe" "%ROOT%Console-app.exe" "%ROOT%Checker.exe" "%ROOT%TRG-interpreter.exe" "%ROOT%TRGVM.exe" "%ROOT%TRG-Connect.exe") do (
+for %%F in ("%ROOT%TRG-build.exe" "%ROOT%Axolotl.exe" "%ROOT%TRG.exe" "%ROOT%UI-app.exe" "%ROOT%Console-app.exe" "%ROOT%Checker.exe" "%ROOT%TRG-interpreter.exe" "%ROOT%TRGVM.exe" "%ROOT%TRG-Connect.exe") do (
     if not exist "%%~F" (
         echo ERROR: The build did not produce %%~nxF.
         goto :failed
@@ -156,13 +158,14 @@ echo ========================================
 echo           BUILD SUCCESSFUL
 echo ========================================
 echo Created:
-echo   %ROOT%Checker.exe
+echo   %ROOT%Checker.exe  (source checker and launcher)
 echo   %ROOT%UI-app.exe
 echo   %ROOT%Console-app.exe
 echo   %ROOT%TRG-interpreter.exe  (legacy source interpreter; no IDE assets)
 echo   %ROOT%TRGVM.exe  (portable bytecode compiler and VM)
 echo   %ROOT%TRG-Connect.exe  (online collaboration and live file sync)
-echo   %ROOT%TRG.exe  (editor)
+echo   %ROOT%Axolotl.exe  (primary desktop editor)
+echo   %ROOT%TRG.exe  (legacy compatibility alias)
 echo.
 echo Double-click an .axo file after installing the Axolotl file handler. Legacy .trg files remain supported.
 goto :success
