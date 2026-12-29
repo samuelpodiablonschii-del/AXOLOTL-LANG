@@ -31,7 +31,7 @@ for %%F in ("TRG-build.exe" "UI-app.exe" "Console-app.exe" "Checker.exe" "TRG-Co
     echo ERROR: %%~nxF is empty.
     goto :failed
 )
-for %%F in ("TRG-Connect-Windows.cpp" "TRG-Example.axo" "2DEditor.axo" "3DEditor.axo" "trg.ico" "README.md" "checker.txt" "TRG-Installer.rc" "TRG-Installer.cpp" "resource.h") do if not exist "%%~F" (
+for %%F in ("TRG-Connect-Windows.cpp" "Axolotl-Example.axo" "2DEditor.axo" "3DEditor.axo" "trg.ico" "README.md" "checker.txt" "TRG-Installer.rc" "TRG-Installer.cpp" "resource.h") do if not exist "%%~F" (
     echo ERROR: Required installer file is missing: %%~F
     goto :failed
 )
