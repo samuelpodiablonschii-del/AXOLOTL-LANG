@@ -20606,14 +20606,14 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         return 0;
     }
     if (message == WM_LBUTTONDOWN && !previewMode && !standaloneTerminalMode && !standaloneAppMode) {
-        const POINT point={GET_X_LPARAM(lParam),GET_Y_LPARAM(lParam)};
+        const POINT point={static_cast<short>(LOWORD(lParam)),static_cast<short>(HIWORD(lParam))};
         if (point.y>=editorGutterRect.top && point.y<editorGutterRect.bottom &&
             point.x>=editorGutterRect.left && point.x<editorGutterRect.right) {
             const LONG row=(point.y-editorCodeTop)/std::max<LONG>(1,scaleForDpi(window,21));
             const LONG first=codeEditor?static_cast<LONG>(SendMessageW(codeEditor,EM_GETFIRSTVISIBLELINE,0,0)):0;
             const std::size_t line=static_cast<std::size_t>(std::max<LONG>(0,first+row)+1);
             if(trgStudioBreakpoints.erase(line)==0)trgStudioBreakpoints.insert(line);
-            appendOutput("Breakpoint toggled at line "+std::to_string(line)+"\\r\\n");
+            appendOutput("Breakpoint toggled at line "+std::to_string(line)+"\r\n");
             InvalidateRect(window,&editorGutterRect,FALSE);
             return 0;
         }
