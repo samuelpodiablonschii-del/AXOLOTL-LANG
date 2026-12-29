@@ -12,7 +12,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_trg"
-        android:label="Bolt Studio"
+        android:label="Axolotl Studio"
         android:theme="@style/AppTheme">
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
