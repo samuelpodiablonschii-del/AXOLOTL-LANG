@@ -105,14 +105,14 @@ std::filesystem::path desktopExamplePath(const std::filesystem::path& desktop) {
 
 std::filesystem::path desktopShortcutPath(const std::filesystem::path& desktop) {
     std::error_code error;
-    std::filesystem::path candidate = desktop / L"TRG.lnk";
+    std::filesystem::path candidate = desktop / L"Axolotl Studio.lnk";
     if (!std::filesystem::exists(candidate, error)) {
-        if (error) throw std::runtime_error("Could not check the Desktop for an existing TRG shortcut.");
+        if (error) throw std::runtime_error("Could not check the Desktop for an existing Axolotl Studio shortcut.");
         return candidate;
     }
-    if (error) throw std::runtime_error("Could not check the Desktop for an existing TRG shortcut.");
+    if (error) throw std::runtime_error("Could not check the Desktop for an existing Axolotl Studio shortcut.");
     for (unsigned suffix = 1; suffix <= 9999; ++suffix) {
-        candidate = desktop / (L"TRG (TRG " + std::to_wstring(suffix) + L").lnk");
+        candidate = desktop / (L"Axolotl Studio (Phexora " + std::to_wstring(suffix) + L").lnk");
         if (!std::filesystem::exists(candidate, error)) {
             if (error) throw std::runtime_error("Could not choose a Desktop shortcut filename.");
             return candidate;
@@ -125,12 +125,12 @@ void createDesktopShortcut() {
     IShellLinkW* shellLink = nullptr;
     HRESULT result = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
                                       IID_IShellLinkW, reinterpret_cast<void**>(&shellLink));
-    if (FAILED(result)) throw std::runtime_error("Could not create the TRG Desktop shortcut.");
+    if (FAILED(result)) throw std::runtime_error("Could not create the Axolotl Studio Desktop shortcut.");
 
     result = shellLink->SetPath(editorPath.c_str());
     if (SUCCEEDED(result)) result = shellLink->SetWorkingDirectory(installDirectory.c_str());
     if (SUCCEEDED(result)) result = shellLink->SetIconLocation((installDirectory / L"trg.ico").c_str(), 0);
-    if (SUCCEEDED(result)) result = shellLink->SetDescription(L"Open TRG Studio");
+    if (SUCCEEDED(result)) result = shellLink->SetDescription(L"Open Axolotl Studio");
 
     IPersistFile* persistFile = nullptr;
     if (SUCCEEDED(result)) result = shellLink->QueryInterface(IID_IPersistFile,
@@ -140,7 +140,7 @@ void createDesktopShortcut() {
     if (persistFile) persistFile->Release();
     shellLink->Release();
     if (FAILED(result)) {
-        throw std::runtime_error("Could not save the TRG Desktop shortcut (HRESULT " +
+        throw std::runtime_error("Could not save the Axolotl Studio Desktop shortcut (HRESULT " +
                                  std::to_string(static_cast<unsigned long>(result)) + ").");
     }
 }
@@ -278,7 +278,7 @@ void installPackage() {
         const std::wstring message = L"Could not initialize Windows shortcut support (HRESULT " +
             std::to_wstring(static_cast<unsigned long>(comResult)) + L").";
         updateProgress(L"Installation failed.");
-        MessageBoxW(installerWindow, message.c_str(), L"TRG Installer error", MB_OK | MB_ICONERROR);
+        MessageBoxW(installerWindow, message.c_str(), L"Axolotl Installer error", MB_OK | MB_ICONERROR);
         EnableWindow(installButton, TRUE);
         return;
     }
@@ -287,7 +287,9 @@ void installPackage() {
         std::filesystem::create_directories(installDirectory, error);
         if (error) throw std::runtime_error("Could not create the Program Files installation folder.");
 
-        writeEmbeddedFile(editorResourceId, editorPath, L"TRG.exe");
+        writeEmbeddedFile(editorResourceId, editorPath, L"Axolotl.exe");
+        std::filesystem::copy_file(editorPath, installDirectory / L"TRG.exe", std::filesystem::copy_options::overwrite_existing, error);
+        if (error) throw std::runtime_error("Could not create the legacy TRG.exe compatibility alias.");
         writeEmbeddedFile(uiAppResourceId, uiAppPath, L"UI-app.exe");
         writeEmbeddedFile(consoleAppResourceId, consoleAppPath, L"Console-app.exe");
         writeEmbeddedFile(checkerResourceId, checkerPath, L"Checker.exe");
@@ -301,20 +303,20 @@ void installPackage() {
         writeEmbeddedFile(editor3DResourceId, installDirectory / L"3DEditor.axo", L"3DEditor.axo");
         writeEmbeddedFile(exampleResourceId, examplePath,
             examplePath.filename().wstring() + L" on the Desktop");
-        updateProgress(L"Creating the TRG Desktop shortcut...");
+        updateProgress(L"Creating the Axolotl Studio Desktop shortcut...");
         createDesktopShortcut();
         registerTrgFileType();
 
         completedStorage = requiredStorage;
         SendMessageW(progressBar, PBM_SETPOS, 1000, 0);
-        updateProgress(L"TRG was installed successfully. The app shortcut and interactive example are on your Desktop.");
+        updateProgress(L"Axolotl was installed successfully. The app shortcut and interactive example are on your Desktop.");
         SetWindowTextW(installButton, L"Open Desktop Example");
         EnableWindow(installButton, TRUE);
         installed = true;
     } catch (const std::exception& error) {
         const std::wstring message(error.what(), error.what() + strlen(error.what()));
         updateProgress(L"Installation failed. Some files may have been installed; see the error details.");
-        MessageBoxW(installerWindow, message.c_str(), L"TRG Installer error", MB_OK | MB_ICONERROR);
+        MessageBoxW(installerWindow, message.c_str(), L"Axolotl Installer error", MB_OK | MB_ICONERROR);
         EnableWindow(installButton, TRUE);
     }
     if (uninitializeCom) CoUninitialize();
@@ -325,8 +327,8 @@ void openExample() {
     const HINSTANCE result = ShellExecuteW(installerWindow, L"open", checkerPath.c_str(),
         exampleArguments.c_str(), installDirectory.c_str(), SW_SHOWNORMAL);
     if (reinterpret_cast<INT_PTR>(result) <= 32) {
-        MessageBoxW(installerWindow, L"TRG was installed, but the example could not be opened.",
-                    L"TRG Installer", MB_OK | MB_ICONERROR);
+        MessageBoxW(installerWindow, L"Axolotl was installed, but the example could not be opened.",
+                    L"Axolotl Installer", MB_OK | MB_ICONERROR);
     }
 }
 
@@ -348,7 +350,7 @@ LRESULT CALLBACK installerWindowProc(HWND window, UINT message, WPARAM wParam, L
     if (message == WM_CREATE) {
         installerWindow = window;
         CreateWindowExW(0, L"STATIC",
-            L"TRG includes Checker.exe, UI-app.exe, Console-app.exe, the purple icon, checker.txt rules, README, and an interactive example. "
+            L"Axolotl includes Checker.exe, UI-app.exe, Console-app.exe, the purple icon, checker.txt rules, README, and an interactive example. "
             L"The installer does not include C++ source code or require an internet connection.",
             WS_CHILD | WS_VISIBLE | SS_LEFT, 24, 88, 532, 54, window, nullptr,
             GetModuleHandleW(nullptr), nullptr);
@@ -391,7 +393,7 @@ LRESULT CALLBACK installerWindowProc(HWND window, UINT message, WPARAM wParam, L
             DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
         HGDIOBJ previousFont = SelectObject(dc, font);
         RECT title = {24, 9, 340, 64};
-        DrawTextW(dc, L"TRG Installer", -1, &title, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        DrawTextW(dc, L"Axolotl Installer", -1, &title, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         SelectObject(dc, previousFont);
         DeleteObject(font);
         EndPaint(window, &paint);
@@ -414,13 +416,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         const DWORD length = GetModuleFileNameW(nullptr, executable, static_cast<DWORD>(std::size(executable)));
         if (length == 0 || length >= std::size(executable)) {
             MessageBoxW(nullptr, L"Could not locate the installer executable.",
-                        L"TRG Installer error", MB_OK | MB_ICONERROR);
+                        L"Axolotl Installer error", MB_OK | MB_ICONERROR);
             return 1;
         }
         const HINSTANCE result = ShellExecuteW(nullptr, L"runas", executable, nullptr, nullptr, SW_SHOWNORMAL);
         if (reinterpret_cast<INT_PTR>(result) <= 32) {
             MessageBoxW(nullptr, L"Administrator permission is required to install TRG under Program Files.",
-                        L"TRG Installer", MB_OK | MB_ICONERROR);
+                        L"Axolotl Installer", MB_OK | MB_ICONERROR);
             return 1;
         }
         return 0;
@@ -433,7 +435,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     const DWORD temporaryLength = GetTempPathW(MAX_PATH, temporary);
     if (temporaryLength == 0 || temporaryLength >= MAX_PATH) {
         MessageBoxW(nullptr, L"Could not locate the temporary test folder.",
-                    L"TRG Installer error", MB_OK | MB_ICONERROR);
+                    L"Axolotl Installer error", MB_OK | MB_ICONERROR);
         return 1;
     }
     const std::filesystem::path testRoot = std::filesystem::path(temporary) / L"TRG-Installer-Test";
@@ -443,7 +445,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     std::filesystem::create_directories(desktop, testFolderError);
     if (testFolderError) {
         MessageBoxW(nullptr, L"Could not create the temporary installer test folder.",
-                    L"TRG Installer error", MB_OK | MB_ICONERROR);
+                    L"Axolotl Installer error", MB_OK | MB_ICONERROR);
         return 1;
     }
 #else
@@ -452,14 +454,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     if (FAILED(SHGetFolderPathW(nullptr, CSIDL_PROGRAM_FILES, nullptr, SHGFP_TYPE_CURRENT, programFilesBuffer)) ||
         FAILED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, SHGFP_TYPE_CURRENT, desktopBuffer))) {
         MessageBoxW(nullptr, L"Could not locate Program Files or the Desktop folder.",
-                    L"TRG Installer error", MB_OK | MB_ICONERROR);
+                    L"Axolotl Installer error", MB_OK | MB_ICONERROR);
         return 1;
     }
     programFiles = programFilesBuffer;
     desktop = desktopBuffer;
 #endif
-    installDirectory = programFiles / L"TRG Code";
-    editorPath = installDirectory / L"TRG.exe";
+    installDirectory = programFiles / L"Phexora\\Axolotl";
+    editorPath = installDirectory / L"Axolotl.exe";
     uiAppPath = installDirectory / L"UI-app.exe";
     consoleAppPath = installDirectory / L"Console-app.exe";
     checkerPath = installDirectory / L"Checker.exe";
@@ -469,7 +471,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         examplePath = desktopExamplePath(desktop);
     } catch (const std::exception& error) {
         const std::wstring message(error.what(), error.what() + strlen(error.what()));
-        MessageBoxW(nullptr, message.c_str(), L"TRG Installer error", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, message.c_str(), L"Axolotl Installer error", MB_OK | MB_ICONERROR);
         return 1;
     }
     try {
@@ -480,7 +482,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
             embeddedSize(editor3DResourceId) + 4096;
     } catch (const std::exception& error) {
         const std::wstring message(error.what(), error.what() + strlen(error.what()));
-        MessageBoxW(nullptr, message.c_str(), L"TRG Installer error", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, message.c_str(), L"Axolotl Installer error", MB_OK | MB_ICONERROR);
         return 1;
     }
 
@@ -489,14 +491,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         static_cast<DWORD>(std::size(installerExecutable)));
     if (installerPathLength == 0 || installerPathLength >= std::size(installerExecutable)) {
         MessageBoxW(nullptr, L"Could not determine the installer file size.",
-                    L"TRG Installer error", MB_OK | MB_ICONERROR);
+                    L"Axolotl Installer error", MB_OK | MB_ICONERROR);
         return 1;
     }
     std::error_code fileSizeError;
     installerFileSize = std::filesystem::file_size(installerExecutable, fileSizeError);
     if (fileSizeError) {
         MessageBoxW(nullptr, L"Could not determine the installer file size.",
-                    L"TRG Installer error", MB_OK | MB_ICONERROR);
+                    L"Axolotl Installer error", MB_OK | MB_ICONERROR);
         return 1;
     }
 
@@ -504,12 +506,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     const std::wstring root = installDirectory.root_path().wstring();
     if (!GetDiskFreeSpaceExW(root.c_str(), &available, nullptr, nullptr)) {
         MessageBoxW(nullptr, systemMessage(L"Could not check free disk space").c_str(),
-                    L"TRG Installer error", MB_OK | MB_ICONERROR);
+                    L"Axolotl Installer error", MB_OK | MB_ICONERROR);
         return 1;
     }
     if (available.QuadPart < requiredStorage) {
         MessageBoxW(nullptr, L"There is not enough free space on the Program Files drive.",
-                    L"TRG Installer", MB_OK | MB_ICONERROR);
+                    L"Axolotl Installer", MB_OK | MB_ICONERROR);
         return 1;
     }
 
@@ -525,15 +527,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     windowClass.lpszClassName = className;
     if (!RegisterClassW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
         MessageBoxW(nullptr, systemMessage(L"Could not register the installer window").c_str(),
-                    L"TRG Installer error", MB_OK | MB_ICONERROR);
+                    L"Axolotl Installer error", MB_OK | MB_ICONERROR);
         return 1;
     }
-    HWND window = CreateWindowExW(0, className, L"TRG Installer",
+    HWND window = CreateWindowExW(0, className, L"Axolotl Installer",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
         CW_USEDEFAULT, CW_USEDEFAULT, 600, 350, nullptr, nullptr, instance, nullptr);
     if (!window) {
         MessageBoxW(nullptr, systemMessage(L"Could not create the installer window").c_str(),
-                    L"TRG Installer error", MB_OK | MB_ICONERROR);
+                    L"Axolotl Installer error", MB_OK | MB_ICONERROR);
         return 1;
     }
     ShowWindow(window, showCommand);
