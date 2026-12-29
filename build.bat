@@ -42,7 +42,7 @@ if errorlevel 1 (
 )
 
 echo.
-echo [1/8] Compiling the TRG icon resource...
+echo [1/8] Compiling the Axolotl icon resource...
 windres.exe "%ROOT%TRG.rc" -O coff -o "%RESOURCE_OBJ%"
 if errorlevel 1 goto :failed
 
@@ -73,7 +73,7 @@ g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows 
 if errorlevel 1 goto :failed
 
 echo.
-echo [6/8] Building standalone TRG interpreter (no IDE source assets)...
+echo [6/8] Building standalone Axolotl interpreter (no IDE source assets)...
 g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mconsole -ffunction-sections -fdata-sections "%ROOT%TRG-interpreter.cpp" -Wl,--gc-sections -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinmm -ladvapi32 -loleacc -luuid -lole32 -loleaut32 -o "%ROOT%TRG-interpreter.exe"
 if errorlevel 1 goto :failed
 
@@ -83,7 +83,7 @@ g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -Wall -Wex
 if errorlevel 1 goto :failed
 
 echo.
-echo [8/8] Building TRG Connect for Windows...
+echo [8/8] Building Axolotl Connect for Windows...
 g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode "%ROOT%TRG-Connect-Windows.cpp" -lwinhttp -lcomctl32 -lcomdlg32 -lgdi32 -luser32 -o "%ROOT%TRG-Connect.exe"
 if errorlevel 1 goto :failed
 goto :check_output
@@ -98,12 +98,12 @@ if errorlevel 1 (
 )
 
 echo.
-echo [1/6] Compiling the TRG icon resource...
+echo [1/8] Compiling the Axolotl icon resource...
 rc.exe /nologo /fo "%RESOURCE_RES%" "%ROOT%TRG.rc"
 if errorlevel 1 goto :failed
 
 echo.
-echo [2/6] Building Axolotl Studio...
+echo [2/8] Building Axolotl Studio...
 cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG.cpp" "%RESOURCE_RES%" /link /SUBSYSTEM:WINDOWS comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winspool.lib winmm.lib advapi32.lib oleacc.lib uuid.lib ole32.lib oleaut32.lib /OUT:"%OUTPUT%"
 if errorlevel 1 goto :failed
 copy /Y "%OUTPUT%" "%ROOT%TRG.exe" >nul
@@ -114,32 +114,32 @@ copy /Y "%OUTPUT%" "%ROOT%Axolotl.exe" >nul
 if errorlevel 1 goto :failed
 
 echo.
-echo [3/6] Building UI-app.exe...
+echo [3/8] Building UI-app.exe...
 cl.exe /nologo /std:c++17 /EHsc /O2 /MT /DTRG_FORCE_UI_APP "%ROOT%TRG.cpp" "%RESOURCE_RES%" /link /SUBSYSTEM:WINDOWS comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winmm.lib advapi32.lib oleacc.lib uuid.lib ole32.lib oleaut32.lib /OUT:"%ROOT%UI-app.exe"
 if errorlevel 1 goto :failed
 
 echo.
-echo [4/6] Building Console-app.exe...
+echo [4/8] Building Console-app.exe...
 cl.exe /nologo /std:c++17 /EHsc /O2 /MT /DTRG_FORCE_CONSOLE_APP "%ROOT%TRG.cpp" "%RESOURCE_RES%" /link /SUBSYSTEM:WINDOWS comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winmm.lib advapi32.lib oleacc.lib uuid.lib ole32.lib oleaut32.lib /OUT:"%ROOT%Console-app.exe"
 if errorlevel 1 goto :failed
 
 echo.
-echo [5/6] Building Checker.exe...
+echo [5/8] Building Checker.exe...
 cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%Checker.cpp" "%RESOURCE_RES%" /link /SUBSYSTEM:WINDOWS shell32.lib user32.lib /OUT:"%ROOT%Checker.exe"
 if errorlevel 1 goto :failed
 
 echo.
-echo [6/6] Building standalone TRG interpreter (no IDE source assets)...
+echo [6/8] Building standalone Axolotl interpreter (no IDE source assets)...
 cl.exe /nologo /std:c++17 /EHsc /O2 /MT /Gy /Gw "%ROOT%TRG-interpreter.cpp" /link /OPT:REF /SUBSYSTEM:CONSOLE comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winmm.lib advapi32.lib oleacc.lib uuid.lib ole32.lib oleaut32.lib /OUT:"%ROOT%TRG-interpreter.exe"
 if errorlevel 1 goto :failed
 
 echo.
-echo [7/7] Building TRGVM bytecode compiler/runtime...
+echo [7/8] Building TRGVM bytecode compiler/runtime...
 cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG-VM.cpp" /link /SUBSYSTEM:CONSOLE /OUT:"%ROOT%TRGVM.exe"
 if errorlevel 1 goto :failed
 
 echo.
-echo [8/8] Building TRG Connect for Windows...
+echo [8/8] Building Axolotl Connect for Windows...
 cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG-Connect-Windows.cpp" /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib gdi32.lib user32.lib /OUT:"%ROOT%TRG-Connect.exe"
 if errorlevel 1 goto :failed
 
