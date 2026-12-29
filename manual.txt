@@ -702,8 +702,8 @@ short-circuit evaluation; changing variable values does not require reparsing.
 word: text. Default: none.
 toggle: true/false. Default: false.
 color: colour value. Default: #FFFFFFFF (opaque white).
-unit: UI measurement such as 15vh, 20vw, 24px, 10s, or a plain number. Default: 0.
-The stored measurement can be reused in UI coordinates, widths, heights, and sizes.
+unit: measurement value. Accepts physical, digital, scientific, angular, and UI units; default: 0.
+The stored measurement can be reused in UI coordinates, widths, heights, and sizes. General units retain their suffix for conversion and display.
 code: source/code text.
 
 Examples:
