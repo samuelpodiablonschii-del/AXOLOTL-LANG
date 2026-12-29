@@ -1819,6 +1819,7 @@ std::string utf8FromWide(const std::wstring& value) {
 }
 
 
+void appendOutput(const std::string& text);
 bool askForInput(const std::string& prompt, std::string& answer);
 void updateEditorWindowTitle();
 void refreshProjectExplorer() {
