@@ -11,7 +11,7 @@ cd ~/storage/shared/Download/TRG-code
 bash build-trg.sh
 ```
 
-The script builds the TRG Studio debug APK with the Android Gradle wrapper and copies the result to `TRG-Studio.apk` in the repository root. It also creates or refreshes the `Info/` folder with these four documentation files:
+The script builds the Axolotl Studio debug APK with the Android Gradle wrapper and copies the result to `Axolotl-Studio.apk` in `~/storage/shared/Download/TRG-code`. It also creates or refreshes the `Info/` folder with these four documentation files:
 
 - `Info/manual.txt` — the complete TRG manual and interpreter reference.
 - `Info/code.txt` — the interpreter source bundle, including all repository C/C++ headers and interpreter/VM implementation files.
