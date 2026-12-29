@@ -144,6 +144,8 @@ echo.
 echo [8/8] Building Axolotl Connect for Windows...
 cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG-Connect-Windows.cpp" /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib gdi32.lib user32.lib /OUT:"%ROOT%TRG-Connect.exe"
 if errorlevel 1 goto :failed
+copy /Y "%ROOT%TRG-Connect.exe" "%ROOT%Axolotl-Connect.exe" >nul
+if errorlevel 1 goto :failed
 
 :check_output
 for %%F in ("%ROOT%TRG-build.exe" "%ROOT%Axolotl.exe" "%ROOT%TRG.exe" "%ROOT%UI-app.exe" "%ROOT%Console-app.exe" "%ROOT%Checker.exe" "%ROOT%TRG-interpreter.exe" "%ROOT%TRGVM.exe" "%ROOT%TRG-Connect.exe" "%ROOT%Axolotl-Connect.exe") do (
