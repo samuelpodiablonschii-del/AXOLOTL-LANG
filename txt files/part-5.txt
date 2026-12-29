@@ -1160,7 +1160,7 @@ bool runEditorSource() {
     if (!currentSourcePath.empty()) projectRoot = currentSourcePath.parent_path();
     else projectRoot = std::filesystem::current_path();
     outputBuffer.clear();
-    appendOutput("Running: " + (currentSourcePath.empty() ? std::string("Untitled.trg") : currentSourcePath.u8string()) + "\r\n\r\n");
+    appendOutput("Running: " + (currentSourcePath.empty() ? std::string("Untitled.axo") : currentSourcePath.u8string()) + "\r\n\r\n");
     std::istringstream input(source);
     executeProgram(readProgram(input));
     InvalidateRect(mainWindow, nullptr, TRUE);
@@ -1186,14 +1186,14 @@ int runApplication(int argc, char** argv) {
 
     if (argc > 1 && lower(argv[1]) == "compile") {
         if (argc != 3) {
-            appendOutput("ERROR Usage: TRG compile <file.trg>\r\n");
+            appendOutput("ERROR Usage: Axolotl compile <file.axo>\r\n");
 #if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
             runMessageLoop();
 #endif
             return 2;
         }
         std::filesystem::path sourcePath = std::filesystem::u8path(argv[2]);
-        if (!std::filesystem::exists(sourcePath) && sourcePath.extension().empty()) sourcePath += ".trg";
+        if (!std::filesystem::exists(sourcePath) && sourcePath.extension().empty()) sourcePath += ".axo";
         std::ifstream source(sourcePath, std::ios::binary);
         if (!source) {
             appendOutput("ERROR Could not open \"" + sourcePath.u8string() + "\".\r\n");
