@@ -647,7 +647,7 @@ public final class MainActivity extends Activity {
     private float editorFontSize = 14;
     private boolean formattingEditor;
     private final LinkedHashMap<String, String> openDocuments = new LinkedHashMap<>();
-    private String currentDocumentName = "src/program.trg";
+    private String currentDocumentName = "src/program.axo";
     private PreviewView studioTabsView;
     private HorizontalScrollView studioTabsScroller;
     private int studioTabsRevision;
@@ -986,7 +986,7 @@ public final class MainActivity extends Activity {
             try (InputStream chrome = getAssets().open("StudioChrome.trg")) {
                 studioChromeSource = readText(chrome);
             }
-            try (InputStream example = getAssets().open("Example.trg")) {
+            try (InputStream example = getAssets().open("Example.axo")) {
                 exampleSource = readText(example);
             }
             try (InputStream studioMenu = getAssets().open("StudioMenu.trg")) {
@@ -1004,9 +1004,9 @@ public final class MainActivity extends Activity {
                 }
             }
             sourceText = exampleSource;
-            openDocuments.put("src/program.trg", sourceText);
+            openDocuments.put("src/program.axo", sourceText);
             if (isDemoBuild()) {
-                currentDocumentName = "src/program.trg";
+                currentDocumentName = "src/program.axo";
                 openDocuments.clear();
                 openDocuments.put(currentDocumentName, sourceText);
             } else {
@@ -1037,7 +1037,8 @@ public final class MainActivity extends Activity {
         Uri uri = incoming.getData();
         if (uri == null) return;
         String displayName = getDocumentName(uri);
-        if (!displayName.toLowerCase(Locale.ROOT).endsWith(".trg")) return;
+        String lowerName = displayName.toLowerCase(Locale.ROOT);
+        if (!lowerName.endsWith(".axo") && !lowerName.endsWith(".trg")) return;
         externalDocumentUri = uri;
         try {
             int flags = incoming.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -1631,7 +1632,7 @@ public final class MainActivity extends Activity {
         editor.setGravity(Gravity.TOP | Gravity.START);
         editor.setTextColor(Color.rgb(240, 234, 251));
         editor.setHintTextColor(Color.rgb(151, 136, 174));
-        editor.setHint("Write TRG source here");
+        editor.setHint("Write Axolotl-LANG source here");
         editor.setTextSize(editorFontSize);
         editor.setTypeface(fixedUiFont);
         editor.setMaxLines(Integer.MAX_VALUE);
@@ -3569,7 +3570,7 @@ public final class MainActivity extends Activity {
             java.util.Iterator<String> it = project.keys();
             while (it.hasNext()) {
                 String path = it.next(); JSONObject item = project.optJSONObject(path);
-                if (item != null && "file".equals(item.optString("type")) && path.toLowerCase(Locale.ROOT).endsWith(".trg")) { chosen = path; break; }
+                if (item != null && "file".equals(item.optString("type")) && (path.toLowerCase(Locale.ROOT).endsWith(".axo") || path.toLowerCase(Locale.ROOT).endsWith(".trg"))) { chosen = path; break; }
             }
         }
         if (chosen == null) return;
@@ -3707,7 +3708,7 @@ public final class MainActivity extends Activity {
                 trgConnectUpdateParticipants(packet.optJSONArray("participants"));
             } else if ("edit".equals(type) || "snapshot".equals(type)) {
                 JSONObject payload = packet.optJSONObject("payload");
-                String path = payload == null ? "" : payload.optString("path", "snapshot".equals(type) ? "main.trg" : "");
+                String path = payload == null ? "" : payload.optString("path", "snapshot".equals(type) ? "main.axo" : "");
                 if (payload != null) {
                     String text = payload.optString("text", "");
                     trgConnectProject = trgConnectProject == null ? new JSONObject() : trgConnectProject;
@@ -4393,7 +4394,7 @@ public final class MainActivity extends Activity {
     }
 
     private void trgConnectProjectPathDialog(Dialog parent, boolean createFile) {
-        EditText input=trgConnectInput(createFile?"src/main.trg":"src");
+        EditText input=trgConnectInput(createFile?"src/main.axo":"src");
         LinearLayout field=new LinearLayout(this);
         field.setOrientation(LinearLayout.VERTICAL);
         field.setPadding(dp(8),dp(4),dp(8),dp(2));
@@ -4505,7 +4506,7 @@ public final class MainActivity extends Activity {
                 showCodeScreen();
                 break;
             case "example":
-                currentDocumentName = "Example.trg";
+                currentDocumentName = "Example.axo";
                 sourceText = exampleSource;
                 openDocuments.put(currentDocumentName, sourceText);
                 if (editor != null) {
@@ -4514,7 +4515,7 @@ public final class MainActivity extends Activity {
                     refreshFileTabs();
                 }
                 showCodeScreen();
-                status.setText("Example loaded  |  Example.trg");
+                status.setText("Example loaded  |  Example.axo");
                 break;
             case "import":
                 openDocument();
@@ -4595,8 +4596,8 @@ public final class MainActivity extends Activity {
             sourceText = source;
             openDocuments.put(currentDocumentName, source);
         }
-        final File sourceFile = new File(getCacheDir(), "trgvm-current.trg");
-        final File bytecodeFile = new File(getCacheDir(), "trgvm-current.trgb");
+        final File sourceFile = new File(getCacheDir(), "axolotl-current.axo");
+        final File bytecodeFile = new File(getCacheDir(), "axolotl-current.axob");
         status.setText(execute ? "Compiling and running bytecode..." : "Compiling bytecode...");
         executor.execute(() -> {
             String result;
@@ -5553,7 +5554,8 @@ public final class MainActivity extends Activity {
     private String normalizeSourceName(String name) throws IOException {
         String clean = name.replace('\\', '/').trim();
         if (clean.startsWith("/")) throw new IOException("Source file path must be relative.");
-        if (!clean.toLowerCase(Locale.ROOT).endsWith(".trg")) clean += ".trg";
+        String lower = clean.toLowerCase(Locale.ROOT);
+        if (!lower.endsWith(".axo") && !lower.endsWith(".trg")) clean += ".axo";
         File target = safeProjectFile(clean.startsWith("src/") ? clean : "src/" + clean);
         return projectRootDirectory().getCanonicalFile().toPath().relativize(target.toPath()).toString().replace('\\', '/');
     }
@@ -5684,7 +5686,7 @@ public final class MainActivity extends Activity {
                     }
                 }
                 if (removed.contains(currentDocumentName)) {
-                    currentDocumentName = openDocuments.isEmpty() ? "src/program.trg" : openDocuments.keySet().iterator().next();
+                    currentDocumentName = openDocuments.isEmpty() ? "src/program.axo" : openDocuments.keySet().iterator().next();
                     sourceText = openDocuments.getOrDefault(currentDocumentName, "");
                     if (openDocuments.isEmpty()) openDocuments.put(currentDocumentName, sourceText);
                     if (editor != null) editor.setText(sourceText);
@@ -5694,7 +5696,7 @@ public final class MainActivity extends Activity {
                 if (openDocuments.containsKey(relative)) {
                     openDocuments.remove(relative);
                     if (relative.equals(currentDocumentName)) {
-                        currentDocumentName = openDocuments.isEmpty() ? "src/program.trg" : openDocuments.keySet().iterator().next();
+                        currentDocumentName = openDocuments.isEmpty() ? "src/program.axo" : openDocuments.keySet().iterator().next();
                         sourceText = openDocuments.getOrDefault(currentDocumentName, "");
                         if (openDocuments.isEmpty()) openDocuments.put(currentDocumentName, sourceText);
                         if (editor != null) editor.setText(sourceText);
@@ -6225,7 +6227,7 @@ public final class MainActivity extends Activity {
             if (wasOpen) openDocuments.remove(name);
             if (name.equals(currentDocumentName)) {
                 if (openDocuments.isEmpty()) {
-                    currentDocumentName = "src/program.trg";
+                    currentDocumentName = "src/program.axo";
                     sourceText = "";
                     openDocuments.put(currentDocumentName, sourceText);
                     saveProjectSource(currentDocumentName, sourceText);
@@ -6267,7 +6269,7 @@ public final class MainActivity extends Activity {
         }
         openDocuments.remove(name);
         if (openDocuments.isEmpty()) {
-            currentDocumentName = "src/program.trg";
+            currentDocumentName = "src/program.axo";
             sourceText = "";
             openDocuments.put(currentDocumentName, sourceText);
         } else if (name.equals(currentDocumentName)) {
