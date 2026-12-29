@@ -1,17 +1,17 @@
-// Bolt Studio — full-screen portrait workspace menu.
+// Axolotl Studio — full-screen portrait workspace menu.
 add (ui)
 
 block z 0 x 0 y 0 w 100 h 100 color #100718 name MENU_BACKGROUND
 block z 1 x 0 y 98.5 w 100 h 1.5 color #A64DFF name MENU_ACCENT
-text "BOLT STUDIO" x 50 y 92 size 6 color #F4ECFF bold true align center
-text "THE BOLT DEVELOPMENT ENVIRONMENT" x 50 y 86 size 2.2 color #B77AFF bold true align center
+text "AXOLOTL STUDIO" x 50 y 92 size 6 color #F4ECFF bold true align center
+text "A PHEXORA PRODUCT" x 50 y 86 size 2.2 color #B77AFF bold true align center
 
 button name run label "RUN PROGRAM" x 5 y 74 w 43 h 8 color #7136C9 text_color #FFFFFF text_size 2.5
 button name code label "BACK TO CODE" x 52 y 74 w 43 h 8 color #302044 text_color #F4ECFF text_size 2.3
 button name example label "LOAD EXAMPLE" x 5 y 64 w 43 h 8 color #302044 text_color #F4ECFF text_size 2.3
 button name import label "IMPORT FILE" x 52 y 64 w 43 h 8 color #302044 text_color #F4ECFF text_size 2.3
 button name export label "EXPORT SOURCE" x 5 y 54 w 43 h 8 color #302044 text_color #F4ECFF text_size 2.3
-button name package label "CREATE TRGPACK" x 52 y 54 w 43 h 8 color #302044 text_color #F4ECFF text_size 2.3
+button name package label "CREATE PROJECT PACKAGE" x 52 y 54 w 43 h 8 color #302044 text_color #F4ECFF text_size 2.3
 button name preview label "FULL-SCREEN PREVIEW" x 5 y 44 w 43 h 8 color #302044 text_color #F4ECFF text_size 2.1
 button name dictionary label "COMMAND DICTIONARY" x 52 y 44 w 43 h 8 color #302044 text_color #F4ECFF text_size 2.1
 button name settings label "EDITOR SETTINGS" x 5 y 34 w 43 h 8 color #302044 text_color #F4ECFF text_size 2.3
