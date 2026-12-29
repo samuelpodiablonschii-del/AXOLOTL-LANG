@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# Build TRG Studio from the private Termux checkout.
-# No TRG Workspace clone, pull, or build. Only APK and docs are exported.
+# Build Axolotl Studio from the Axolotl-LANG Termux checkout.
+# No Workspace clone, pull, or build. Only the Axolotl APK and docs are exported.
 set -Eeuo pipefail
 
 OUTPUT="${HOME}/storage/shared/Download/TRG-code"
-SOURCE="${HOME}/TRG-code-source/TRG-code"
+SOURCE="${AXOLOTL_SOURCE_DIR:-${HOME}/AXOLOTL-LANG}"
+if [[ ! -d "$SOURCE/android-app" ]]; then
+    SOURCE="${HOME}/TRG-code-source/TRG-code"
+fi
 STUDIO_PROJECT="${SOURCE}/android-app"
 INFO="${OUTPUT}/Info"
 
@@ -12,13 +15,13 @@ fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || fail "Required command not found: $1"; }
 
 printf '%s\n' '============================================'
-printf '%s\n' '          TRG STUDIO BUILDER'
+printf '%s\n' '         AXOLOTL STUDIO BUILDER'
 printf '%s\n' '============================================'
 
 need studio
 need java
-[[ -d "$STUDIO_PROJECT" ]] || fail "Private TRG-code source missing: $STUDIO_PROJECT. Clone/update it in Termux private storage first."
-[[ -f "$STUDIO_PROJECT/settings.gradle" ]] || fail "TRG Studio settings.gradle missing."
+[[ -d "$STUDIO_PROJECT" ]] || fail "Axolotl-LANG source missing: $STUDIO_PROJECT. Clone/update it in Termux private storage first."
+[[ -f "$STUDIO_PROJECT/settings.gradle" ]] || fail "Axolotl Studio settings.gradle missing."
 
 mkdir -p "$OUTPUT" "$INFO"
 
@@ -50,13 +53,13 @@ if [[ -n "${ANDROID_SDK_ROOT:-}" ]]; then
     [[ -d "$ANDROID_SDK_ROOT/ndk/28.2.13676358" ]] || studio ndk install 28.2.13676358
 fi
 
-printf '\nBuilding TRG Studio from: %s\n' "$SOURCE"
+printf '\nBuilding Axolotl Studio from: %s\n' "$SOURCE"
 printf 'Java: %s\n' "$(java -version 2>&1 | head -n 1)"
 studio build "$STUDIO_PROJECT" :app:assembleDebug
 
 APK="$(find "$STUDIO_PROJECT/app/build/outputs/apk" -type f -name '*debug*.apk' -print -quit 2>/dev/null || true)"
-[[ -n "$APK" && -s "$APK" ]] || fail "TRG Studio APK was not generated."
-cp -f "$APK" "$OUTPUT/TRG-Studio.apk"
+[[ -n "$APK" && -s "$APK" ]] || fail "Axolotl Studio APK was not generated."
+cp -f "$APK" "$OUTPUT/Axolotl-Studio.apk"
 
 for file in manual.txt code.txt dictionary.txt; do
     [[ -s "$SOURCE/$file" ]] || fail "Missing documentation: $SOURCE/$file"
@@ -66,8 +69,8 @@ done
 cp -f "$SOURCE/README.md" "$INFO/README.txt"
 
 printf '\n============================================\n'
-printf '%s\n' '           TRG STUDIO BUILD COMPLETE'
+printf '%s\n' '          AXOLOTL STUDIO BUILD COMPLETE'
 printf '%s\n' '============================================'
-printf 'APK: %s\n' "$OUTPUT/TRG-Studio.apk"
+printf 'APK: %s\n' "$OUTPUT/Axolotl-Studio.apk"
 printf 'Documentation: %s\n' "$INFO"
-du -h "$OUTPUT/TRG-Studio.apk"
+du -h "$OUTPUT/Axolotl-Studio.apk"
