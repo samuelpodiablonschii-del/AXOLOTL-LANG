@@ -534,7 +534,7 @@ bool openSourceDialog(std::filesystem::path& path, HWND owner) {
     dialog.lpstrFilter = L"TRG files (*.trg)\0*.trg\0All files (*.*)\0*.*\0";
     dialog.lpstrFile = fileName;
     dialog.nMaxFile = static_cast<DWORD>(sizeof(fileName) / sizeof(fileName[0]));
-    dialog.lpstrDefExt = L"trg";
+    dialog.lpstrDefExt = L"axo";
     dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
     if (!GetOpenFileNameW(&dialog)) return false;
     path = std::filesystem::path(fileName);
@@ -638,8 +638,8 @@ std::string utf8FromWide(const std::wstring& value) {
 
 void updateEditorWindowTitle() {
     if (!mainWindow) return;
-    std::wstring title = L"TRG Editor - ";
-    title += currentSourcePath.empty() ? L"Untitled.trg" : currentSourcePath.filename().wstring();
+    std::wstring title = L"Axolotl Studio - ";
+    title += currentSourcePath.empty() ? L"Untitled.axo" : currentSourcePath.filename().wstring();
     if (editorDirty) title += L" *";
     SetWindowTextW(mainWindow, title.c_str());
 }
