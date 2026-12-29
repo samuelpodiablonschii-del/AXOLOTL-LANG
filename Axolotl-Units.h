@@ -43,7 +43,7 @@ inline const std::unordered_map<std::string, Definition>& registry() {
         // Speed and acceleration
         {"mps",{"speed",1,0}}, {"kmh",{"speed",1.0/3.6,0}},
         {"mph",{"speed",0.44704,0}}, {"knot",{"speed",0.514444444444,0}},
-        {"fps",{"speed",0.3048,0}}, {"frame",{"frame",1,0}}, {"mps2",{"acceleration",1,0}},
+        {"ftps",{"speed",0.3048,0}}, {"frame",{"frame",1,0}}, {"mps2",{"acceleration",1,0}},
         {"gforce",{"acceleration",9.80665,0}},
         // Temperature (Kelvin canonical)
         {"degC",{"temperature",1,273.15}}, {"degF",{"temperature",5.0/9.0,459.67}},
