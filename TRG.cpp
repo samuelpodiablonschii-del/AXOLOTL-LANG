@@ -368,7 +368,7 @@ bool dictionaryRemovePath(const std::shared_ptr<DictionaryData>& root, const std
 using Vars = std::unordered_map<std::string, VariableValue>;
 using Types = std::unordered_map<std::string, std::string>;
 
-// Optional source-line callback installed by TRG Studio while debugging.
+// Optional source-line callback installed by Bolt Studio while debugging.
 std::function<void(std::size_t, const Vars&)> trgStudioLineHook;
 std::mutex trgStudioDebugMutex;
 std::condition_variable trgStudioDebugCondition;
@@ -2256,7 +2256,7 @@ void showDesktopDictionary(HWND owner) {
 
 void updateEditorWindowTitle() {
     if (!mainWindow) return;
-    std::wstring title = L"TRG Editor - ";
+    std::wstring title = L"Bolt Studio - ";
     title += currentSourcePath.empty() ? L"Untitled.trg" : currentSourcePath.filename().wstring();
     if (editorDirty) title += L" *";
     SetWindowTextW(mainWindow, title.c_str());
@@ -10531,7 +10531,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "desktop studio supports studio code while a built-in visual editor is open");
             }
 #else
-            reportError(i + 1, "studio actions are only available in TRG Studio");
+            reportError(i + 1, "studio actions are only available in Bolt Studio");
 #endif
 #endif
             continue;
@@ -15497,7 +15497,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             const HINSTANCE opened = ShellExecuteW(mainWindow, L"open", previewPath.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             if (reinterpret_cast<INT_PTR>(opened) <= 32) reportError(i + 1, "could not open the TRG Web preview");
 #else
-            appendOutput("TRG Web preview is available in TRG Studio.\r\n");
+            appendOutput("TRG Web preview is available in Bolt Studio.\r\n");
 #endif
             continue;
         }
@@ -20618,12 +20618,12 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         wchar_t moduleFile[32768] = {};
         const DWORD length = GetModuleFileNameW(nullptr, moduleFile, static_cast<DWORD>(std::size(moduleFile)));
         if (!length || length >= std::size(moduleFile)) {
-            MessageBoxW(window, L"Could not locate the TRG Studio installation folder.", L"TRG Connect", MB_OK | MB_ICONERROR);
+            MessageBoxW(window, L"Could not locate the Bolt Studio installation folder.", L"TRG Connect", MB_OK | MB_ICONERROR);
             return 0;
         }
         const std::filesystem::path connectPath = std::filesystem::path(moduleFile).parent_path() / L"TRG-Connect.exe";
         if (!std::filesystem::exists(connectPath)) {
-            MessageBoxW(window, L"TRG Connect is not installed. Rebuild or reinstall TRG Studio using the latest Windows installer.", L"TRG Connect", MB_OK | MB_ICONINFORMATION);
+            MessageBoxW(window, L"TRG Connect is not installed. Rebuild or reinstall Bolt Studio using the latest Windows installer.", L"TRG Connect", MB_OK | MB_ICONINFORMATION);
             return 0;
         }
         std::wstring arguments;
@@ -22274,7 +22274,7 @@ bool runUi(bool showImmediately = true, bool restoreEditorState = true) {
     const int dpi = systemDpi();
     const DWORD windowStyle = WS_OVERLAPPEDWINDOW |
         (showImmediately ? WS_VISIBLE : 0);
-    mainWindow = CreateWindowExW(0, className, L"TRG", windowStyle,
+    mainWindow = CreateWindowExW(0, className, L"Bolt Studio", windowStyle,
         CW_USEDEFAULT, CW_USEDEFAULT, MulDiv(1000, dpi, 96), MulDiv(720, dpi, 96),
         nullptr, nullptr, windowClass.hInstance, nullptr);
     if (!mainWindow) return false;
@@ -22678,10 +22678,10 @@ std::filesystem::path desktopAutosavePath() {
             const DWORD copied = GetEnvironmentVariableW(L"LOCALAPPDATA", root.data(), required);
             if (copied > 0 && copied < required) {
                 root.resize(copied);
-                return std::filesystem::path(root) / L"TRG Studio" / L"desktop-autosave.trg";
+                return std::filesystem::path(root) / L"Bolt Studio" / L"desktop-autosave.trg";
             }
         }
-        return std::filesystem::temp_directory_path() / L"TRG Studio" / L"desktop-autosave.trg";
+        return std::filesystem::temp_directory_path() / L"Bolt Studio" / L"desktop-autosave.trg";
     }();
     return path;
 }
@@ -22986,12 +22986,12 @@ int runApplication(int argc, char** argv) {
 #if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
     if (editMode) {
         if (argc != 3) {
-            MessageBoxW(nullptr, L"Usage: TRG.exe edit <file.trg>", L"TRG Editor", MB_OK | MB_ICONERROR);
+            MessageBoxW(nullptr, L"Usage: TRG.exe edit <file.trg>", L"Bolt Studio", MB_OK | MB_ICONERROR);
             return 2;
         }
         const std::filesystem::path editPath = std::filesystem::u8path(argv[2]);
         if (!loadSourceFile(editPath)) {
-            MessageBoxW(nullptr, L"TRG could not open this file in the editor.", L"TRG Editor", MB_OK | MB_ICONERROR);
+            MessageBoxW(nullptr, L"Bolt could not open this file in the editor.", L"Bolt Studio", MB_OK | MB_ICONERROR);
             return 1;
         }
         ShowWindow(mainWindow, SW_SHOW);
