@@ -369,7 +369,7 @@ bool dictionaryRemovePath(const std::shared_ptr<DictionaryData>& root, const std
 using Vars = std::unordered_map<std::string, VariableValue>;
 using Types = std::unordered_map<std::string, std::string>;
 
-// Optional source-line callback installed by Bolt Studio while debugging.
+// Optional source-line callback installed by Axolotl Studio while debugging.
 std::function<void(std::size_t, const Vars&)> trgStudioLineHook;
 std::mutex trgStudioDebugMutex;
 std::condition_variable trgStudioDebugCondition;
@@ -22654,7 +22654,7 @@ std::filesystem::path desktopAutosavePath() {
             const DWORD copied = GetEnvironmentVariableW(L"LOCALAPPDATA", root.data(), required);
             if (copied > 0 && copied < required) {
                 root.resize(copied);
-                return std::filesystem::path(root) / L"Axolotl Studio" / L"desktop-autosave.trg";
+                return std::filesystem::path(root) / L"Axolotl Studio" / L"desktop-autosave.axo";
             }
         }
         return std::filesystem::temp_directory_path() / L"Axolotl Studio" / L"desktop-autosave.trg";
