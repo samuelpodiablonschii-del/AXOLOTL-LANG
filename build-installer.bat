@@ -75,7 +75,7 @@ rc.exe /nologo /fo trg-installer-resource.res TRG-Installer.rc
 if errorlevel 1 goto :failed
 
 echo.
-echo [3/3] Building TRG-Installer.exe...
+echo [3/3] Building Axolotl installer...
 cl.exe /nologo /std:c++17 /EHsc /O2 /MT TRG-Installer.cpp trg-installer-resource.res /link /SUBSYSTEM:WINDOWS comctl32.lib shell32.lib advapi32.lib ole32.lib uuid.lib user32.lib gdi32.lib /OUT:TRG-Installer.exe
 if errorlevel 1 goto :failed
 
