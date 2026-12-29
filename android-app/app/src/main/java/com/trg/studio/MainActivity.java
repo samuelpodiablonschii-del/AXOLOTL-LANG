@@ -1048,7 +1048,7 @@ public final class MainActivity extends Activity {
             // Workspace may grant a temporary URI permission instead of a persistable one.
         }
         importDocument(uri);
-        status.setText("Editing " + displayName + " from TRG Workspace. Save writes back to the project file.");
+        status.setText("Editing " + displayName + " from Axolotl Workspace. Save writes back to the project file.");
     }
 
     private boolean isDemoBuild() {
@@ -3570,7 +3570,14 @@ public final class MainActivity extends Activity {
             java.util.Iterator<String> it = project.keys();
             while (it.hasNext()) {
                 String path = it.next(); JSONObject item = project.optJSONObject(path);
-                if (item != null && "file".equals(item.optString("type")) && (path.toLowerCase(Locale.ROOT).endsWith(".axo") || path.toLowerCase(Locale.ROOT).endsWith(".trg"))) { chosen = path; break; }
+                if (item != null && "file".equals(item.optString("type")) && path.toLowerCase(Locale.ROOT).endsWith(".axo")) { chosen = path; break; }
+            }
+        }
+        if (chosen == null) {
+            java.util.Iterator<String> it = project.keys();
+            while (it.hasNext()) {
+                String path = it.next(); JSONObject item = project.optJSONObject(path);
+                if (item != null && "file".equals(item.optString("type")) && path.toLowerCase(Locale.ROOT).endsWith(".trg")) { chosen = path; break; }
             }
         }
         if (chosen == null) return;
