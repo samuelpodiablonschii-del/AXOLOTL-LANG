@@ -110,7 +110,7 @@ static bool save(EditorState& e,const std::filesystem::path& target={}) {
 static void openPrompt(EditorState& e,bool saving) {
     if(!saving && e.dirty){e.status="Save current changes first (Ctrl+S) before opening another file.";return;}
     e.pathPrompt=true;e.promptSave=saving;e.pathText=saving?"":(e.path.empty()?"":e.path.string());
-    e.status=saving?"Save as — enter a path":"Open — enter a .trg path";
+    e.status=saving?"Save as — enter an .axo path":"Open — enter an .axo path";
 }
 static void finishPrompt(EditorState& e) {
     const auto p=std::filesystem::u8path(e.pathText);
