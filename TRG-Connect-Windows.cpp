@@ -138,7 +138,7 @@ bool saveFile() {
     if(g_file.empty()) {
         wchar_t path[MAX_PATH]=L"program.axo";
         OPENFILENAMEW ofn{};ofn.lStructSize=sizeof(ofn);ofn.hwndOwner=g_window;
-        ofn.lpstrFilter=L"TRG source (*.trg)\0*.trg\0All files (*.*)\0*.*\0";
+        ofn.lpstrFilter=L"Axolotl source (*.axo;*.trg)\0*.trg\0All files (*.*)\0*.*\0";
         ofn.lpstrFile=path;ofn.nMaxFile=MAX_PATH;ofn.Flags=OFN_OVERWRITEPROMPT|OFN_PATHMUSTEXIST;
         if(!GetSaveFileNameW(&ofn)) return false; g_file=path;
     }
@@ -315,7 +315,7 @@ void shareFile() {
     if(g_socketStop||g_roomId.empty()) { setStatus("Join a room before sharing a file."); return; }
     wchar_t path[MAX_PATH]{};
     OPENFILENAMEW ofn{};ofn.lStructSize=sizeof(ofn);ofn.hwndOwner=g_window;
-    ofn.lpstrFilter=L"All files (*.*)\0*.*\0TRG source (*.trg)\0*.trg\0";
+    ofn.lpstrFilter=L"All files (*.*)\0*.*\0Axolotl source (*.axo;*.trg)\0*.trg\0";
     ofn.lpstrFile=path;ofn.nMaxFile=MAX_PATH;ofn.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST;
     if(!GetOpenFileNameW(&ofn)) return;
     std::filesystem::path source=path;
@@ -420,7 +420,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         }
         case ID_OPEN:{
             wchar_t path[MAX_PATH]{};OPENFILENAMEW ofn{};ofn.lStructSize=sizeof(ofn);ofn.hwndOwner=w;
-            ofn.lpstrFilter=L"TRG source (*.trg)\0*.trg\0All files (*.*)\0*.*\0";ofn.lpstrFile=path;ofn.nMaxFile=MAX_PATH;ofn.Flags=OFN_FILEMUSTEXIST;
+            ofn.lpstrFilter=L"Axolotl source (*.axo;*.trg)\0*.trg\0All files (*.*)\0*.*\0";ofn.lpstrFile=path;ofn.nMaxFile=MAX_PATH;ofn.Flags=OFN_FILEMUSTEXIST;
             if(GetOpenFileNameW(&ofn)){g_file=path;loadFile();}return 0;}
         case ID_SAVE:saveFile();return 0;
         case ID_SHARE:shareFile();return 0;
