@@ -86,6 +86,8 @@ echo.
 echo [8/8] Building Axolotl Connect for Windows...
 g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode "%ROOT%TRG-Connect-Windows.cpp" -lwinhttp -lcomctl32 -lcomdlg32 -lgdi32 -luser32 -o "%ROOT%TRG-Connect.exe"
 if errorlevel 1 goto :failed
+copy /Y "%ROOT%TRG-Connect.exe" "%ROOT%Axolotl-Connect.exe" >nul
+if errorlevel 1 goto :failed
 goto :check_output
 
 :build_msvc
@@ -144,7 +146,7 @@ cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%TRG-Connect-Windows.cpp" /link /S
 if errorlevel 1 goto :failed
 
 :check_output
-for %%F in ("%ROOT%TRG-build.exe" "%ROOT%Axolotl.exe" "%ROOT%TRG.exe" "%ROOT%UI-app.exe" "%ROOT%Console-app.exe" "%ROOT%Checker.exe" "%ROOT%TRG-interpreter.exe" "%ROOT%TRGVM.exe" "%ROOT%TRG-Connect.exe") do (
+for %%F in ("%ROOT%TRG-build.exe" "%ROOT%Axolotl.exe" "%ROOT%TRG.exe" "%ROOT%UI-app.exe" "%ROOT%Console-app.exe" "%ROOT%Checker.exe" "%ROOT%TRG-interpreter.exe" "%ROOT%TRGVM.exe" "%ROOT%TRG-Connect.exe" "%ROOT%Axolotl-Connect.exe") do (
     if not exist "%%~F" (
         echo ERROR: The build did not produce %%~nxF.
         goto :failed
@@ -165,7 +167,8 @@ echo   %ROOT%UI-app.exe
 echo   %ROOT%Console-app.exe
 echo   %ROOT%TRG-interpreter.exe  (legacy source interpreter; no IDE assets)
 echo   %ROOT%TRGVM.exe  (portable bytecode compiler and VM)
-echo   %ROOT%TRG-Connect.exe  (online collaboration and live file sync)
+echo   %ROOT%Axolotl-Connect.exe  (Axolotl collaboration and live file sync)
+echo   %ROOT%TRG-Connect.exe  (legacy compatibility alias)
 echo   %ROOT%Axolotl.exe  (primary desktop editor)
 echo   %ROOT%TRG.exe  (legacy compatibility alias)
 echo.
