@@ -1013,7 +1013,7 @@ public final class MainActivity extends Activity {
                 restoreWorkspace();
             }
         } catch (Exception exception) {
-            showError("Could not load the TRG Studio app", exception);
+            showError("Could not load the Axolotl Studio app", exception);
             return;
         }
         buildInterface();
@@ -1638,7 +1638,7 @@ public final class MainActivity extends Activity {
         editor.setMaxLines(Integer.MAX_VALUE);
         // Code editors default to no-wrap; the setting can opt into soft wrapping.\n        editor.setHorizontallyScrolling(!isWordWrapEnabled());
         editor.setIncludeFontPadding(false);
-        // Treat TRG source as code, never prose: disable keyboard corrections and suggestions.
+        // Treat Axolotl-LANG source as code, never prose: disable keyboard corrections and suggestions.
         // Use a normal text keyboard. Password/no-personal-learning flags force
         // some Android keyboards (including Gboard) into their private/incognito UI.
         // Keep the editor as multiline text, but do not mark source as a password.
@@ -1898,7 +1898,7 @@ public final class MainActivity extends Activity {
             public void afterTextChanged(Editable value) {}
         });
         setContentView(root);
-        status.setText("TRG Studio toolbar ready - 12 actions");
+        status.setText("Axolotl Studio toolbar ready - 12 actions");
         editor.post(() -> updateLineNumbers(editor.getText()));
         applyEditorHighlighting(editor.getText());
         refreshFileTabs();
@@ -2813,7 +2813,7 @@ public final class MainActivity extends Activity {
         });
     }
 
-    // Interpreter updates are distributed as signed TRG Studio APK release assets.
+    // Interpreter updates are distributed as signed Axolotl Studio APK release assets.
     // Android still displays its normal package-install confirmation; the app never
     // attempts a silent install or replaces its native library while it is running.
     private void checkForInterpreterUpdates() {
@@ -2844,12 +2844,12 @@ public final class MainActivity extends Activity {
                         }
                     }
                 }
-                if (apk == null) throw new IOException("The latest GitHub release has no TRG Studio APK asset.");
+                if (apk == null) throw new IOException("The latest GitHub release has no Axolotl Studio APK asset.");
                 String downloadUrl = apk.optString("browser_download_url");
                 String releaseName = release.optString("name", release.optString("tag_name", "Latest release"));
                 runOnUiThread(() -> new AlertDialog.Builder(this)
                         .setTitle("Interpreter update")
-                        .setMessage(releaseName + "\n\nDownload and install the signed TRG Studio update?")
+                        .setMessage(releaseName + "\n\nDownload and install the signed Axolotl Studio update?")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Download & install", (dialog, which) -> downloadAndInstallInterpreterUpdate(downloadUrl))
                         .show());
@@ -2870,7 +2870,7 @@ public final class MainActivity extends Activity {
             Intent permission = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + getPackageName()));
             startActivity(permission);
-            Toast.makeText(this, "Allow installs from TRG Studio, then press Check for interpreter updates again.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Allow installs from Axolotl Studio, then press Check for interpreter updates again.", Toast.LENGTH_LONG).show();
             return;
         }
         status.setText("Downloading interpreter update...");
@@ -2899,7 +2899,7 @@ public final class MainActivity extends Activity {
                 }
                 android.content.pm.PackageInfo archive = getPackageManager().getPackageArchiveInfo(apkFile.getAbsolutePath(), 0);
                 if (archive == null || !getPackageName().equals(archive.packageName))
-                    throw new IOException("Downloaded file is not a valid TRG Studio APK.");
+                    throw new IOException("Downloaded file is not a valid Axolotl Studio APK.");
                 android.content.pm.PackageInfo installedInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
                 long installedVersion = Build.VERSION.SDK_INT >= 28 ? installedInfo.getLongVersionCode() : installedInfo.versionCode;
                 long offeredVersion = Build.VERSION.SDK_INT >= 28 ? archive.getLongVersionCode() : archive.versionCode;
@@ -2924,7 +2924,7 @@ public final class MainActivity extends Activity {
                 }
                 runOnUiThread(() -> {
                     status.setText("Update downloaded. Confirm installation in Android.");
-                    Toast.makeText(this, "Android will ask you to confirm the TRG Studio update.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "Android will ask you to confirm the Axolotl Studio update.", Toast.LENGTH_LONG).show();
                 });
             } catch (Exception exception) {
                 String message = exception.getMessage() == null ? "Update installation failed." : exception.getMessage();
@@ -2976,7 +2976,7 @@ public final class MainActivity extends Activity {
         @android.webkit.JavascriptInterface public void saveSession(String token, String username, String accountId, boolean admin) {
             if (token == null || token.isEmpty()) return;
             getPreferences(MODE_PRIVATE).edit().putString("trg_connect_token", token).putString("trg_connect_username", username == null ? "User" : username).putString("trg_connect_account_id", accountId == null ? "" : accountId).putBoolean("trg_connect_is_admin", admin).putBoolean("trg_connect_identity_checked", true).apply();
-            runOnUiThread(() -> { status.setText("TRG Connect · Signed in as " + (username == null ? "User" : username)); trgConnectCheckInvitations(); });
+            runOnUiThread(() -> { status.setText("Phexora Connect · Signed in as " + (username == null ? "User" : username)); trgConnectCheckInvitations(); });
         }
         @android.webkit.JavascriptInterface public void logout() {
             getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_account_id").remove("trg_connect_is_admin").remove("trg_connect_identity_checked").apply();
@@ -2997,7 +2997,7 @@ public final class MainActivity extends Activity {
             Toast.makeText(this, "Username must be 3–20 characters using letters, numbers or underscores, and the password must be at least 10 characters.", Toast.LENGTH_LONG).show();
             return;
         }
-        status.setText("TRG Connect · Connecting...");
+        status.setText("Phexora Connect · Connecting...");
         new Thread(() -> {
             try {
                 JSONObject data = TrgConnectClient.object("username", user.trim(), "password", pass);
@@ -3010,7 +3010,7 @@ public final class MainActivity extends Activity {
                 trgConnectFinishLogin(result, user.trim());
             } catch (Exception e) {
                 runOnUiThread(() -> {
-                    status.setText("TRG Connect · Account error");
+                    status.setText("Phexora Connect · Account error");
                     Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
                 });
             }
@@ -3053,7 +3053,7 @@ public final class MainActivity extends Activity {
             .putString("trg_connect_username", username).putString("trg_connect_account_id", result.optString("accountId","")).putBoolean("trg_connect_is_admin", admin).putBoolean("trg_connect_identity_checked", true).putInt("trg_connect_admin_ui_version", 3).apply();
         final boolean finalAdmin = admin;
         runOnUiThread(() -> {
-            status.setText("TRG Connect · Signed in as " + username);
+            status.setText("Phexora Connect · Signed in as " + username);
             showTrgConnectRooms();
             trgConnectCheckInvitations();
             trgConnectHandler.removeCallbacks(trgConnectInvitePoll);
@@ -3086,7 +3086,7 @@ public final class MainActivity extends Activity {
             final boolean identityVerified = verified;
             runOnUiThread(() -> {
                 if (identityVerified) showTrgConnectRooms();
-                else Toast.makeText(this, "Couldn't verify your TRG Connect account. Check your connection and try again.", Toast.LENGTH_LONG).show();
+                else Toast.makeText(this, "Couldn't verify your Phexora Connect account. Check your connection and try again.", Toast.LENGTH_LONG).show();
             });
         }).start();
     }
@@ -3150,7 +3150,7 @@ public final class MainActivity extends Activity {
         title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
         TextView username=new TextView(this);username.setText("Username\n"+getPreferences(MODE_PRIVATE).getString("trg_connect_username","User"));
         username.setTextColor(Color.WHITE);username.setTextSize(17);username.setPadding(0,dp(18),0,dp(12));page.addView(username);
-        TextView state=new TextView(this);state.setText("Account status: signed in\nAuthentication is handled by the TRG Connect server.");
+        TextView state=new TextView(this);state.setText("Account status: signed in\nAuthentication is handled by the Phexora Connect server.");
         state.setTextColor(Color.LTGRAY);state.setPadding(0,0,0,dp(18));page.addView(state);
         page.addView(trgConnectUiButton("TWO-FACTOR AUTHENTICATION",()->{screen.dismiss();trgConnectManageTwoFactor();}));
         page.addView(trgConnectUiButton("DELETE ACCOUNT",()->{screen.dismiss();trgConnectStartAccountDeletion();}));
@@ -3407,7 +3407,7 @@ public final class MainActivity extends Activity {
                     String secret=setup.optString("secret");
                     runOnUiThread(() -> {
                         LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);
-                        TextView instruction=new TextView(this);instruction.setText("Add this secret to an authenticator app as a time-based (TOTP) account.\n\n"+secret+"\n\nEmail codes are not enabled yet because TRG Connect has no verified outbound email domain configured.");instruction.setTextColor(Color.WHITE);instruction.setPadding(0,0,0,dp(12));fields.addView(instruction);
+                        TextView instruction=new TextView(this);instruction.setText("Add this secret to an authenticator app as a time-based (TOTP) account.\n\n"+secret+"\n\nEmail codes are not enabled yet because Phexora Connect has no verified outbound email domain configured.");instruction.setTextColor(Color.WHITE);instruction.setPadding(0,0,0,dp(12));fields.addView(instruction);
                         EditText code=trgConnectInput("6-digit authenticator code");code.setInputType(InputType.TYPE_CLASS_NUMBER);fields.addView(code);
                         new AlertDialog.Builder(this).setTitle("ENABLE TWO-FACTOR AUTHENTICATION").setView(fields)
                             .setNegativeButton("CANCEL",null).setPositiveButton("VERIFY & ENABLE",(d,w)->new Thread(()->{
@@ -3495,7 +3495,7 @@ public final class MainActivity extends Activity {
         trgConnectProject = joined.optJSONObject("project");
         if (trgConnectProject == null) trgConnectProject = new JSONObject();
         trgConnectLoadProjectDocument(trgConnectProject);
-        status.setText("TRG Connect · Connecting to " + roomId + "...");
+        status.setText("Phexora Connect · Connecting to " + roomId + "...");
         trgConnectConnectSocket(roomId, true);
     }
 
@@ -3515,7 +3515,7 @@ public final class MainActivity extends Activity {
                         trgConnectHandler.removeCallbacks(trgConnectReconnectRunnable);
                         trgConnectReconnectRunnable = null;
                     }
-                    status.setText("TRG Connect · Live room " + roomId);
+                    status.setText("Phexora Connect · Live room " + roomId);
                     // Always send a full current snapshot after reconnect so edits made
                     // while the socket was offline are not silently lost.
                     trgConnectSendSnapshot();
@@ -3532,7 +3532,7 @@ public final class MainActivity extends Activity {
             @Override public void onClosed(String reason) {
                 runOnUiThread(() -> {
                     if (generation != trgConnectSocketGeneration || !roomId.equals(trgConnectRoomId)) return;
-                    status.setText("TRG Connect · Reconnecting…");
+                    status.setText("Phexora Connect · Reconnecting…");
                     trgConnectScheduleReconnect(roomId);
                 });
             }
@@ -3540,7 +3540,7 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (generation != trgConnectSocketGeneration || !roomId.equals(trgConnectRoomId)) return;
                     trgConnectSetEditPermission(false);
-                    status.setText("TRG Connect · Reconnecting…");
+                    status.setText("Phexora Connect · Reconnecting…");
                     trgConnectScheduleReconnect(roomId);
                 });
             }
@@ -4024,11 +4024,11 @@ public final class MainActivity extends Activity {
     private void trgConnectStartAccountDeletion() {
         new AlertDialog.Builder(this)
             .setTitle("DELETE TRG CONNECT ACCOUNT")
-            .setMessage("This is permanent. Your TRG Connect login, friends, pending requests, direct conversations, group memberships and owned Connect rooms will be deleted. This cannot be undone.")
+            .setMessage("This is permanent. Your Phexora Connect login, friends, pending requests, direct conversations, group memberships and owned Connect rooms will be deleted. This cannot be undone.")
             .setNegativeButton("CANCEL",null)
             .setPositiveButton("I UNDERSTAND",(first,which)->new AlertDialog.Builder(this)
                 .setTitle("FINAL ACCOUNT WARNING")
-                .setMessage("Deleting your account signs you out everywhere. Your account name may become available again. Group ownership will be transferred to another member where possible. Your local TRG Studio projects are not deleted.")
+                .setMessage("Deleting your account signs you out everywhere. Your account name may become available again. Group ownership will be transferred to another member where possible. Your local Axolotl Studio projects are not deleted.")
                 .setNegativeButton("CANCEL",null)
                 .setPositiveButton("CONTINUE",(second,choice)->trgConnectVerifyDeletionPassword())
                 .show())
@@ -4039,7 +4039,7 @@ public final class MainActivity extends Activity {
         EditText password=trgConnectInput("Current account password");
         password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         new AlertDialog.Builder(this).setTitle("VERIFY YOUR IDENTITY")
-            .setMessage("Enter your current TRG Connect password. This verification expires after five minutes.")
+            .setMessage("Enter your current Phexora Connect password. This verification expires after five minutes.")
             .setView(password).setNegativeButton("CANCEL",null)
             .setPositiveButton("VERIFY",(d,w)->new Thread(()->{try{
                 JSONObject result=TrgConnectClient.request("POST","/api/account/delete/prepare",
@@ -4063,7 +4063,7 @@ public final class MainActivity extends Activity {
                     runOnUiThread(()->{
                         trgConnectLeaveRoom();
                         getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_is_admin").remove("trg_connect_identity_checked").remove("trg_connect_identity_checking").apply();
-                        Toast.makeText(this,"TRG Connect account deleted.",Toast.LENGTH_LONG).show();
+                        Toast.makeText(this,"Phexora Connect account deleted.",Toast.LENGTH_LONG).show();
                         showTrgConnectDialog();
                     });
                 }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
@@ -4086,7 +4086,7 @@ public final class MainActivity extends Activity {
                     title.setTextColor(Color.WHITE); title.setTextSize(23);
                     title.setTypeface(fixedUiFontBold); page.addView(title);
                     TextView subtitle = new TextView(this);
-                    subtitle.setText("Your TRG Connect friends and pending incoming requests.");
+                    subtitle.setText("Your Phexora Connect friends and pending incoming requests.");
                     subtitle.setTextColor(Color.rgb(180,165,205));
                     subtitle.setPadding(0,dp(6),0,dp(14)); page.addView(subtitle);
                     ScrollView scroll = new ScrollView(this);
@@ -4178,7 +4178,7 @@ public final class MainActivity extends Activity {
                     JSONObject invite=list.optJSONObject(i); if(invite==null)continue;
                     String id=invite.optString("roomId"); if(id.isEmpty()||trgConnectNotifiedInvites.contains(id))continue;
                     trgConnectNotifiedInvites.add(id);
-                    runOnUiThread(()->new AlertDialog.Builder(this).setTitle("TRG Connect room invitation")
+                    runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Phexora Connect room invitation")
                         .setMessage(invite.optString("owner")+" invited you to "+invite.optString("name","a room")+" ("+id+"). No project data will sync unless you accept.")
                         .setPositiveButton("ACCEPT",(d,w)->trgConnectInvitationDecision(invite,true))
                         .setNegativeButton("DECLINE",(d,w)->trgConnectInvitationDecision(invite,false))
@@ -4227,7 +4227,7 @@ public final class MainActivity extends Activity {
                     page.setPadding(dp(18),dp(20),dp(18),dp(16));page.setBackgroundColor(Color.rgb(15,11,26));
                     TextView title=new TextView(this);title.setText("AVAILABLE ROOMS");title.setTextColor(Color.WHITE);
                     title.setTextSize(23);title.setTypeface(fixedUiFontBold);page.addView(title);
-                    TextView subtitle=new TextView(this);subtitle.setText("Rooms currently registered with TRG Connect.");subtitle.setTextColor(Color.LTGRAY);
+                    TextView subtitle=new TextView(this);subtitle.setText("Rooms currently registered with Phexora Connect.");subtitle.setTextColor(Color.LTGRAY);
                     subtitle.setPadding(0,dp(6),0,dp(14));page.addView(subtitle);
                     ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
                     scroll.addView(list);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -4429,7 +4429,7 @@ public final class MainActivity extends Activity {
         trgConnectRemoteApplying=true;
         if(editor!=null){editor.setText(sourceText);editor.setSelection(0);}
         trgConnectRemoteApplying=false;refreshFileTabs();showCodeScreen();
-        status.setText("TRG Connect · Editing "+path);
+        status.setText("Phexora Connect · Editing "+path);
     }
 
     private void trgConnectProjectCommand(String type,String path,String text) {
@@ -4483,7 +4483,7 @@ public final class MainActivity extends Activity {
         if(trgConnectSocket!=null){trgConnectSocket.close(1000,"Left room");trgConnectSocket=null;}
         trgConnectRoomId="";trgConnectParticipantToken="";trgConnectSetEditPermission(true);trgConnectRemoteCursors.clear();
         if(trgConnectCursorOverlay!=null)trgConnectCursorOverlay.removeAllViews();
-        status.setText("TRG Connect · Disconnected"); Toast.makeText(this,"Left collaboration room.",Toast.LENGTH_SHORT).show();
+        status.setText("Phexora Connect · Disconnected"); Toast.makeText(this,"Left collaboration room.",Toast.LENGTH_SHORT).show();
     }
 
     private void dispatchStudioAction(String action) {
@@ -4534,7 +4534,7 @@ public final class MainActivity extends Activity {
                 createDocument("program.trgpack", REQUEST_PACKAGE);
                 break;
             case "preview":
-                status.setText("Program UI preview is temporarily disabled in TRG Studio.");
+                status.setText("Program UI preview is temporarily disabled in Axolotl Studio.");
                 break;
             case "dictionary":
                 showCommandDictionary();
@@ -4592,7 +4592,7 @@ public final class MainActivity extends Activity {
                 if (action.regionMatches(true, 0, "media:", 0, 6)) displayTrgMedia(action);
                 else if (action.regionMatches(true, 0, "wasm:", 0, 5)) displayWebAssembly(action.substring(5));
                 else if (action.regionMatches(true, 0, "webpage:", 0, 8)) displayWebPage(action.substring(8));
-                else showError("Unknown TRG Studio action", new IllegalArgumentException(action));
+                else showError("Unknown Axolotl Studio action", new IllegalArgumentException(action));
                 break;
         }
     }
@@ -4718,7 +4718,7 @@ public final class MainActivity extends Activity {
         studioChromeLoadPending = false;
         studioChromeTopScroller.setVisibility(View.VISIBLE);
         studioChromeActionScroller.setVisibility(View.VISIBLE);
-        status.setText("Ready  |  TRG Studio toolbar loaded");
+        status.setText("Ready  |  Axolotl Studio toolbar loaded");
     }
 
     private void scheduleStudioChromeRetry() {
@@ -4938,7 +4938,7 @@ public final class MainActivity extends Activity {
             return readText(input);
         } catch (Exception exception) {
             android.util.Log.e("TRGEditor", "Could not read the bundled TRG dictionary", exception);
-            return "TRG LANGUAGE DICTIONARY\\n\\nThe bundled dictionary.txt asset could not be loaded.";
+            return "AXOLOTL-LANG DICTIONARY\\n\\nThe bundled dictionary.txt asset could not be loaded.";
         }
     }
 
@@ -4959,7 +4959,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.BLACK);
         scroll.addView(text);
-        AlertDialog dictionaryDialog = new AlertDialog.Builder(this).setTitle("TRG language dictionary")
+        AlertDialog dictionaryDialog = new AlertDialog.Builder(this).setTitle("Axolotl-LANG dictionary")
                 .setView(scroll).setPositiveButton("Close", null).create();
         dictionaryDialog.setOnShowListener(ignored -> {
             if (dictionaryDialog.getWindow() != null)
@@ -5418,7 +5418,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Commit project changes")
                 .setView(message).setNegativeButton("CANCEL", null)
                 .setPositiveButton("COMMIT", (d, w) -> runGitTask("Commit", () -> {
-                    GitWorkspace.commit(projectRootDirectory(), message.getText().toString(), "TRG Studio", "studio@trg.local");
+                    GitWorkspace.commit(projectRootDirectory(), message.getText().toString(), "Axolotl Studio", "studio@trg.local");
                     return "Changes committed.";
                 })).show();
     }
@@ -6080,7 +6080,7 @@ public final class MainActivity extends Activity {
             try {
                 raw = nativeRun(script.toString());
             } catch (RuntimeException exception) {
-                android.util.Log.e("TRGStudio", "TRG file tabs failed to render", exception);
+                android.util.Log.e("TRGStudio", "Axolotl file tabs failed to render", exception);
                 return;
             }
             runOnUiThread(() -> {
@@ -6092,7 +6092,7 @@ public final class MainActivity extends Activity {
                     studioTabsView.removeViews(0, studioTabsView.getChildCount());
                     studioTabsView.post(() -> installStudioTabHitTargets(state, names, revision));
                 } catch (JSONException | RuntimeException exception) {
-                    android.util.Log.e("TRGStudio", "Could not install TRG file tabs", exception);
+                    android.util.Log.e("TRGStudio", "Could not install Axolotl file tabs", exception);
                 }
             });
         });
@@ -7154,7 +7154,7 @@ public final class MainActivity extends Activity {
             if ("installed".equals(operation))
                 return getPackageManager().getLaunchIntentForPackage(argument) != null ? "true" : "false";
             if ("accessibility_status".equals(operation))
-                return "disabled (TRG Studio does not request Accessibility access)";
+                return "disabled (Axolotl Studio does not request Accessibility access)";
             if ("device".equals(operation))
                 return Build.MANUFACTURER + " " + Build.MODEL + " | Android " + Build.VERSION.RELEASE +
                         " | API " + Build.VERSION.SDK_INT;
@@ -7164,7 +7164,7 @@ public final class MainActivity extends Activity {
                         battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
             }
             if ("foreground".equals(operation) || "events".equals(operation))
-                return "Disabled: TRG Studio does not collect other apps' usage or activity history.";
+                return "Disabled: Axolotl Studio does not collect other apps' usage or activity history.";
         } catch (Exception exception) { return "ERROR: " + exception.getMessage(); }
         return "";
     }
@@ -7238,17 +7238,17 @@ public final class MainActivity extends Activity {
                     }
                     break;
                 case "usage_access":
-                    Toast.makeText(this, "App-usage monitoring is disabled in TRG Studio to protect privacy.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "App-usage monitoring is disabled in Axolotl Studio to protect privacy.", Toast.LENGTH_LONG).show();
                     break;
                 case "accessibility_settings":
-                    Toast.makeText(this, "Accessibility automation is disabled in TRG Studio to protect device privacy.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "Accessibility automation is disabled in Axolotl Studio to protect device privacy.", Toast.LENGTH_LONG).show();
                     break;
                 case "tap":
                 case "swipe":
                 case "global_action":
                 case "accessibility_click":
                 case "accessibility_set_text":
-                    Toast.makeText(this, "Accessibility automation is disabled in TRG Studio to protect device privacy.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "Accessibility automation is disabled in Axolotl Studio to protect device privacy.", Toast.LENGTH_LONG).show();
                     break;
                 case "close":
                     if (programPreviewDialog != null) programPreviewDialog.dismiss();
@@ -7438,7 +7438,7 @@ public final class MainActivity extends Activity {
 
     private boolean isProjectAsset(String name) {
         String lowerName = name.toLowerCase(Locale.ROOT);
-        // Only TRG source and project packages are source imports. Everything
+        // Only Axolotl-LANG source and project packages are source imports. Everything
         // else (images, audio, models, fonts, data files, and unknown assets)
         // belongs in the project's assets folder.
         return !lowerName.endsWith(".axo") && !lowerName.endsWith(".trg") && !lowerName.endsWith(".trgpack");
@@ -7473,7 +7473,7 @@ public final class MainActivity extends Activity {
             if (editor != null) sourceText = editor.getText().toString();
             openDocuments.put(currentDocumentName, sourceText);
             outputStream.write(sourceText.getBytes(StandardCharsets.UTF_8));
-            status.setText("TRG source exported.");
+            status.setText("Axolotl source exported.");
         } catch (Exception exception) {
             showError("Export failed", exception);
         }
