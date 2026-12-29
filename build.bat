@@ -164,7 +164,7 @@ echo   %ROOT%TRGVM.exe  (portable bytecode compiler and VM)
 echo   %ROOT%TRG-Connect.exe  (online collaboration and live file sync)
 echo   %ROOT%TRG.exe  (editor)
 echo.
-echo Double-click a .trg file after installing the file handler.
+echo Double-click an .axo file after installing the Axolotl file handler. Legacy .trg files remain supported.
 goto :success
 
 :failed
