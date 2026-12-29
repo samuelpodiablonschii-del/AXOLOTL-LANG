@@ -85,7 +85,7 @@ bool matchesEmbeddedFile(UINT resourceId, const std::filesystem::path& path) {
 }
 
 std::filesystem::path desktopExamplePath(const std::filesystem::path& desktop) {
-    std::filesystem::path candidate = desktop / L"TRG-Example.trg";
+    std::filesystem::path candidate = desktop / L"Axolotl-Example.axo";
     if (matchesEmbeddedFile(exampleResourceId, candidate)) return candidate;
     std::error_code error;
     if (!std::filesystem::exists(candidate, error)) {
@@ -93,7 +93,7 @@ std::filesystem::path desktopExamplePath(const std::filesystem::path& desktop) {
         return candidate;
     }
     for (unsigned suffix = 1; suffix <= 9999; ++suffix) {
-        candidate = desktop / (L"TRG-Example (TRG " + std::to_wstring(suffix) + L").trg");
+        candidate = desktop / (L"Axolotl-Example (Phexora " + std::to_wstring(suffix) + L").trg");
         if (!std::filesystem::exists(candidate, error)) {
             if (error) throw std::runtime_error("Could not choose a Desktop example filename.");
             return candidate;
@@ -297,8 +297,8 @@ void installPackage() {
         std::filesystem::remove(installDirectory / L"Runtime.exe", legacyRuntimeError);
         writeEmbeddedFile(readmeResourceId, installDirectory / L"README.md", L"README.md");
         writeEmbeddedFile(iconResourceId, installDirectory / L"trg.ico", L"trg.ico");
-        writeEmbeddedFile(editor2DResourceId, installDirectory / L"2DEditor.trg", L"2DEditor.trg");
-        writeEmbeddedFile(editor3DResourceId, installDirectory / L"3DEditor.trg", L"3DEditor.trg");
+        writeEmbeddedFile(editor2DResourceId, installDirectory / L"2DEditor.axo", L"2DEditor.axo");
+        writeEmbeddedFile(editor3DResourceId, installDirectory / L"3DEditor.axo", L"3DEditor.axo");
         writeEmbeddedFile(exampleResourceId, examplePath,
             examplePath.filename().wstring() + L" on the Desktop");
         updateProgress(L"Creating the TRG Desktop shortcut...");
