@@ -1,4 +1,4 @@
-// Native Linux TRG Studio editor. Included by TRG.cpp after the SDL2 runtime.
+// Native Linux Bolt Studio editor. Included by TRG.cpp after the SDL2 runtime.
 #ifdef __linux__
 
 namespace trg_linux_studio {
@@ -11,7 +11,7 @@ struct EditorState {
     bool promptSave=false;
     std::string pathText;
     std::string status="Ready";
-    std::string output="TRG Studio ready.  F5 runs the current source.";
+    std::string output="Bolt Studio ready.  F5 runs the current source.";
     std::size_t cursor=0;
     std::size_t anchor=0;
     int firstLine=0;
@@ -237,8 +237,8 @@ static void drawEditor(SDL_Renderer* r,EditorState& e,int w,int h,TTF_Font* font
     const SDL_Color editorBg = e.theme==1 ? SDL_Color{255,255,255,255} : (e.theme==2 ? SDL_Color{7,20,28,255} : SDL_Color{18,15,27,255});
     fill(r,0,0,w,h,bg);
     fill(r,0,0,w,54,panel);fill(r,0,52,w,2,{153,103,238,255});
-    label(r,small,"TRG",18,12,{184,145,255,255});
-    label(r,font,"STUDIO",62,10,{247,241,255,255});
+    label(r,small,"BOLT",18,12,{184,145,255,255});
+    label(r,font,"STUDIO",76,10,{247,241,255,255});
     label(r,small,e.path.empty()?"Untitled.trg":e.path.filename().string()+(e.dirty?" *":""),160,17,{177,165,196,255});
     drawButton(r,small,w-420,10,80,34,"2D SCENE");
     drawButton(r,small,w-330,10,78,34,"OPEN");
@@ -248,7 +248,7 @@ static void drawEditor(SDL_Renderer* r,EditorState& e,int w,int h,TTF_Font* font
     const int bottom=112;
     const int outputY=h-bottom;
     fill(r,0,54,172,outputY-54,panel);
-    label(r,small,"WORKSPACE",16,70,{170,151,204,255});
+    label(r,small,"BOLT WORKSPACE",16,70,{170,151,204,255});
     drawButton(r,small,12,96,148,34,"NEW FILE");
     drawButton(r,small,12,138,148,34,"OPEN FILE");
     label(r,small,"PROJECT",16,198,{170,151,204,255});
