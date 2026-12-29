@@ -22942,6 +22942,7 @@ bool saveSourceFile() {
     currentSourcePath = std::filesystem::absolute(path);
     if (std::find(editorOpenTabs.begin(), editorOpenTabs.end(), currentSourcePath) == editorOpenTabs.end()) { auto blank = std::find(editorOpenTabs.begin(), editorOpenTabs.end(), std::filesystem::path{}); if (blank != editorOpenTabs.end()) *blank = currentSourcePath; else editorOpenTabs.push_back(currentSourcePath); }
     projectRoot = currentSourcePath.parent_path();
+    refreshProjectExplorer();
     editorDirty = false;
     updateEditorWindowTitle();
     saveDesktopAutosave();
