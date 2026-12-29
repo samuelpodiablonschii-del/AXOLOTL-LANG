@@ -1,4 +1,4 @@
-// Bolt Studio — responsive portrait workspace
+// Axolotl Studio — responsive portrait workspace
 add (ui)
 add (style)
 
@@ -16,7 +16,7 @@ style mobile-run (
 
 block z 0 x 0 y 0 w 100 h 100 color #100C19 name MOBILE_BACKGROUND
 block z 1 x 0 y 98.5 w 100 h 1.5 color #A64DFF name MOBILE_ACCENT
-text "BOLT" x 50 y 83 size 13 color #F4ECFF bold true align center
+text "AXOLOTL" x 50 y 83 size 13 color #F4ECFF bold true align center
 text "STUDIO" x 50 y 75 size 5.5 color #A64DFF bold true align center
 text "C++ ENGINE  •  LIVE PREVIEW" x 50 y 69 size 2.2 color #A99ABD align center
 
