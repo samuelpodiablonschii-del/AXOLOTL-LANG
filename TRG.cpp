@@ -1748,7 +1748,7 @@ void layoutOutputControls(HWND window) {
         }
         if (previewButton) SetWindowTextW(previewButton, L"Preview");
     }
-    if (projectExplorerList && !previewMode && !standaloneTerminalMode && !standaloneAppMode) { MoveWindow(projectExplorerList, scaleForDpi(window,52), headerHeight + scaleForDpi(window,40), scaleForDpi(window,186), std::max<LONG>(1,height-headerHeight-scaleForDpi(window,78)), TRUE); ShowWindow(projectExplorerList,SW_SHOW); }
+    if (projectExplorerList && !previewMode && !standaloneTerminalMode && !standaloneAppMode) { MoveWindow(projectExplorerList, scaleForDpi(window,52), headerHeight + scaleForDpi(window,58), scaleForDpi(window,186), std::max<LONG>(1,height-headerHeight-scaleForDpi(window,76)), TRUE); ShowWindow(projectExplorerList,SW_SHOW); }
     if (projectExplorerList && previewMode) ShowWindow(projectExplorerList, SW_HIDE);
     if (codeEditor && previewMode) ShowWindow(codeEditor, SW_HIDE);
 
@@ -1760,13 +1760,13 @@ void layoutOutputControls(HWND window) {
         panelTop = std::max<LONG>(scaleForDpi(window, 120), height - outputHeight);
     } else {
         const LONG editorMargin = scaleForDpi(window, 10);
-        const LONG top = headerHeight + scaleForDpi(window, 38);
+        const LONG top = headerHeight + scaleForDpi(window, 68);
         editorCodeTop = top;
         const LONG outputMinimum = scaleForDpi(window, 112);
         const LONG canvasMinimum = scaleForDpi(window, 100);
         const LONG panelMinimum = std::min(height, headerHeight + canvasMinimum);
         const LONG panelMaximum = std::max(panelMinimum, height - outputMinimum);
-        panelTop = bottomPanelVisible ? std::clamp<LONG>(height * 65 / 100, panelMinimum, panelMaximum) : height - statusHeight;
+        panelTop = (bottomPanelVisible || terminalInputActive) ? std::clamp<LONG>(height * 65 / 100, panelMinimum, panelMaximum) : height - statusHeight;
         editorGutterRect = {scaleForDpi(window,246), top, scaleForDpi(window,290), panelTop};
         if (codeEditor) {
             const LONG bottom = std::max<LONG>(top + 1, panelTop - editorMargin);
@@ -1789,8 +1789,8 @@ void layoutOutputControls(HWND window) {
         const LONG inputWidth = std::min<LONG>(scaleForDpi(window, 430),
             std::max<LONG>(scaleForDpi(window, 150), width - margin * 2 - scaleForDpi(window, 82)));
         const LONG inputY = height - margin - statusHeight - scaleForDpi(window, terminalInputHeight);
-        MoveWindow(terminalInputControl, margin, inputY, inputWidth, scaleForDpi(window, 28), TRUE);
-        MoveWindow(terminalSendButton, margin + inputWidth + scaleForDpi(window, 7), inputY,
+        MoveWindow(terminalInputControl, scaleForDpi(window, 290), inputY, inputWidth, scaleForDpi(window, 28), TRUE);
+        MoveWindow(terminalSendButton, scaleForDpi(window, 290) + inputWidth + scaleForDpi(window, 7), inputY,
             scaleForDpi(window, 72), scaleForDpi(window, 28), TRUE);
         ShowWindow(terminalInputControl, terminalInputActive ? SW_SHOW : SW_HIDE);
         ShowWindow(terminalSendButton, terminalInputActive ? SW_SHOW : SW_HIDE);
@@ -1816,6 +1816,8 @@ std::string utf8FromWide(const std::wstring& value) {
 }
 
 
+bool askForInput(const std::string& prompt, std::string& answer);
+void updateEditorWindowTitle();
 void refreshProjectExplorer() {
     if (!projectExplorerList) return;
     SendMessageW(projectExplorerList, LB_RESETCONTENT, 0, 0);
@@ -1850,9 +1852,9 @@ void findInEditor(bool replaceAll = false) {
     std::string q;if(!askForInput(replaceAll?"Find text to replace:":"Find text:",q)||q.empty())return;
     const std::wstring query=wideFromUtf8(q);std::wstring replacement;
     if(replaceAll){std::string r;if(!askForInput("Replace with:",r))return;replacement=wideFromUtf8(r);}
-    const int n=GetWindowTextLengthW(codeEditor);std::wstring source(static_cast<std::size_t>(n)+1,L'\\0');GetWindowTextW(codeEditor,source.data(),n+1);source.resize(n);
+    const int n=GetWindowTextLengthW(codeEditor);std::wstring source(static_cast<std::size_t>(n)+1,L'\0');GetWindowTextW(codeEditor,source.data(),n+1);source.resize(n);
     if(replaceAll){std::size_t count=0,pos=0;while((pos=source.find(query,pos))!=std::wstring::npos){source.replace(pos,query.size(),replacement);pos+=replacement.size();++count;}if(count){loadingEditorText=true;SetWindowTextW(codeEditor,source.c_str());loadingEditorText=false;editorDirty=true;applyEditorSyntaxHighlighting();updateEditorWindowTitle();saveDesktopAutosave();}appendOutput("Replaced "+std::to_string(count)+" occurrence(s).\\r\\n");return;}
-    DWORD s=0,e=0;SendMessageW(codeEditor,EM_GETSEL,reinterpret_cast<WPARAM>(&s),reinterpret_cast<LPARAM>(&e));std::size_t pos=source.find(query,e);if(pos==std::wstring::npos)pos=source.find(query,0);if(pos==std::wstring::npos){appendOutput("No match found: "+q+"\\r\\n");return;}SendMessageW(codeEditor,EM_SETSEL,pos,pos+query.size());SendMessageW(codeEditor,EM_SCROLLCARET,0,0);SetFocus(codeEditor);
+    DWORD s=0,e=0;SendMessageW(codeEditor,EM_GETSEL,reinterpret_cast<WPARAM>(&s),reinterpret_cast<LPARAM>(&e));std::size_t pos=source.find(query,e);if(pos==std::wstring::npos)pos=source.find(query,0);if(pos==std::wstring::npos){appendOutput("No match found: "+q+"\r\n");return;}SendMessageW(codeEditor,EM_SETSEL,pos,pos+query.size());SendMessageW(codeEditor,EM_SCROLLCARET,0,0);SetFocus(codeEditor);
 }
 
 LRESULT CALLBACK codeEditorWindowProc(HWND control, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -1937,9 +1939,7 @@ LRESULT CALLBACK codeEditorWindowProc(HWND control, UINT message, WPARAM wParam,
             return 0;
         }
     }
-    return previousCodeEditorProc
-        ? CallWindowProcW(previousCodeEditorProc, control, message, wParam, lParam)
-        : DefWindowProcW(control, message, wParam, lParam);
+    const LRESULT result = previousCodeEditorProc ? CallWindowProcW(previousCodeEditorProc, control, message, wParam, lParam) : DefWindowProcW(control, message, wParam, lParam);\n    if (mainWindow && (message == WM_VSCROLL || message == WM_MOUSEWHEEL || message == WM_KEYUP || message == WM_CHAR)) InvalidateRect(mainWindow, &editorGutterRect, FALSE);\n    return result;
 }
 
 LRESULT CALLBACK terminalInputWindowProc(HWND control, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -20606,7 +20606,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             editorDirty = true;
             updateEditorWindowTitle();
             SetTimer(window, 2, 500, nullptr);
-            applyEditorSyntaxHighlighting(); updateWindowsAutocomplete();
+            applyEditorSyntaxHighlighting(); updateWindowsAutocomplete();\n            InvalidateRect(window, &editorGutterRect, FALSE);
         }
         return 0;
     }
@@ -20753,6 +20753,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             SetWindowTextW(previewButton, L"Preview");
             clearDesktopOutput();
             projectRoot = std::filesystem::current_path();
+    refreshProjectExplorer();
     batchWorkingDirectory = projectRoot;
             uiBlocks.clear(); ui3DObjects.clear(); uiSprites.clear(); uiAnimations.clear(); uiLayouts.clear();
             everyTasks.clear(); uiButtons.clear(); uiTexts.clear();
