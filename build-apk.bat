@@ -3,7 +3,7 @@ setlocal EnableExtensions
 pushd "%~dp0" >nul 2>nul
 if errorlevel 1 goto :failed_no_push
 
-title TRG Studio - Android APK Builder
+title Axolotl Studio - Android APK Builder
 set "PROJECT_DIR=%~dp0android-app"
 set "GRADLEW=%PROJECT_DIR%\gradlew.bat"
 set "SDK_DIR="
@@ -12,7 +12,7 @@ set "PHOTO_APK_DIR=%~dp0apps\photo-editor\android\build\outputs\apk\debug"
 set "FONT_APK_DIR=%~dp0apps\font-maker\android\build\outputs\apk\debug"
 
 echo ========================================
-echo       TRG STUDIO - ANDROID APK
+echo      AXOLOTL STUDIO - ANDROID APK
 echo ========================================
 echo.
 
@@ -112,7 +112,7 @@ if defined SDK_DIR (
     )
 )
 
-echo Building TRG Studio debug APK...
+echo Building Axolotl Studio debug APK...
 echo First builds may need internet access to download Gradle and dependencies.
 echo.
 pushd "%PROJECT_DIR%" >nul
@@ -133,12 +133,19 @@ if not "%BUILD_RESULT%"=="0" (
 if not exist "%APK%" (
     echo.
     echo ERROR: Gradle reported success but the APK was not found:
-    echo   %APK%
+    echo   %~dp0Axolotl-Studio.apk
+ echo   %APK%
     goto :failed
 )
 
 for %%F in ("%APK%") do if %%~zF LEQ 0 (
     echo ERROR: The generated APK is empty.
+    goto :failed
+)
+
+copy /Y "%APK%" "%~dp0Axolotl-Studio.apk" >nul
+if errorlevel 1 (
+    echo ERROR: Could not copy the Axolotl Studio APK.
     goto :failed
 )
 
