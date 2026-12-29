@@ -16,8 +16,8 @@ bash ./tests/vm/run-tests.sh
 echo "[3/3] Checking optional Linux graphical dependencies"
 if ! command -v pkg-config >/dev/null 2>&1 || ! pkg-config --exists sdl2 SDL2_ttf; then
     echo "SDL2 development packages are unavailable."
-    echo "The portable console runtime is ready: ./trgvm compile file.trg -o file.trgb"
-    echo "Run bytecode with: ./trgvm run file.trgb"
+    echo "The portable console runtime is ready: ./trgvm compile file.axo -o file.axob"
+    echo "Run bytecode with: ./trgvm run file.axob"
     echo "Install SDL2 + SDL2_ttf development packages to build the optional Linux Studio."
     exit 0
 fi
@@ -30,8 +30,8 @@ g++ -std=c++17 -O2 -pipe -fPIC -shared -pthread -DTRG_BUILD_SHARED TRG.cpp -o li
 g++ -std=c++17 -O2 -pipe -pthread trg-linux-launcher.cpp -L. -ltrg -Wl,-rpath,'$ORIGIN' -o trg-linux
 chmod +x trg-linux
 
-echo "[optional] Building legacy source interpreter"
+echo "[optional] Building Axolotl source interpreter"
 g++ -std=c++17 -O2 -pipe -pthread -ffunction-sections -fdata-sections TRG-interpreter.cpp -Wl,--gc-sections -o trg-interpreter $(pkg-config --cflags --libs sdl2 SDL2_ttf)
 
 echo "Build complete: dependency-free trgvm plus optional SDL Studio/runtime."
-echo "Run ./trg-linux for Studio, ./trg-interpreter file.trg for legacy source, or ./trgvm run file.trgb for portable bytecode."
+echo "Run ./trg-linux for Studio, ./trg-interpreter file.axo for legacy source, or ./trgvm run file.axob for portable bytecode."
