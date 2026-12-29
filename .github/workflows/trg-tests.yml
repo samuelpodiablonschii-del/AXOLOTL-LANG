@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "TRG.cpp"
+      - "TRG-*.cpp"
+      - "TRG-*.h"
+      - "TRG.h"
       - "tests/**"
       - ".github/workflows/trg-tests.yml"
   pull_request:
