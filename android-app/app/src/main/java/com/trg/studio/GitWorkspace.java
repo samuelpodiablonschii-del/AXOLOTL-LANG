@@ -66,8 +66,8 @@ public final class GitWorkspace {
             git.add().addFilepattern(".").call();
             git.add().setUpdate(true).addFilepattern(".").call();
             git.commit().setMessage(message.trim())
-                    .setAuthor(authorName == null || authorName.trim().isEmpty() ? "TRG Studio" : authorName,
-                            authorEmail == null || authorEmail.trim().isEmpty() ? "studio@trg.local" : authorEmail)
+                    .setAuthor(authorName == null || authorName.trim().isEmpty() ? "Axolotl Studio" : authorName,
+                            authorEmail == null || authorEmail.trim().isEmpty() ? "studio@phexora.local" : authorEmail)
                     .call();
         }
     }
