@@ -264,7 +264,7 @@ void collectTrgFiles(const std::filesystem::path& root, std::vector<std::filesys
     while (!error && iterator != end) {
         std::error_code entryError;
         if (iterator->is_regular_file(entryError) && !entryError &&
-            lower(iterator->path().extension().u8string()) == ".trg") {
+            (lower(iterator->path().extension().u8string()) == ".axo" || lower(iterator->path().extension().u8string()) == ".trg")) {
             
             std::error_code canonicalError;
             const std::filesystem::path canonical =
@@ -1166,7 +1166,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 tokens[1].front() == '(' && tokens[1].back() == ')') {
                 const std::string moduleName = tokens[1].substr(1, tokens[1].size() - 2);
                 const std::string moduleLower = lower(moduleName);
-                if (moduleLower.size() >= 4 && moduleLower.compare(moduleLower.size() - 4, 4, ".trg") == 0) {
+                if (moduleLower.size() >= 4 && (moduleLower.compare(moduleLower.size() - 4, 4, ".trg") == 0 || moduleLower.compare(moduleLower.size() - 4, 4, ".axo") == 0)) {
                     static thread_local unsigned includeDepth = 0;
                     if (includeDepth >= 16) { reportError(i + 1, "module include depth exceeded", tokens[1]); continue; }
                     bool pathValid = false;
