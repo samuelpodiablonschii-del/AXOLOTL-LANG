@@ -69,6 +69,7 @@
 #endif
 #include <windows.h>
 #include <tlhelp32.h>
+#include "resource.h"
 #include <oleacc.h>
 #include <winhttp.h>
 #pragma comment(lib, "winhttp.lib")
@@ -22458,7 +22459,8 @@ bool runUi(bool showImmediately = true, bool restoreEditorState = true) {
     windowClass.hInstance = GetModuleHandleW(nullptr);
     windowClass.lpszClassName = className;
     windowClass.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
-    windowClass.hIcon = LoadIconW(windowClass.hInstance, MAKEINTRESOURCEW(IDI_TRG));
+    windowClass.hIcon = LoadIconW(windowClass.hInstance, MAKEINTRESOURCEW(IDI_AXOLOTL));
+    windowClass.hIconSm = LoadIconW(windowClass.hInstance, MAKEINTRESOURCEW(IDI_AXOLOTL));
     if (!RegisterClassW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
     const int dpi = systemDpi();
     const DWORD windowStyle = WS_OVERLAPPEDWINDOW |
@@ -23070,8 +23072,25 @@ bool runEditorSource() {
         const std::string source = utf8FromWide(wideSource);
         if (!currentSourcePath.empty()) projectRoot = currentSourcePath.parent_path();
         else projectRoot = std::filesystem::current_path();
-        clearDesktopOutput();
+
+        // Prepare the exact project program once, then use that same program
+        // both to choose the view and to execute. The previous Run action left
+        // previewMode disabled, so UI widgets were created behind the editor.
         std::istringstream input(source);
+        const std::vector<std::string> sourceProgram = readProgram(input);
+        preparedLaunchProgram = mergePrograms(
+            sourceProgram, currentSourcePath, !currentSourcePath.empty(), true);
+        LibraryState previewLibraries;
+        const std::vector<std::string> previewProgram =
+            expandSimpleGameSyntax(preparedLaunchProgram);
+        scanLibraries(previewProgram, previewLibraries);
+        preparedLaunchProgramReady = true;
+        previewMode = previewLibraries.standaloneUi;
+        if (previewButton)
+            SetWindowTextW(previewButton, previewMode ? L"Code" : L"Preview");
+        layoutOutputControls(mainWindow);
+        clearDesktopOutput();
+        InvalidateRect(mainWindow, nullptr, TRUE);
         {std::lock_guard<std::mutex> lk(trgStudioDebugMutex);trgStudioDebugPaused=false;trgStudioDebugStepMode=0;}
         trgStudioLineHook = [](std::size_t line,const Vars& variables){
             std::unique_lock<std::mutex> lk(trgStudioDebugMutex);
@@ -23095,7 +23114,7 @@ bool runEditorSource() {
                 } Sleep(8);
             }
         };
-        executeProgram(readProgram(input));
+        executeProgram(sourceProgram);
         trgStudioLineHook = {};
         if (mainWindow && IsWindow(mainWindow)) InvalidateRect(mainWindow, nullptr, TRUE);
         return true;
