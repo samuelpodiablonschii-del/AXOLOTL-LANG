@@ -3126,7 +3126,7 @@ public final class MainActivity extends Activity {
     private void showTrgConnectRooms() { showTrgConnectWebApp(); }
     private void trgConnectRenderConnectMenu(JSONObject remoteConfig) {
         final Dialog screen=new Dialog(this);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(18),dp(20),dp(18),dp(16));page.setBackgroundColor(Color.rgb(15,11,26));
-        TextView title=new TextView(this);title.setText("TRG CONNECT");title.setTextColor(Color.WHITE);title.setTextSize(24);title.setTypeface(fixedUiFontBold);page.addView(title);
+        TextView title=new TextView(this);title.setText("PHEXORA CONNECT");title.setTextColor(Color.WHITE);title.setTextSize(24);title.setTypeface(fixedUiFontBold);page.addView(title);
         android.content.SharedPreferences prefs=getPreferences(MODE_PRIVATE);String user=prefs.getString("trg_connect_username","User"),accountId=prefs.getString("trg_connect_account_id","");
         boolean admin=prefs.getBoolean("trg_connect_is_admin",false);TextView account=new TextView(this);account.setText("Signed in as "+user+(accountId.isEmpty()?"":"  ·  ID "+accountId)+(admin?"   🛡 ADMIN":""));account.setTextColor(Color.rgb(180,165,205));account.setPadding(0,dp(5),0,dp(14));page.addView(account);
         TextView roomActivity=new TextView(this);roomActivity.setText("ROOM ACTIVITY  ·  Loading player counts…");roomActivity.setTextColor(Color.rgb(190,174,220));roomActivity.setTextSize(12);roomActivity.setPadding(0,0,0,dp(12));page.addView(roomActivity);
@@ -4023,7 +4023,7 @@ public final class MainActivity extends Activity {
 
     private void trgConnectStartAccountDeletion() {
         new AlertDialog.Builder(this)
-            .setTitle("DELETE TRG CONNECT ACCOUNT")
+            .setTitle("DELETE PHEXORA CONNECT ACCOUNT")
             .setMessage("This is permanent. Your Phexora Connect login, friends, pending requests, direct conversations, group memberships and owned Connect rooms will be deleted. This cannot be undone.")
             .setNegativeButton("CANCEL",null)
             .setPositiveButton("I UNDERSTAND",(first,which)->new AlertDialog.Builder(this)
@@ -4805,7 +4805,7 @@ public final class MainActivity extends Activity {
         root.setPadding(dp(20), dp(28), dp(20), dp(18));
         root.setBackgroundColor(Color.rgb(16, 12, 25));
         TextView heading = new TextView(this);
-        heading.setText("TRG STUDIO");
+        heading.setText("AXOLOTL STUDIO");
         heading.setTextColor(Color.rgb(244, 236, 255));
         heading.setTextSize(25);
         heading.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
