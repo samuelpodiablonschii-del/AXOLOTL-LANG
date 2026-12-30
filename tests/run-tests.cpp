@@ -166,8 +166,15 @@ int main() {
 #endif
     const std::string root_q = shell_quote(root.string());
 
+    const bool axolotl_source_exists = fs::exists(root / "Axolotl.cpp");
+    const fs::path interpreter_source = root /
+        (axolotl_source_exists ? "Axolotl.cpp" : "TRG.cpp");
+    const std::string console_define = axolotl_source_exists
+        ? "-DAXOLOTL_TEST_CONSOLE"
+        : "-DTRG_TEST_CONSOLE";
     const std::string interpreter_build = shell_quote(compiler) +
-        " -std=c++17 -O2 -DTRG_TEST_CONSOLE " + root_q + "/TRG.cpp -o " + executable;
+        " -std=c++17 -O2 " + console_define + " " +
+        shell_quote(interpreter_source.string()) + " -o " + executable;
     if (run_build(interpreter_build) != 0) {
         std::cerr << "\nBUILD FAILED" << std::endl;
         return 1;
@@ -176,7 +183,8 @@ int main() {
     struct CppTest { const char* name; fs::path source; };
     const std::vector<CppTest> cpp_tests = {
         {"ui_contract.cpp", root / "tests/ui_contract.cpp"},
-        {"ui_layout.cpp", root / "TRG-UI-layout-tests.cpp"},
+        {"ui_layout.cpp", root / (fs::exists(root / "Axolotl-UI-layout-tests.cpp")
+            ? "Axolotl-UI-layout-tests.cpp" : "TRG-UI-layout-tests.cpp")},
         {"art_library.cpp", root / "tests/art_library.cpp"},
         {"audio_library.cpp", root / "tests/audio_library.cpp"}
     };
