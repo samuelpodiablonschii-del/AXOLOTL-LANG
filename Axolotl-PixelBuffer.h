@@ -1,5 +1,5 @@
-#ifndef TRG_PIXEL_BUFFER_H
-#define TRG_PIXEL_BUFFER_H
+#ifndef AXOLOTL_PIXEL_BUFFER_H
+#define AXOLOTL_PIXEL_BUFFER_H
 
 #include <algorithm>
 #include <cstddef>
@@ -18,7 +18,7 @@
 
 // Low-level, bounds-independent pixel kernels. The interpreter validates all
 // script coordinates before calling these routines. Buffers use packed ARGB32.
-namespace trg::pixel_buffer {
+namespace axolotl::pixel_buffer {
 
 inline void fill(std::uint32_t* destination, std::size_t count,
                  std::uint32_t argb) noexcept {
@@ -164,6 +164,6 @@ inline bool draw_text(std::uint32_t* pixels, int width, int height,
     return true;
 }
 
-} // namespace trg::pixel_buffer
+} // namespace axolotl::pixel_buffer
 
-#endif // TRG_PIXEL_BUFFER_H
+#endif // AXOLOTL_PIXEL_BUFFER_H

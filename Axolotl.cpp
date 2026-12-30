@@ -1,6 +1,6 @@
 // Canonical interpreter source shared by desktop, Android Studio, and WebAssembly.
-// Browser WebAssembly compiles this exact C++ interpreter through web-runtime/trg_web.cpp. Keep dictionary.txt and the mobile editor vocabulary synchronized with the handlers below.
-#if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
+// Browser WebAssembly compiles this exact C++ interpreter through web-runtime/axolotl_web.cpp. Keep dictionary.txt and the mobile editor vocabulary synchronized with the handlers below.
+#if !defined(AXOLOTL_INTERPRETER_ONLY) && !defined(__ANDROID__)
 #include "EditorSources.h"
 #endif
 #include <iostream>
@@ -41,16 +41,16 @@
 #include <regex>
 #include <cerrno>
 #include "Axolotl-Units.h"
-#include "TRG-AI.h"
-#include "TRG-UI.h"
-#include "TRG-Art.h"
-#include "TRG-Audio.h"
-#include "TRG-Memory.h"
-#include "TRG-Memory-Variant.h"
-#include "TRG-PixelBuffer.h"
-#include "trg-game-engine/include/trg_game_engine.h"
-#include "trg-game-engine/src/trg_game_engine.cpp"
-#if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
+#include "Axolotl-AI.h"
+#include "Axolotl-UI.h"
+#include "Axolotl-Art.h"
+#include "Axolotl-Audio.h"
+#include "Axolotl-Memory.h"
+#include "Axolotl-Memory-Variant.h"
+#include "Axolotl-PixelBuffer.h"
+#include "axolotl-game-engine/include/axolotl_game_engine.h"
+#include "axolotl-game-engine/src/axolotl_game_engine.cpp"
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(AXOLOTL_TEST_CONSOLE)
 #include <SDL.h>
 #include <SDL_ttf.h>
 #endif
@@ -84,26 +84,26 @@
 // Bluetooth development headers just to build the interpreter.
 
 #if defined(_WIN32)
-#define TRG_NETWORK_DLL_EXPORT __declspec(dllexport)
-#define TRG_BLUETOOTH_DLL_EXPORT __declspec(dllexport)
+#define AXOLOTL_NETWORK_DLL_EXPORT __declspec(dllexport)
+#define AXOLOTL_BLUETOOTH_DLL_EXPORT __declspec(dllexport)
 #else
-#define TRG_NETWORK_DLL_EXPORT __attribute__((visibility("default")))
-#define TRG_BLUETOOTH_DLL_EXPORT __attribute__((visibility("default")))
+#define AXOLOTL_NETWORK_DLL_EXPORT __attribute__((visibility("default")))
+#define AXOLOTL_BLUETOOTH_DLL_EXPORT __attribute__((visibility("default")))
 #endif
 
 #include <string>
 
-TRG_NETWORK_DLL_EXPORT std::string httpGet(const std::string& url, std::string& error);
-TRG_NETWORK_DLL_EXPORT std::string httpPost(const std::string& url, const std::string& body, std::string& error);
-extern TRG_NETWORK_DLL_EXPORT bool networkEnabled;
+AXOLOTL_NETWORK_DLL_EXPORT std::string httpGet(const std::string& url, std::string& error);
+AXOLOTL_NETWORK_DLL_EXPORT std::string httpPost(const std::string& url, const std::string& body, std::string& error);
+extern AXOLOTL_NETWORK_DLL_EXPORT bool networkEnabled;
 
-TRG_BLUETOOTH_DLL_EXPORT bool bluetoothConnect(std::string deviceAddress);
-TRG_BLUETOOTH_DLL_EXPORT int bluetoothSend(std::string data);
-TRG_BLUETOOTH_DLL_EXPORT std::string bluetoothReceive();
-TRG_BLUETOOTH_DLL_EXPORT bool bluetoothAvailable();
-TRG_BLUETOOTH_DLL_EXPORT std::string bluetoothGetLocalAddress();
-TRG_BLUETOOTH_DLL_EXPORT bool bluetoothEnabled = false;
-TRG_BLUETOOTH_DLL_EXPORT std::vector<std::string> bluetoothDevices;
+AXOLOTL_BLUETOOTH_DLL_EXPORT bool bluetoothConnect(std::string deviceAddress);
+AXOLOTL_BLUETOOTH_DLL_EXPORT int bluetoothSend(std::string data);
+AXOLOTL_BLUETOOTH_DLL_EXPORT std::string bluetoothReceive();
+AXOLOTL_BLUETOOTH_DLL_EXPORT bool bluetoothAvailable();
+AXOLOTL_BLUETOOTH_DLL_EXPORT std::string bluetoothGetLocalAddress();
+AXOLOTL_BLUETOOTH_DLL_EXPORT bool bluetoothEnabled = false;
+AXOLOTL_BLUETOOTH_DLL_EXPORT std::vector<std::string> bluetoothDevices;
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -165,7 +165,7 @@ TRG_BLUETOOTH_DLL_EXPORT std::vector<std::string> bluetoothDevices;
 
 // Keep the interpreter's named keyboard constants available to non-Windows
 // desktop builds too. These values follow the Windows virtual-key convention
-// used by TRG scripts, so cross-platform scripts keep the same key identifiers.
+// used by Axolotl scripts, so cross-platform scripts keep the same key identifiers.
 #if !defined(_WIN32) && !defined(__ANDROID__)
 #define VK_SPACE 0x20
 #define VK_RETURN 0x0D
@@ -371,16 +371,16 @@ using Vars = std::unordered_map<std::string, VariableValue>;
 using Types = std::unordered_map<std::string, std::string>;
 
 // Optional source-line callback installed by Axolotl Studio while debugging.
-std::function<void(std::size_t, const Vars&)> trgStudioLineHook;
-std::mutex trgStudioDebugMutex;
-std::condition_variable trgStudioDebugCondition;
-std::unordered_set<std::size_t> trgStudioBreakpoints;
-std::unordered_map<std::string, std::string> trgStudioDebugVariables;
-bool trgStudioDebugPaused = false;
-std::size_t trgStudioDebugCurrentLine = 0;
-std::size_t trgStudioDebugStepDepth = 0;
-int trgStudioDebugStepMode = 0;
-bool trgStudioDebugEnabled = false;
+std::function<void(std::size_t, const Vars&)> axolotlStudioLineHook;
+std::mutex axolotlStudioDebugMutex;
+std::condition_variable axolotlStudioDebugCondition;
+std::unordered_set<std::size_t> axolotlStudioBreakpoints;
+std::unordered_map<std::string, std::string> axolotlStudioDebugVariables;
+bool axolotlStudioDebugPaused = false;
+std::size_t axolotlStudioDebugCurrentLine = 0;
+std::size_t axolotlStudioDebugStepDepth = 0;
+int axolotlStudioDebugStepMode = 0;
+bool axolotlStudioDebugEnabled = false;
 
 // Used by the shared UI helpers before its interpreter implementation below.
 std::string valueFor(const std::string& word, const Vars& variables);
@@ -402,15 +402,15 @@ struct TrgCallFrame {
     std::size_t callLine = 0;
     std::size_t definitionLine = 0;
 };
-std::vector<TrgCallFrame> trgCallStack;
+std::vector<TrgCallFrame> axolotlCallStack;
 constexpr std::size_t MaximumFunctionCallDepth = 128;
 
 struct TrgCallStackGuard {
     explicit TrgCallStackGuard(TrgCallFrame frame) {
-        trgCallStack.push_back(std::move(frame));
+        axolotlCallStack.push_back(std::move(frame));
     }
     ~TrgCallStackGuard() {
-        if (!trgCallStack.empty()) trgCallStack.pop_back();
+        if (!axolotlCallStack.empty()) axolotlCallStack.pop_back();
     }
     TrgCallStackGuard(const TrgCallStackGuard&) = delete;
     TrgCallStackGuard& operator=(const TrgCallStackGuard&) = delete;
@@ -421,14 +421,14 @@ struct TrgFunctionScopeFrame {
     Vars outerValues;
     Types outerTypes;
 };
-std::vector<TrgFunctionScopeFrame> trgFunctionScopes;
+std::vector<TrgFunctionScopeFrame> axolotlFunctionScopes;
 
 struct TrgFunctionScopeGuard {
     explicit TrgFunctionScopeGuard(TrgFunctionScopeFrame frame) {
-        trgFunctionScopes.push_back(std::move(frame));
+        axolotlFunctionScopes.push_back(std::move(frame));
     }
     ~TrgFunctionScopeGuard() {
-        if (!trgFunctionScopes.empty()) trgFunctionScopes.pop_back();
+        if (!axolotlFunctionScopes.empty()) axolotlFunctionScopes.pop_back();
     }
     TrgFunctionScopeGuard(const TrgFunctionScopeGuard&) = delete;
     TrgFunctionScopeGuard& operator=(const TrgFunctionScopeGuard&) = delete;
@@ -447,13 +447,13 @@ struct EveryTask {
 
 // While a scheduled sync group is being stepped, every nested loop is
 // cooperative: it gets one pass per scheduler tick rather than blocking the UI.
-thread_local bool trgSyncTickMode = false;
+thread_local bool axolotlSyncTickMode = false;
 struct TrgSyncTickGuard {
     bool previous;
-    explicit TrgSyncTickGuard(bool enabled = true) : previous(trgSyncTickMode) {
-        trgSyncTickMode = enabled;
+    explicit TrgSyncTickGuard(bool enabled = true) : previous(axolotlSyncTickMode) {
+        axolotlSyncTickMode = enabled;
     }
-    ~TrgSyncTickGuard() { trgSyncTickMode = previous; }
+    ~TrgSyncTickGuard() { axolotlSyncTickMode = previous; }
     TrgSyncTickGuard(const TrgSyncTickGuard&) = delete;
     TrgSyncTickGuard& operator=(const TrgSyncTickGuard&) = delete;
 };
@@ -938,7 +938,7 @@ struct TrgModuleExportState {
 };
 thread_local TrgModuleExportState* activeModuleExportState = nullptr;
 thread_local std::unordered_set<std::string> activeModulePaths;
-std::unordered_map<std::string, std::unordered_set<std::string>> trgModuleFunctionExports;
+std::unordered_map<std::string, std::unordered_set<std::string>> axolotlModuleFunctionExports;
 
 std::unordered_map<std::string, UserFunction> userFunctions;
 std::vector<UiBlock> uiBlocks;
@@ -954,13 +954,13 @@ std::vector<CollisionWatch> collisionWatches;
 std::unordered_map<std::string, PhysicsBody> physicsBodies;
 std::unordered_map<std::string, PhysicsConstraint> physicsConstraints;
 std::unordered_map<std::string, AiModel> aiModels;
-std::unordered_map<std::string, trg::ai::Tensor> aiTensors;
+std::unordered_map<std::string, axolotl::ai::Tensor> aiTensors;
 std::unordered_map<std::string, HblModel> aiHblModels;
 std::unordered_map<std::string, NeuroProfile> aiNeuroProfiles;
 std::unordered_map<std::string, AiTextModel> aiTextModels;
 std::vector<UiButton> uiButtons;
 std::vector<UiText> uiTexts;
-std::vector<trg::ui::LayoutSpec> uiLayouts;
+std::vector<axolotl::ui::LayoutSpec> uiLayouts;
 std::unordered_map<std::string, UiStyle> uiStyles;
 std::vector<UiGroup> uiGroups;
 std::string currentUiGroup = "default";
@@ -977,14 +977,14 @@ std::unordered_set<std::string> extendedLibrariesEnabled;
 bool jsonEnabled = false;
 struct TrgDatabaseTable { std::vector<std::string> columns; std::vector<std::string> columnTypes; std::vector<std::vector<std::string>> rows; };
 struct TrgDataFrame { std::vector<std::string> columns; std::vector<std::vector<std::string>> rows; };
-std::unordered_map<std::string, TrgDataFrame> trgDataFrames;
-std::unordered_map<std::string, TrgDatabaseTable> trgDatabaseTables;
-std::unordered_map<std::string, std::unordered_map<std::string, std::vector<std::size_t>>> trgDatabaseIndexes;
-std::filesystem::path trgDatabasePath;
+std::unordered_map<std::string, TrgDataFrame> axolotlDataFrames;
+std::unordered_map<std::string, TrgDatabaseTable> axolotlDatabaseTables;
+std::unordered_map<std::string, std::unordered_map<std::string, std::vector<std::size_t>>> axolotlDatabaseIndexes;
+std::filesystem::path axolotlDatabasePath;
 bool databaseEnabled = false;
-bool trgDatabaseTransactionActive = false;
-std::unordered_map<std::string, TrgDatabaseTable> trgDatabaseTransactionSnapshot;
-std::filesystem::path trgDatabaseTransactionPathSnapshot;
+bool axolotlDatabaseTransactionActive = false;
+std::unordered_map<std::string, TrgDatabaseTable> axolotlDatabaseTransactionSnapshot;
+std::filesystem::path axolotlDatabaseTransactionPathSnapshot;
 std::vector<std::string> groupStack;
 std::vector<std::unordered_set<std::string>> groupSnapshots;
 std::unordered_map<std::string, std::vector<std::string>> variableGroups;
@@ -993,8 +993,8 @@ std::unordered_set<std::string> activeRunFiles;
 Vars uiVariables;
 Types uiTypes;
 Defaults uiDefaults;
-int trgScreenWidth = 1280;
-int trgScreenHeight = 720;
+int axolotlScreenWidth = 1280;
+int axolotlScreenHeight = 720;
 #if defined(__linux__) && !defined(__ANDROID__)
 int runLinuxUi();
 int runLinuxStudio(const std::filesystem::path& initial={});
@@ -1007,13 +1007,13 @@ void refreshDisplayVariables(Vars& variables, Types& types) {
     if (mainWindow) {
         RECT client = {};
         if (GetClientRect(mainWindow, &client)) {
-            trgScreenWidth = std::max(1L, client.right - client.left);
-            trgScreenHeight = std::max(1L, client.bottom - client.top);
+            axolotlScreenWidth = std::max(1L, client.right - client.left);
+            axolotlScreenHeight = std::max(1L, client.bottom - client.top);
         }
     }
 #endif
-    const int width = std::max(1, trgScreenWidth);
-    const int height = std::max(1, trgScreenHeight);
+    const int width = std::max(1, axolotlScreenWidth);
+    const int height = std::max(1, axolotlScreenHeight);
     const int divisor = std::max(1, std::gcd(width, height));
     const int ratioWidth = width / divisor;
     const int ratioHeight = height / divisor;
@@ -1052,25 +1052,25 @@ bool collisionEnabled = false;
 bool physicsEnabled = false;
 bool gameEnabled = false;
 bool engineEnabled = false;
-trg_engine* nativeTrgEngine = nullptr;
+axolotl_engine* nativeTrgEngine = nullptr;
 std::unordered_map<std::string, uint32_t> nativeTrgBodies;
 bool aiEnabled = false;
 bool audioEnabled = false;
-trg::audio::Project trgAudioProject;
-std::unordered_map<std::string, trg::audio::Project> trgSounds;
-std::string trgActiveSound;
-bool trgSoundRecording = false;
-bool trgSoundModeUsed = false;
-bool trgAudioExplicitPlayback = false;
+axolotl::audio::Project axolotlAudioProject;
+std::unordered_map<std::string, axolotl::audio::Project> axolotlSounds;
+std::string axolotlActiveSound;
+bool axolotlSoundRecording = false;
+bool axolotlSoundModeUsed = false;
+bool axolotlAudioExplicitPlayback = false;
 #ifdef __ANDROID__
-bool trgStudioAudioAndroid(const std::vector<std::int16_t>& samples);
+bool axolotlStudioAudioAndroid(const std::vector<std::int16_t>& samples);
 #endif
 
-bool playTrgAudioProject(const trg::audio::Project& project, std::string& error) {
+bool playTrgAudioProject(const axolotl::audio::Project& project, std::string& error) {
     std::vector<std::int16_t> pcm;
     if (!project.renderPcm(pcm, error)) return false;
 #ifdef __ANDROID__
-    if (!trgStudioAudioAndroid(pcm)) { error = "Android AudioTrack playback failed"; return false; }
+    if (!axolotlStudioAudioAndroid(pcm)) { error = "Android AudioTrack playback failed"; return false; }
     return true;
 #elif defined(_WIN32)
     struct TrgWaveFormatEx {
@@ -1096,7 +1096,7 @@ bool playTrgAudioProject(const trg::audio::Project& project, std::string& error)
     }
     TrgWaveFormatEx format{};
     format.formatTag = 1; format.channels = 2;
-    format.samplesPerSecond = trg::audio::Project::sampleRate;
+    format.samplesPerSecond = axolotl::audio::Project::sampleRate;
     format.bitsPerSample = 16; format.blockAlign = 4;
     format.averageBytesPerSecond = format.samplesPerSecond * format.blockAlign;
     HANDLE device = nullptr;
@@ -1118,9 +1118,9 @@ bool playTrgAudioProject(const trg::audio::Project& project, std::string& error)
     closeOutput(device);
     FreeLibrary(winmm);
     return true;
-#elif defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
+#elif defined(__linux__) && !defined(__ANDROID__) && !defined(AXOLOTL_TEST_CONSOLE)
     if (SDL_WasInit(SDL_INIT_AUDIO) == 0 && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) { error = std::string("could not initialize audio: ") + SDL_GetError(); return false; }
-    SDL_AudioSpec wanted{}; wanted.freq = trg::audio::Project::sampleRate; wanted.format = AUDIO_S16SYS; wanted.channels = 2; wanted.samples = 2048;
+    SDL_AudioSpec wanted{}; wanted.freq = axolotl::audio::Project::sampleRate; wanted.format = AUDIO_S16SYS; wanted.channels = 2; wanted.samples = 2048;
     SDL_AudioDeviceID device = SDL_OpenAudioDevice(nullptr, 0, &wanted, nullptr, 0);
     if (!device) { error = std::string("could not open audio output: ") + SDL_GetError(); return false; }
     const Uint32 bytes = static_cast<Uint32>(pcm.size() * sizeof(std::int16_t));
@@ -1136,7 +1136,7 @@ bool dataEnabled = false;
 bool cryptoEnabled = false;
 bool loggingEnabled = false;
 bool profilerEnabled = false;
-std::unordered_map<std::string, std::chrono::steady_clock::time_point> trgProfileStarts;
+std::unordered_map<std::string, std::chrono::steady_clock::time_point> axolotlProfileStarts;
 bool mathEnabled = false;
 bool binaryEnabled = false;
 bool memoryEnabled = false;
@@ -1149,7 +1149,7 @@ bool unitsEnabled = false;
 bool styleEnabled = false;
 bool artEnabled = false;
 // Shared native art scene used by desktop, Android and standalone interpreter builds.
-trg::art::Scene trgArtScene;
+axolotl::art::Scene axolotlArtScene;
 bool threeDEnabled = false;
 std::string webPageHtml;
 bool webRowOpen = false;
@@ -1161,22 +1161,22 @@ struct TrgTestRunnerState {
     std::string suite;
     bool active = false;
 };
-TrgTestRunnerState trgTestRunner;
-thread_local unsigned trgTryDepth = 0;
+TrgTestRunnerState axolotlTestRunner;
+thread_local unsigned axolotlTryDepth = 0;
 class TrgScriptException : public std::runtime_error {
 public:
     explicit TrgScriptException(const std::string& message) : std::runtime_error(message) {}
 };
 struct TrgTryDepthGuard {
-    TrgTryDepthGuard() { ++trgTryDepth; }
-    ~TrgTryDepthGuard() { if (trgTryDepth) --trgTryDepth; }
+    TrgTryDepthGuard() { ++axolotlTryDepth; }
+    ~TrgTryDepthGuard() { if (axolotlTryDepth) --axolotlTryDepth; }
     TrgTryDepthGuard(const TrgTryDepthGuard&) = delete;
     TrgTryDepthGuard& operator=(const TrgTryDepthGuard&) = delete;
 };
 std::chrono::steady_clock::time_point uiStart;
-std::atomic<double> trgCurrentFps{0.0};
-std::chrono::steady_clock::time_point trgLastPaintAt{};
-std::mt19937 trgRandomEngine(std::random_device{}());
+std::atomic<double> axolotlCurrentFps{0.0};
+std::chrono::steady_clock::time_point axolotlLastPaintAt{};
+std::mt19937 axolotlRandomEngine(std::random_device{}());
 bool uiEntityBounds(const std::string& name, double& x, double& y, double& width, double& height);
 bool physicsBodyBounds(const std::string& name, double& x, double& y, double& width, double& height);
 void refreshCollisionWatches(Vars& variables, Types& types);
@@ -1257,19 +1257,19 @@ bool uiNameIsVisible(const std::string& name) {
 }
 
 // Convert the established runtime UI vectors into the shared, validated widget model.
-// Legacy vectors remain authoritative so existing TRG scripts retain their behaviour.
-trg::ui::WidgetTree buildSharedUiTree() {
-    trg::ui::WidgetTree tree;
-    auto add = [&](trg::ui::Widget widget) {
+// Legacy vectors remain authoritative so existing Axolotl scripts retain their behaviour.
+axolotl::ui::WidgetTree buildSharedUiTree() {
+    axolotl::ui::WidgetTree tree;
+    auto add = [&](axolotl::ui::Widget widget) {
         if (widget.name.empty()) return;
-        if (widget.label.empty() && widget.type != trg::ui::WidgetType::Button)
+        if (widget.label.empty() && widget.type != axolotl::ui::WidgetType::Button)
             widget.label = widget.name;
         std::string ignored;
         tree.upsert(std::move(widget), &ignored);
     };
     for (const UiBlock& item : uiBlocks) {
-        trg::ui::Widget w; w.name=item.name; w.label=item.label.empty()?item.name:item.label;
-        w.type=trg::ui::WidgetType::Container; w.group=item.group; w.parent=item.parent; w.background=item.color;
+        axolotl::ui::Widget w; w.name=item.name; w.label=item.label.empty()?item.name:item.label;
+        w.type=axolotl::ui::WidgetType::Container; w.group=item.group; w.parent=item.parent; w.background=item.color;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.anchorLeft=item.anchorLeft; w.anchorRight=item.anchorRight;
         w.anchorTop=item.anchorTop; w.anchorBottom=item.anchorBottom;
@@ -1280,10 +1280,10 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     for (const UiJoystick& item : uiJoysticks) {
-        trg::ui::Widget w;
+        axolotl::ui::Widget w;
         w.name = item.name;
         w.label = item.name;
-        w.type = trg::ui::WidgetType::Joystick;
+        w.type = axolotl::ui::WidgetType::Joystick;
         w.group = item.group;
         w.x = item.x - item.radius;
         w.y = item.y - item.radius;
@@ -1300,22 +1300,22 @@ trg::ui::WidgetTree buildSharedUiTree() {
         add(std::move(w));
     }
     for (const UiPixelBuffer& item : uiPixelBuffers) {
-        trg::ui::Widget w; w.name=item.name; w.label=item.name;
-        w.type=trg::ui::WidgetType::Image; w.group=item.group;
+        axolotl::ui::Widget w; w.name=item.name; w.label=item.name;
+        w.type=axolotl::ui::WidgetType::Image; w.group=item.group;
         w.x=item.x; w.y=item.y; w.width=item.displayWidth; w.height=item.displayHeight;
         w.zIndex=100000; w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     for (const UiSprite& item : uiSprites) {
-        trg::ui::Widget w; w.name=item.name; w.label=item.name;
-        w.type=trg::ui::WidgetType::Image; w.group=item.group; w.parent=item.parent;
+        axolotl::ui::Widget w; w.name=item.name; w.label=item.name;
+        w.type=axolotl::ui::WidgetType::Image; w.group=item.group; w.parent=item.parent;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.opacity=item.opacity; w.zIndex=200000; w.noClip=item.noClip;
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     for (const UiText& item : uiTexts) {
-        trg::ui::Widget w; w.name=item.name; w.label=item.isInput && !item.label.empty() ? item.label : (item.value.empty()?item.name:item.value);
+        axolotl::ui::Widget w; w.name=item.name; w.label=item.isInput && !item.label.empty() ? item.label : (item.value.empty()?item.name:item.value);
         w.value=item.value;
-        w.type=item.isInput ? trg::ui::WidgetType::TextField : trg::ui::WidgetType::Text;
+        w.type=item.isInput ? axolotl::ui::WidgetType::TextField : axolotl::ui::WidgetType::Text;
         w.group=item.group; w.parent=item.parent; w.role=item.isInput ? "input" : "text";
         w.placeholder=item.placeholder; w.background=item.background; w.noClip=item.noClip;
         w.foreground=item.color; w.font=item.font; w.align=item.align;
@@ -1326,8 +1326,8 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     for (const UiButton& item : uiButtons) {
-        trg::ui::Widget w; w.name=item.name; w.label=item.label; w.value=item.label;
-        w.type=trg::ui::WidgetType::Button; w.group=item.group; w.parent=item.parent;
+        axolotl::ui::Widget w; w.name=item.name; w.label=item.label; w.value=item.label;
+        w.type=axolotl::ui::WidgetType::Button; w.group=item.group; w.parent=item.parent;
         w.background=item.color; w.foreground=item.textColor; w.font=item.font;
         w.x=item.x; w.y=item.y; w.width=item.width; w.height=item.height;
         w.anchorLeft=item.anchorLeft; w.anchorRight=item.anchorRight;
@@ -1341,12 +1341,12 @@ trg::ui::WidgetTree buildSharedUiTree() {
         w.visible=item.visible && uiGroupIsVisible(item.group); add(std::move(w));
     }
     if (!uiLayouts.empty()) {
-        trg::ui::LayoutEngine::GeometryMap geometry;
-        const trg::ui::LayoutResult result = trg::ui::LayoutEngine::apply(tree, uiLayouts, geometry);
+        axolotl::ui::LayoutEngine::GeometryMap geometry;
+        const axolotl::ui::LayoutResult result = axolotl::ui::LayoutEngine::apply(tree, uiLayouts, geometry);
         if (result.ok) {
             std::vector<std::string> names;
             names.reserve(tree.size());
-            for (const trg::ui::Widget& widget : tree.all()) names.push_back(widget.name);
+            for (const axolotl::ui::Widget& widget : tree.all()) names.push_back(widget.name);
             for (const std::string& name : names) {
                 const auto found = geometry.find(name);
                 if (found != geometry.end()) tree.upsert(found->second);
@@ -1383,30 +1383,30 @@ trg::ui::WidgetTree buildSharedUiTree() {
     return tree;
 }
 
-const char* sharedUiEventName(trg::ui::EventType type) {
+const char* sharedUiEventName(axolotl::ui::EventType type) {
     switch (type) {
-        case trg::ui::EventType::Click: return "click";
-        case trg::ui::EventType::Change: return "change";
-        case trg::ui::EventType::Submit: return "submit";
-        case trg::ui::EventType::Focus: return "focus";
-        case trg::ui::EventType::Blur: return "blur";
-        case trg::ui::EventType::Select: return "select";
-        case trg::ui::EventType::Open: return "open";
-        case trg::ui::EventType::Close: return "close";
-        case trg::ui::EventType::DragStart: return "drag_start";
-        case trg::ui::EventType::Drag: return "drag";
-        case trg::ui::EventType::DragEnd: return "drag_end";
-        case trg::ui::EventType::KeyDown: return "key_down";
-        case trg::ui::EventType::KeyUp: return "key_up";
+        case axolotl::ui::EventType::Click: return "click";
+        case axolotl::ui::EventType::Change: return "change";
+        case axolotl::ui::EventType::Submit: return "submit";
+        case axolotl::ui::EventType::Focus: return "focus";
+        case axolotl::ui::EventType::Blur: return "blur";
+        case axolotl::ui::EventType::Select: return "select";
+        case axolotl::ui::EventType::Open: return "open";
+        case axolotl::ui::EventType::Close: return "close";
+        case axolotl::ui::EventType::DragStart: return "drag_start";
+        case axolotl::ui::EventType::Drag: return "drag";
+        case axolotl::ui::EventType::DragEnd: return "drag_end";
+        case axolotl::ui::EventType::KeyDown: return "key_down";
+        case axolotl::ui::EventType::KeyUp: return "key_up";
     }
     return "unknown";
 }
 
-// Event values are exposed as ordinary TRG variables before a control's body runs.
-bool dispatchSharedUiEvent(const std::string& widgetName, trg::ui::EventType type,
+// Event values are exposed as ordinary Axolotl variables before a control's body runs.
+bool dispatchSharedUiEvent(const std::string& widgetName, axolotl::ui::EventType type,
                            const std::string& value = {}, const std::string& key = {}) {
-    trg::ui::WidgetTree tree = buildSharedUiTree();
-    static trg::ui::EventDispatcher dispatcher(4096);
+    axolotl::ui::WidgetTree tree = buildSharedUiTree();
+    static axolotl::ui::EventDispatcher dispatcher(4096);
     if (!dispatcher.dispatch(tree, {widgetName, type, value, {}, key, 0})) return false;
     const auto event = dispatcher.pop();
     if (!event) return false;
@@ -1427,13 +1427,13 @@ bool dispatchSharedUiEvent(const std::string& widgetName, trg::ui::EventType typ
 
 #ifdef __ANDROID__
 extern std::string androidOutput;
-extern jobject trgActivity;
+extern jobject axolotlActivity;
 extern std::unordered_map<std::string, std::string> androidMobileInputs;
 extern std::atomic<bool> androidStopRequested;
 extern std::mutex androidInputMutex;
-std::string trgAskAndroid(const std::string& prompt, bool& accepted);
-void trgStudioActionAndroid(const std::string& action);
-std::string trgAndroidQuery(const std::string& query);
+std::string axolotlAskAndroid(const std::string& prompt, bool& accepted);
+void axolotlStudioActionAndroid(const std::string& action);
+std::string axolotlAndroidQuery(const std::string& query);
 #endif
 
 #ifdef _WIN32
@@ -2132,7 +2132,7 @@ void showDesktopDictionary(HWND owner) {
         L"  3d move NAME DX DY DZ | 3d rotate NAME RX RY RZ\r\n"
         L"  3d scale NAME FACTOR | 3d color NAME COLOR\r\n"
         L"  3d texture NAME smooth|grid|metal|wood|stone\r\n"
-        L"  3d save FILE.trgscene | 3d load FILE.trgscene\r\n"
+        L"  3d save FILE.axolotlscene | 3d load FILE.axolotlscene\r\n"
         L"  Desktop engine: WASD move, Q/E rise/drop, arrow keys look,\r\n"
         L"  drag empty viewport to orbit, drag assets to add scene objects,\r\n"
         L"  drag models to move, right-click a model for its properties.\r\n\r\n"
@@ -2261,7 +2261,7 @@ void showDesktopDictionary(HWND owner) {
         L"  Mouse wheel zooms the viewport; wheel over the hierarchy scrolls it.\r\n"
         L"  Right-click an object for Rename, Duplicate, Delete, Texture,\r\n"
         L"  Focus and Position actions. Save Scene and Load Scene use\r\n"
-        L"  scene.trgscene in the current project folder.\r\n"
+        L"  scene.axolotlscene in the current project folder.\r\n"
         L"  Material cards apply Smooth, Grid, Metal, Wood or Stone textures.\r\n\r\n"
         L"LIBRARY LIST\r\n"
         L"  add (files) (json) (database) (crypto) (logging) (profiler) (web)\r\n"
@@ -2294,7 +2294,7 @@ void showDesktopDictionary(HWND owner) {
         L"  3d play play_audio show_image play_video web_page web_heading web_text\r\n"
         L"  web_color web_button web_image web_show studio\r\n\r\n"
         L"COLORS accept #RRGGBB or 0xRRGGBB.";
-    const wchar_t* className = L"TRGDictionaryWindow";
+    const wchar_t* className = L"AxolotlDictionaryWindow";
     WNDCLASSW wc = {};
     wc.lpfnWndProc = dictionaryWindowProc;
     wc.hInstance = GetModuleHandleW(nullptr);
@@ -2341,7 +2341,7 @@ void applyOutputCharacterFormat(HWND control, WPARAM scope) {
 }
 
 void appendOutput(const std::string& text) {
-#ifdef TRG_TEST_CONSOLE
+#ifdef AXOLOTL_TEST_CONSOLE
     std::cout << text;
 #else
     const std::wstring addition = wideFromUtf8(text);
@@ -2490,7 +2490,7 @@ bool hexDecode(const std::string& input, std::string& output) {
     for(std::size_t i=0;i<clean.size();i+=2){int h=digit(clean[i]),l=digit(clean[i+1]);if(h<0||l<0)return false;output.push_back(static_cast<char>((h<<4)|l));}
     return true;
 }
-std::uint32_t trgCrc32(const std::string& input) {
+std::uint32_t axolotlCrc32(const std::string& input) {
     std::uint32_t crc=0xffffffffu; for(unsigned char byte:input){crc^=byte;for(int bit=0;bit<8;++bit)crc=(crc>>1)^(0xedb88320u&(0u-(crc&1u)));} return ~crc;
 }
 std::string rleEncode(const std::string& input) {
@@ -2536,7 +2536,7 @@ bool validVariablePath(const std::string& name) {
 
 void reportError(std::size_t lineNumber, const std::string& reason, const std::string& part = "") {
     const std::size_t sourceLine = lineNumber +
-        (trgCallStack.empty() ? 0 : trgCallStack.back().definitionLine);
+        (axolotlCallStack.empty() ? 0 : axolotlCallStack.back().definitionLine);
     std::string msg = "line " + std::to_string(sourceLine) + ": " + reason;
     if (!part.empty()) msg += " \"" + part + "\"";
     std::string why, fix, example;
@@ -2584,21 +2584,21 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
         if (!typed.empty() && best <= std::max<std::size_t>(1, typed.size() / 3)) {
             fix = "Possible typo: replace " + part + " with " + nearest + ".";
             example = nearest + " ...";
-        } else fix = "Check the spelling and use a command provided by the loaded TRG libraries.";
+        } else fix = "Check the spelling and use a command provided by the loaded Axolotl libraries.";
     }
     if (!why.empty()) msg += "\n  WHY: " + why;
     if (!fix.empty()) msg += "\n  FIX: " + fix;
     if (!example.empty()) msg += "\n  EXAMPLE:\n    " + example;
-    for (auto frame = trgCallStack.rbegin(); frame != trgCallStack.rend(); ++frame)
+    for (auto frame = axolotlCallStack.rbegin(); frame != axolotlCallStack.rend(); ++frame)
         msg += "\n  at " + frame->functionName + " (called from line " + std::to_string(frame->callLine) + ")";
     ++errorCount;
-    if (trgTryDepth > 0) throw TrgScriptException(msg);
+    if (axolotlTryDepth > 0) throw TrgScriptException(msg);
     appendOutput("ERROR " + msg + "\r\n");
 }
 
 void reportWarning(std::size_t lineNumber, const std::string& reason, const std::string& part = "") {
     const std::size_t sourceLine = lineNumber +
-        (trgCallStack.empty() ? 0 : trgCallStack.back().definitionLine);
+        (axolotlCallStack.empty() ? 0 : axolotlCallStack.back().definitionLine);
     std::string msg = "WARNING line " + std::to_string(sourceLine) + ": " + reason;
     if (!part.empty()) msg += " \"" + part + "\"";
     appendOutput(msg + "\r\n");
@@ -2888,8 +2888,8 @@ bool parseNumber(const std::string& text, double& value) {
 bool parseUiMeasurement(const std::string& source, int axis, double& value) {
     return axolotl_units::parse_layout_measurement(
         source, axis,
-        static_cast<double>(std::max(1, trgScreenWidth)),
-        static_cast<double>(std::max(1, trgScreenHeight)),
+        static_cast<double>(std::max(1, axolotlScreenWidth)),
+        static_cast<double>(std::max(1, axolotlScreenHeight)),
         value);
 }
 
@@ -2901,7 +2901,7 @@ bool parseDurationMilliseconds(const std::string& source, long long& millisecond
         useMilliseconds = true;
         value.resize(value.size() - 2);
     } else if (!value.empty() && value.back() == 'f') {
-        // Frame durations use TRG's default 60 FPS timebase.
+        // Frame durations use Axolotl's default 60 FPS timebase.
         useFrames = true;
         value.pop_back();
     } else if (!value.empty() && value.back() == 's') {
@@ -3045,7 +3045,7 @@ struct TrgDecimal {
     std::uint8_t scale = 0;
 };
 
-static std::int64_t trgPow10(unsigned scale) {
+static std::int64_t axolotlPow10(unsigned scale) {
     static constexpr std::int64_t powers[] = {
         1LL, 10LL, 100LL, 1000LL, 10000LL, 100000LL,
         1000000LL, 10000000LL, 100000000LL, 1000000000LL,
@@ -3056,7 +3056,7 @@ static std::int64_t trgPow10(unsigned scale) {
     return scale <= 18 ? powers[scale] : 0;
 }
 
-static bool trgCheckedMul(std::int64_t a, std::int64_t b, std::int64_t& out) {
+static bool axolotlCheckedMul(std::int64_t a, std::int64_t b, std::int64_t& out) {
     if (a == 0 || b == 0) { out = 0; return true; }
     if (a == -1 && b == std::numeric_limits<std::int64_t>::min()) return false;
     if (b == -1 && a == std::numeric_limits<std::int64_t>::min()) return false;
@@ -3071,7 +3071,7 @@ static bool trgCheckedMul(std::int64_t a, std::int64_t b, std::int64_t& out) {
     return true;
 }
 
-static bool trgParseDecimal(const std::string& raw, TrgDecimal& out) {
+static bool axolotlParseDecimal(const std::string& raw, TrgDecimal& out) {
     if (raw.empty()) return false;
     std::string mantissa = raw;
     int exponent = 0;
@@ -3138,20 +3138,20 @@ static bool trgParseDecimal(const std::string& raw, TrgDecimal& out) {
     return true;
 }
 
-static bool trgAlignDecimals(TrgDecimal& a, TrgDecimal& b) {
+static bool axolotlAlignDecimals(TrgDecimal& a, TrgDecimal& b) {
     const unsigned scale = std::max<unsigned>(a.scale, b.scale);
-    const std::int64_t am = trgPow10(scale - a.scale), bm = trgPow10(scale - b.scale);
+    const std::int64_t am = axolotlPow10(scale - a.scale), bm = axolotlPow10(scale - b.scale);
     std::int64_t ac = 0, bc = 0;
-    if (!trgCheckedMul(a.coefficient, am, ac) || !trgCheckedMul(b.coefficient, bm, bc)) return false;
+    if (!axolotlCheckedMul(a.coefficient, am, ac) || !axolotlCheckedMul(b.coefficient, bm, bc)) return false;
     a.coefficient = ac; b.coefficient = bc;
     a.scale = b.scale = static_cast<std::uint8_t>(scale);
     return true;
 }
 
-static bool trgDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal right, TrgDecimal& out) {
+static bool axolotlDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal right, TrgDecimal& out) {
     if (op == TrgExpressionOp::Add || op == TrgExpressionOp::Subtract ||
         op == TrgExpressionOp::Modulo) {
-        if (!trgAlignDecimals(left, right)) return false;
+        if (!axolotlAlignDecimals(left, right)) return false;
         if (op == TrgExpressionOp::Add) {
             if ((right.coefficient > 0 && left.coefficient > std::numeric_limits<std::int64_t>::max() - right.coefficient) ||
                 (right.coefficient < 0 && left.coefficient < std::numeric_limits<std::int64_t>::min() - right.coefficient)) return false;
@@ -3168,7 +3168,7 @@ static bool trgDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal rig
         return true;
     }
     if (op == TrgExpressionOp::Multiply) {
-        if (!trgCheckedMul(left.coefficient, right.coefficient, out.coefficient)) return false;
+        if (!axolotlCheckedMul(left.coefficient, right.coefficient, out.coefficient)) return false;
         unsigned scale = left.scale + right.scale;
         while (scale > 18 && out.coefficient % 10 == 0) { out.coefficient /= 10; --scale; }
         if (scale > 18) return false;
@@ -3192,7 +3192,7 @@ static bool trgDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal rig
             denominator = -denominator;
         }
         std::int64_t scaledDenominator = 0;
-        if (!trgCheckedMul(denominator, trgPow10(left.scale), scaledDenominator) ||
+        if (!axolotlCheckedMul(denominator, axolotlPow10(left.scale), scaledDenominator) ||
             scaledDenominator == 0) return false;
         // (a / 10^as) / (b / 10^bs) = a * 10^bs / (b * 10^as).
         // Produce up to nine fractional digits, reducing precision only if
@@ -3201,7 +3201,7 @@ static bool trgDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal rig
             std::int64_t scaledNumerator = 0;
             const unsigned power = static_cast<unsigned>(right.scale) + static_cast<unsigned>(precision);
             if (power > 18 ||
-                !trgCheckedMul(numerator, trgPow10(power), scaledNumerator)) continue;
+                !axolotlCheckedMul(numerator, axolotlPow10(power), scaledNumerator)) continue;
             out.coefficient = scaledNumerator / scaledDenominator;
             out.scale = static_cast<std::uint8_t>(precision);
             while (out.scale && out.coefficient % 10 == 0) {
@@ -3215,8 +3215,8 @@ static bool trgDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal rig
     return false;
 }
 
-static double trgDecimalToDouble(const TrgDecimal& value) {
-    return static_cast<double>(value.coefficient) / static_cast<double>(trgPow10(value.scale));
+static double axolotlDecimalToDouble(const TrgDecimal& value) {
+    return static_cast<double>(value.coefficient) / static_cast<double>(axolotlPow10(value.scale));
 }
 
 struct TrgExpressionProgram {
@@ -3310,7 +3310,7 @@ public:
                 const char mode = static_cast<char>(std::tolower(static_cast<unsigned char>(tokens[position][0])));
                 const std::string precision = tokens[position].substr(1);
                 TrgDecimal step;
-                if (!trgParseDecimal(precision, step) || step.coefficient <= 0) return program;
+                if (!axolotlParseDecimal(precision, step) || step.coefficient <= 0) return program;
                 emit(mode == 'p' ? TrgExpressionOp::Precision : TrgExpressionOp::Round, 0.0, precision);
                 ++position;
             }
@@ -3350,7 +3350,7 @@ static bool executeExpressionProgram(const TrgExpressionProgram& program,
     for (const auto& instruction : program.code) {
         if (instruction.op == TrgExpressionOp::PushNumber) {
             TrgDecimal value;
-            if (!trgParseDecimal(instruction.variable, value)) return false;
+            if (!axolotlParseDecimal(instruction.variable, value)) return false;
             stack.push_back(value);
             continue;
         }
@@ -3358,7 +3358,7 @@ static bool executeExpressionProgram(const TrgExpressionProgram& program,
             const auto variable = variables.find(instruction.variable);
             if (variable == variables.end()) return false;
             TrgDecimal value;
-            if (!trgParseDecimal(static_cast<std::string>(variable->second), value)) return false;
+            if (!axolotlParseDecimal(static_cast<std::string>(variable->second), value)) return false;
             stack.push_back(value);
             continue;
         }
@@ -3371,8 +3371,8 @@ static bool executeExpressionProgram(const TrgExpressionProgram& program,
         }
         if (instruction.op == TrgExpressionOp::Precision) {
             TrgDecimal value, step;
-            if (!pop(value) || !trgParseDecimal(instruction.variable, step) || step.coefficient <= 0 ||
-                !trgAlignDecimals(value, step)) return false;
+            if (!pop(value) || !axolotlParseDecimal(instruction.variable, step) || step.coefficient <= 0 ||
+                !axolotlAlignDecimals(value, step)) return false;
             std::int64_t quotient = value.coefficient / step.coefficient;
             const std::int64_t remainder = value.coefficient % step.coefficient;
             // Compare 2*abs(remainder) without overflowing.
@@ -3385,7 +3385,7 @@ static bool executeExpressionProgram(const TrgExpressionProgram& program,
                     (value.coefficient >= 0 && quotient == std::numeric_limits<std::int64_t>::max())) return false;
                 quotient += value.coefficient < 0 ? -1 : 1;
             }
-            if (!trgCheckedMul(quotient, step.coefficient, value.coefficient)) return false;
+            if (!axolotlCheckedMul(quotient, step.coefficient, value.coefficient)) return false;
             value.scale = step.scale;
             stack.push_back(value);
             continue;
@@ -3393,8 +3393,8 @@ static bool executeExpressionProgram(const TrgExpressionProgram& program,
         if (instruction.op == TrgExpressionOp::SquareRoot) {
             TrgDecimal value;
             if (!pop(value) || value.coefficient < 0) return false;
-            const double root = std::sqrt(trgDecimalToDouble(value));
-            if (!std::isfinite(root) || !trgParseDecimal(numberString(root), value)) return false;
+            const double root = std::sqrt(axolotlDecimalToDouble(value));
+            if (!std::isfinite(root) || !axolotlParseDecimal(numberString(root), value)) return false;
             stack.push_back(value);
             continue;
         }
@@ -3411,26 +3411,26 @@ static bool executeExpressionProgram(const TrgExpressionProgram& program,
             TrgDecimal factor = left;
             while (remaining) {
                 if (remaining & 1ULL) {
-                    if (!trgDecimalBinary(TrgExpressionOp::Multiply, accumulator, factor, accumulator)) return false;
+                    if (!axolotlDecimalBinary(TrgExpressionOp::Multiply, accumulator, factor, accumulator)) return false;
                 }
                 remaining >>= 1;
                 if (remaining &&
-                    !trgDecimalBinary(TrgExpressionOp::Multiply, factor, factor, factor)) return false;
+                    !axolotlDecimalBinary(TrgExpressionOp::Multiply, factor, factor, factor)) return false;
             }
             if (reciprocal) {
                 const TrgDecimal one{1, 0};
-                if (!trgDecimalBinary(TrgExpressionOp::Divide, one, accumulator, calculated)) return false;
+                if (!axolotlDecimalBinary(TrgExpressionOp::Divide, one, accumulator, calculated)) return false;
             } else calculated = accumulator;
         } else if (instruction.op == TrgExpressionOp::Power) {
-            const double powered = std::pow(trgDecimalToDouble(left), trgDecimalToDouble(right));
-            if (!std::isfinite(powered) || !trgParseDecimal(numberString(powered), calculated)) return false;
-        } else if (!trgDecimalBinary(instruction.op, left, right, calculated)) {
+            const double powered = std::pow(axolotlDecimalToDouble(left), axolotlDecimalToDouble(right));
+            if (!std::isfinite(powered) || !axolotlParseDecimal(numberString(powered), calculated)) return false;
+        } else if (!axolotlDecimalBinary(instruction.op, left, right, calculated)) {
             return false;
         }
         stack.push_back(calculated);
     }
     if (stack.size() != 1) return false;
-    result = trgDecimalToDouble(stack.back());
+    result = axolotlDecimalToDouble(stack.back());
     return std::isfinite(result);
 }
 
@@ -3796,7 +3796,7 @@ static void normalizeControllerStick(double x, double y, double deadzone, double
 }
 
 bool conditionIsTrue(const std::string& cond, Vars& variables, const Types* types = nullptr) {
-#if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
+#if defined(_WIN32) && !defined(AXOLOTL_TEST_CONSOLE)
     if (controlsEnabled) {
         for (const auto& control : keyboardControls)
             variables[control.first] = (GetAsyncKeyState(control.second) & 0x8000) ? "press" : "released";
@@ -3835,7 +3835,7 @@ bool conditionIsTrue(const std::string& cond, Vars& variables, const Types* type
         variables["controller_left_trigger"]=connected ? state.leftTrigger/255.0 : 0.0;
         variables["controller_right_trigger"]=connected ? state.rightTrigger/255.0 : 0.0;
     }
-#elif defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
+#elif defined(__linux__) && !defined(__ANDROID__) && !defined(AXOLOTL_TEST_CONSOLE)
     if (controlsEnabled) {
         SDL_PumpEvents(); const Uint8* keyboard = SDL_GetKeyboardState(nullptr);
         auto scancode = [](const std::string& control) -> SDL_Scancode {
@@ -4451,7 +4451,7 @@ std::string httpPost(const std::string& url, const std::string& body, std::strin
         return {};
     }
 
-    HINTERNET session = WinHttpOpen(L"TRG/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+    HINTERNET session = WinHttpOpen(L"Axolotl/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                     WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session) { error = "could not open WinHTTP session"; return {}; }
     WinHttpSetTimeouts(session, 5000, 5000, 10000, 10000);
@@ -5178,16 +5178,16 @@ bool databaseValueMatchesType(const std::string& type, const std::string& value)
 }
 bool saveTrgDatabase(std::string& error) {
     error.clear();
-    if (trgDatabaseTransactionActive) return true;
-    if (trgDatabasePath.empty()) { error = "open a database first"; return false; }
-    std::ofstream out(trgDatabasePath, std::ios::binary | std::ios::trunc);
+    if (axolotlDatabaseTransactionActive) return true;
+    if (axolotlDatabasePath.empty()) { error = "open a database first"; return false; }
+    std::ofstream out(axolotlDatabasePath, std::ios::binary | std::ios::trunc);
     if (!out) { error = "could not write database file"; return false; }
-    out << "TRGDB2\n";
+    out << "AxolotlDB2\n";
     std::vector<std::string> names;
-    for (const auto& item : trgDatabaseTables) names.push_back(item.first);
+    for (const auto& item : axolotlDatabaseTables) names.push_back(item.first);
     std::sort(names.begin(), names.end());
     for (const auto& name : names) {
-        const auto& table = trgDatabaseTables.at(name);
+        const auto& table = axolotlDatabaseTables.at(name);
         out << "T\t" << databaseEncode(name) << "\t" << table.columns.size() << "\t" << table.rows.size() << "\n";
         for (std::size_t c = 0; c < table.columns.size(); ++c) {
             out << "C\t" << databaseEncode(table.columns[c]) << "\n";
@@ -5208,8 +5208,8 @@ bool loadTrgDatabase(const std::filesystem::path& path, std::string& error) {
     std::ifstream in(path, std::ios::binary);
     if (!in) { error = "could not read database file"; return false; }
     std::string line;
-    if (!std::getline(in, line) || (line != "TRGDB1" && line != "TRGDB2")) { error = "not a supported TRG database file"; return false; }
-    const bool typedFormat = line == "TRGDB2";
+    if (!std::getline(in, line) || (line != "AxolotlDB1" && line != "AxolotlDB2")) { error = "not a supported Axolotl database file"; return false; }
+    const bool typedFormat = line == "AxolotlDB2";
     std::unordered_map<std::string, TrgDatabaseTable> loaded;
     while (std::getline(in, line)) {
         if (line.empty()) continue;
@@ -5257,12 +5257,12 @@ bool loadTrgDatabase(const std::filesystem::path& path, std::string& error) {
         }
         if (!loaded.emplace(name, std::move(table)).second) { error = "duplicate database table"; return false; }
     }
-    trgDatabaseTables = std::move(loaded);
-    trgDatabasePath = path;
+    axolotlDatabaseTables = std::move(loaded);
+    axolotlDatabasePath = path;
     return true;
 }
 
-std::string trgSha256(const std::string& input) {
+std::string axolotlSha256(const std::string& input) {
     static const std::uint32_t k[64] = {
         0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
         0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
@@ -5291,7 +5291,7 @@ std::string trgSha256(const std::string& input) {
     std::ostringstream out;out<<std::hex<<std::setfill('0');for(std::uint32_t value:h)out<<std::setw(8)<<value;return out.str();
 }
 
-std::string trgHmacSha256(const std::string& key, const std::string& message) {
+std::string axolotlHmacSha256(const std::string& key, const std::string& message) {
     std::array<std::uint8_t, 64> keyBlock{};
     auto hexValue = [](char c) -> std::uint8_t {
         if (c >= '0' && c <= '9') return static_cast<std::uint8_t>(c - '0');
@@ -5300,7 +5300,7 @@ std::string trgHmacSha256(const std::string& key, const std::string& message) {
         return 0;
     };
     if (key.size() > keyBlock.size()) {
-        const std::string hashed = trgSha256(key);
+        const std::string hashed = axolotlSha256(key);
         for (std::size_t n = 0; n < 32; ++n)
             keyBlock[n] = static_cast<std::uint8_t>((hexValue(hashed[n * 2]) << 4) | hexValue(hashed[n * 2 + 1]));
     } else {
@@ -5313,22 +5313,22 @@ std::string trgHmacSha256(const std::string& key, const std::string& message) {
         outer[n] = static_cast<char>(keyBlock[n] ^ 0x5cu);
     }
     inner += message;
-    const std::string innerHash = trgSha256(inner);
+    const std::string innerHash = axolotlSha256(inner);
     for (std::size_t n = 0; n < 32; ++n)
         outer.push_back(static_cast<char>((hexValue(innerHash[n * 2]) << 4) | hexValue(innerHash[n * 2 + 1])));
-    return trgSha256(outer);
+    return axolotlSha256(outer);
 }
 
 struct TrgProcessResult { int exitCode=-1; std::string output; std::string error; };
 #ifdef _WIN32
-std::wstring trgWide(const std::string& value) {
+std::wstring axolotlWide(const std::string& value) {
     if(value.empty())return {};
     int n=MultiByteToWideChar(CP_UTF8,0,value.data(),static_cast<int>(value.size()),nullptr,0);
     if(n<=0)return std::wstring(value.begin(),value.end());
     std::wstring out(static_cast<std::size_t>(n),L'\0');
     MultiByteToWideChar(CP_UTF8,0,value.data(),static_cast<int>(value.size()),out.data(),n);return out;
 }
-std::wstring trgQuoteWindowsArgument(const std::wstring& value) {
+std::wstring axolotlQuoteWindowsArgument(const std::wstring& value) {
     std::wstring out=L"\"";unsigned slashes=0;
     for(wchar_t ch:value){if(ch==L'\\'){++slashes;continue;}if(ch==L'"'){out.append(slashes*2+1,L'\\');out+=L'"';}else{out.append(slashes,L'\\');out+=ch;}slashes=0;}
     out.append(slashes*2,L'\\');out+=L'"';return out;
@@ -5341,9 +5341,9 @@ TrgProcessResult runTrgProcess(const std::vector<std::string>& args,const std::f
     if(!CreatePipe(&rd,&wr,&sa,0)){r.error="could not create process output pipe";return r;}SetHandleInformation(rd,HANDLE_FLAG_INHERIT,0);
     STARTUPINFOW si{};si.cb=sizeof(si);si.dwFlags=STARTF_USESTDHANDLES;si.hStdOutput=wr;si.hStdError=wr;si.hStdInput=GetStdHandle(STD_INPUT_HANDLE);
     PROCESS_INFORMATION pi{};std::string ext=lower(std::filesystem::u8path(args[0]).extension().u8string());bool bat=ext==".bat"||ext==".cmd";std::wstring cmd;
-    if(bat){std::wstring inner;for(auto&a:args){if(!inner.empty())inner+=L" ";inner+=trgQuoteWindowsArgument(trgWide(a));}cmd=L"cmd.exe /d /s /c \""+inner+L"\"";}
-    else for(auto&a:args){if(!cmd.empty())cmd+=L" ";cmd+=trgQuoteWindowsArgument(trgWide(a));}
-    std::vector<wchar_t> mutableCmd(cmd.begin(),cmd.end());mutableCmd.push_back(L'\0');std::wstring exe=trgWide(args[0]),dir=cwd.empty()?L"":cwd.wstring();
+    if(bat){std::wstring inner;for(auto&a:args){if(!inner.empty())inner+=L" ";inner+=axolotlQuoteWindowsArgument(axolotlWide(a));}cmd=L"cmd.exe /d /s /c \""+inner+L"\"";}
+    else for(auto&a:args){if(!cmd.empty())cmd+=L" ";cmd+=axolotlQuoteWindowsArgument(axolotlWide(a));}
+    std::vector<wchar_t> mutableCmd(cmd.begin(),cmd.end());mutableCmd.push_back(L'\0');std::wstring exe=axolotlWide(args[0]),dir=cwd.empty()?L"":cwd.wstring();
     BOOL ok=CreateProcessW(bat?nullptr:exe.c_str(),mutableCmd.data(),nullptr,nullptr,TRUE,CREATE_NO_WINDOW,nullptr,dir.empty()?nullptr:dir.c_str(),&si,&pi);CloseHandle(wr);
     if(!ok){DWORD e=GetLastError();CloseHandle(rd);r.error="could not start "+args[0]+" (Windows error "+std::to_string(e)+")";return r;}
     char buf[4096];DWORD n=0;while(ReadFile(rd,buf,sizeof(buf),&n,nullptr)&&n)r.output.append(buf,buf+n);CloseHandle(rd);WaitForSingleObject(pi.hProcess,INFINITE);DWORD code=1;GetExitCodeProcess(pi.hProcess,&code);r.exitCode=static_cast<int>(code);CloseHandle(pi.hThread);CloseHandle(pi.hProcess);
@@ -5432,18 +5432,18 @@ TrgProcessResult runPowerShellReadOnly(const std::string& action, const std::str
 }
 #endif
 
-thread_local std::size_t trgExecutionBlockDepth = 0;
+thread_local std::size_t axolotlExecutionBlockDepth = 0;
 constexpr std::size_t MaximumExecutionBlockDepth = 64;
 struct TrgExecutionBlockGuard {
     bool entered = false;
     TrgExecutionBlockGuard() {
-        if (trgExecutionBlockDepth < MaximumExecutionBlockDepth) {
-            ++trgExecutionBlockDepth;
+        if (axolotlExecutionBlockDepth < MaximumExecutionBlockDepth) {
+            ++axolotlExecutionBlockDepth;
             entered = true;
         }
     }
     ~TrgExecutionBlockGuard() {
-        if (entered && trgExecutionBlockDepth) --trgExecutionBlockDepth;
+        if (entered && axolotlExecutionBlockDepth) --axolotlExecutionBlockDepth;
     }
     TrgExecutionBlockGuard(const TrgExecutionBlockGuard&) = delete;
     TrgExecutionBlockGuard& operator=(const TrgExecutionBlockGuard&) = delete;
@@ -5472,7 +5472,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 #endif
         if (flow.stopped || flow.broke || flow.continued || flow.returned) return;
-        if (trgStudioLineHook) trgStudioLineHook(i + 1, variables);
+        if (axolotlStudioLineHook) axolotlStudioLineHook(i + 1, variables);
 #ifdef __ANDROID__
         if (controlsEnabled) {
             std::lock_guard<std::mutex> inputLock(androidInputMutex);
@@ -5499,8 +5499,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         }
 #endif
 
-        // Expose live runtime globals to every executing TRG block.
-        variables["fps"] = trgCurrentFps.load(std::memory_order_relaxed);
+        // Expose live runtime globals to every executing Axolotl block.
+        variables["fps"] = axolotlCurrentFps.load(std::memory_order_relaxed);
         types["fps"] = "num";
         variables["error_count"] = static_cast<double>(errorCount);
         types["error_count"] = "num";
@@ -5521,7 +5521,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         std::vector<std::string> expandedTokens;
         const std::vector<std::string>* tokenSource = &cachedTokens;
 
-        // A code variable stores a TRG command. Calling it expands that command
+        // A code variable stores a Axolotl command. Calling it expands that command
         // and appends any arguments supplied after the variable name.
         const auto codeVariable = variables.find(cachedTokens[0]);
         if (codeVariable != variables.end() && types.count(cachedTokens[0]) && types[cachedTokens[0]] == "code") {
@@ -8495,7 +8495,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if(!need("randomx"))continue;
                 if(tokens.size()!=4){reportError(i+1,"use randomx_int MIN MAX RESULT");continue;}
                 double a=0,b=0;if(!parseNumber(valueFor(tokens[1],variables),a)||!parseNumber(valueFor(tokens[2],variables),b)||std::floor(a)!=a||std::floor(b)!=b||a>b||a<std::numeric_limits<int>::min()||b>std::numeric_limits<int>::max()){reportError(i+1,"bounds must be ordered 32-bit integers");continue;}
-                std::uniform_int_distribution<int> dist(static_cast<int>(a),static_cast<int>(b));outNum(tokens[3],dist(trgRandomEngine));continue;
+                std::uniform_int_distribution<int> dist(static_cast<int>(a),static_cast<int>(b));outNum(tokens[3],dist(axolotlRandomEngine));continue;
             }
             if (cmd=="collections_chunk_count") {
                 if(!need("collections"))continue;
@@ -8900,7 +8900,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     HANDLE h=GetClipboardData(CF_TEXT);if(!h){CloseClipboard();outWord(tokens[1],"");continue;}
                     const char* p=static_cast<const char*>(GlobalLock(h));std::string v=p?p:"";if(p)GlobalUnlock(h);CloseClipboard();outWord(tokens[1],v);
                 }
-#elif defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
+#elif defined(__linux__) && !defined(__ANDROID__) && !defined(AXOLOTL_TEST_CONSOLE)
                 if(cmd=="clipboard_copy"){
                     if(tokens.size()<2){reportError(i+1,"use clipboard_copy TEXT");continue;}
                     std::string v;for(std::size_t k=1;k<tokens.size();++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}
@@ -8933,7 +8933,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     HANDLE h=GetClipboardData(CF_TEXT);if(!h){CloseClipboard();outWord(tokens[1],"");continue;}
                     const char* p=static_cast<const char*>(GlobalLock(h));std::string v=p?p:"";if(p)GlobalUnlock(h);CloseClipboard();outWord(tokens[1],v);
                 }
-#elif defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
+#elif defined(__linux__) && !defined(__ANDROID__) && !defined(AXOLOTL_TEST_CONSOLE)
                 if(cmd=="clipboard_copy"){
                     if(tokens.size()<2){reportError(i+1,"use clipboard_copy TEXT");continue;}
                     std::string v;for(std::size_t k=1;k<tokens.size();++k){if(k>1)v+=' ';v+=valueFor(tokens[k],variables);}
@@ -8948,7 +8948,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             if(cmd=="notification_show"||cmd=="notification_show_title"){
-                if(!need("notifications"))continue;std::string title="TRG notification",message;std::size_t start=1;if(cmd=="notification_show_title"&&tokens.size()>=3){title=valueFor(tokens[1],variables);start=2;}else if(tokens.size()<2){reportError(i+1,"notification message is missing");continue;}for(std::size_t k=start;k<tokens.size();++k){if(k>start)message+=' ';message+=valueFor(tokens[k],variables);}appendOutput("[Notification] "+title+": "+message+"\r\n");continue;
+                if(!need("notifications"))continue;std::string title="Axolotl notification",message;std::size_t start=1;if(cmd=="notification_show_title"&&tokens.size()>=3){title=valueFor(tokens[1],variables);start=2;}else if(tokens.size()<2){reportError(i+1,"notification message is missing");continue;}for(std::size_t k=start;k<tokens.size();++k){if(k>start)message+=' ';message+=valueFor(tokens[k],variables);}appendOutput("[Notification] "+title+": "+message+"\r\n");continue;
             }
         }
 
@@ -9034,10 +9034,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             if (!variables.count(tokens[1])) {
-                const char* compatibilitySetting = std::getenv("TRG_ALLOW_IMPLICIT_SET");
+                const char* compatibilitySetting = std::getenv("AXOLOTL_ALLOW_IMPLICIT_SET");
                 const std::string compatibility = compatibilitySetting ? lower(trim(compatibilitySetting)) : "";
                 if (compatibility != "1" && compatibility != "true" && compatibility != "yes") {
-                    reportError(i + 1, "set target is not declared; declare it first, or set TRG_ALLOW_IMPLICIT_SET=1 for legacy behavior", tokens[1]);
+                    reportError(i + 1, "set target is not declared; declare it first, or set AXOLOTL_ALLOW_IMPLICIT_SET=1 for legacy behavior", tokens[1]);
                     continue;
                 }
             }
@@ -9515,10 +9515,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     (lower(raw.substr(raw.size() - 2)) == "px" ||
                      lower(raw.substr(raw.size() - 1)) == "s");
                 if (screenUnit && parseUiMeasurement(raw, 2, number) && number > 0) {
-                    const double targetPixels = number * std::min(trgScreenWidth, trgScreenHeight) / 100.0;
+                    const double targetPixels = number * std::min(axolotlScreenWidth, axolotlScreenHeight) / 100.0;
                     const double buttonPixels = std::max(1.0, std::min(
-                        button->width * trgScreenWidth / 100.0,
-                        button->height * trgScreenHeight / 100.0));
+                        button->width * axolotlScreenWidth / 100.0,
+                        button->height * axolotlScreenHeight / 100.0));
                     button->textSize = targetPixels / buttonPixels;
                 } else if (!screenUnit && parseNumber(raw, number) && number > 0 && number <= 1) {
                     button->textSize = number;
@@ -9651,8 +9651,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
         
         auto ufIt = userFunctions.find(cmd);
-        if (ufIt == userFunctions.end() && !trgCallStack.empty()) {
-            const std::string& callingFunction = trgCallStack.back().functionName;
+        if (ufIt == userFunctions.end() && !axolotlCallStack.empty()) {
+            const std::string& callingFunction = axolotlCallStack.back().functionName;
             const std::size_t namespaceSeparator = callingFunction.find('.');
             if (namespaceSeparator != std::string::npos) {
                 const std::string namespaceName = callingFunction.substr(0, namespaceSeparator);
@@ -9662,19 +9662,19 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (ufIt != userFunctions.end()) {
             const UserFunction uf = ufIt->second;
             if (!uf.modulePrefix.empty() && cmd.find('.') != std::string::npos) {
-                const std::string callerNamespace = trgCallStack.empty()
+                const std::string callerNamespace = axolotlCallStack.empty()
                     ? std::string()
-                    : trgCallStack.back().functionName.substr(0, trgCallStack.back().functionName.find('.'));
-                const auto exports = trgModuleFunctionExports.find(uf.modulePrefix);
+                    : axolotlCallStack.back().functionName.substr(0, axolotlCallStack.back().functionName.find('.'));
+                const auto exports = axolotlModuleFunctionExports.find(uf.modulePrefix);
                 const std::string memberName = cmd.substr(cmd.find('.') + 1);
-                const bool isExported = exports != trgModuleFunctionExports.end() &&
+                const bool isExported = exports != axolotlModuleFunctionExports.end() &&
                     exports->second.count(memberName) != 0;
                 if (!isExported && callerNamespace != uf.modulePrefix) {
                     reportError(i + 1, "module member is private", cmd);
                     continue;
                 }
             }
-            if (trgCallStack.size() >= MaximumFunctionCallDepth) {
+            if (axolotlCallStack.size() >= MaximumFunctionCallDepth) {
                 reportError(i + 1, "maximum function call depth exceeded (limit 128)", uf.name);
                 continue;
             }
@@ -9699,7 +9699,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
             Vars lexicalVariables = callerVariables;
             Types lexicalTypes = callerTypes;
-            for (auto scope = trgFunctionScopes.rbegin(); scope != trgFunctionScopes.rend(); ++scope) {
+            for (auto scope = axolotlFunctionScopes.rbegin(); scope != axolotlFunctionScopes.rend(); ++scope) {
                 for (const std::string& localName : scope->localNames) {
                     const auto outerValue = scope->outerValues.find(localName);
                     if (outerValue != scope->outerValues.end()) lexicalVariables[localName] = outerValue->second;
@@ -9759,7 +9759,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
             Flow inner;
             const std::size_t callSiteLine = i + 1 +
-                (trgCallStack.empty() ? 0 : trgCallStack.back().definitionLine);
+                (axolotlCallStack.empty() ? 0 : axolotlCallStack.back().definitionLine);
             {
                 TrgFunctionScopeGuard scopeGuard(std::move(functionScope));
                 TrgCallStackGuard callFrame({uf.name, callSiteLine, uf.sourceLine});
@@ -9775,8 +9775,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         else uf.closure->types.erase(name);
                         return;
                     }
-                    for (std::size_t scopeIndex = trgFunctionScopes.size(); scopeIndex > 1; --scopeIndex) {
-                        TrgFunctionScopeFrame& parentScope = trgFunctionScopes[scopeIndex - 2];
+                    for (std::size_t scopeIndex = axolotlFunctionScopes.size(); scopeIndex > 1; --scopeIndex) {
+                        TrgFunctionScopeFrame& parentScope = axolotlFunctionScopes[scopeIndex - 2];
                         if (!parentScope.localNames.count(name)) continue;
                         const auto hiddenValue = parentScope.outerValues.find(name);
                         if (hiddenValue != parentScope.outerValues.end()) {
@@ -9791,7 +9791,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     else types.erase(name);
                 };
 
-                const TrgFunctionScopeFrame& activeScope = trgFunctionScopes.back();
+                const TrgFunctionScopeFrame& activeScope = axolotlFunctionScopes.back();
                 for (const auto& item : localVariables) {
                     if (activeScope.localNames.count(item.first)) continue;
                     const auto valueType = localTypes.find(item.first);
@@ -9807,9 +9807,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
             if (inner.stopped) { flow.stopped = true; return; }
             if (inner.returned && !resultName.empty()) {
-                if (!variables.count(resultName) && !trgFunctionScopes.empty() &&
-                    !trgFunctionScopes.back().outerValues.count(resultName)) {
-                    trgFunctionScopes.back().localNames.insert(resultName);
+                if (!variables.count(resultName) && !axolotlFunctionScopes.empty() &&
+                    !axolotlFunctionScopes.back().outerValues.count(resultName)) {
+                    axolotlFunctionScopes.back().localNames.insert(resultName);
                 }
                 variables[resultName] = inner.returnValue;
                 if (isNumericValue(inner.returnValue)) types[resultName] = "num";
@@ -10471,7 +10471,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             const std::string query = "monetize|" + encodeMonetization(nativeAction) + "|" +
                 encodeMonetization(first) + "|" + encodeMonetization(second);
-            const std::string result = trgAndroidQuery(query);
+            const std::string result = axolotlAndroidQuery(query);
             if (returnsVariable) {
                 variables[resultVariable] = result;
                 types[resultVariable] = "word";
@@ -10498,9 +10498,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             };
             auto androidAction = [&](const std::string& operation, const std::string& first = std::string(),
                                      const std::string& secondArg = std::string()) {
-                trgStudioActionAndroid("android:" + operation + "|" + encodeAndroid(first) + "|" + encodeAndroid(secondArg));
+                axolotlStudioActionAndroid("android:" + operation + "|" + encodeAndroid(first) + "|" + encodeAndroid(secondArg));
             };
-            auto androidQuery = [&](const std::string& query) { return trgAndroidQuery(query); };
+            auto androidQuery = [&](const std::string& query) { return axolotlAndroidQuery(query); };
             if (cmd == "android_open") {
                 if (tokens.size() != 2) reportError(i + 1, "use android_open PACKAGE_NAME");
                 else androidAction("open", valueFor(tokens[1], variables));
@@ -10537,7 +10537,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (cmd == "android_events") appendOutput(result + "\r\n");
                 }
             } else if (cmd == "android_tap") {
-                if (tokens.size() != 3) reportError(i + 1, "use android_tap X Y (requires the user-enabled TRG Accessibility Service)");
+                if (tokens.size() != 3) reportError(i + 1, "use android_tap X Y (requires the user-enabled Axolotl Accessibility Service)");
                 else androidAction("tap", valueFor(tokens[1], variables) + "," + valueFor(tokens[2], variables));
             } else if (cmd == "android_swipe") {
                 if (tokens.size() != 6) reportError(i + 1, "use android_swipe X1 Y1 X2 Y2 DURATION_MS");
@@ -10563,7 +10563,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (tokens.size() != 2) {
                 reportError(i + 1, "use studio ACTION");
             } else {
-                trgStudioActionAndroid(tokens[1]);
+                axolotlStudioActionAndroid(tokens[1]);
             }
 #else
 #ifdef _WIN32
@@ -10762,39 +10762,39 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (library == "(logging)" || library == "(log)") { loggingEnabled = true; appendOutput("Axolotl Logging library enabled.\r\n"); continue; }
                 if (library == "(profiler)" || library == "(profile)") { profilerEnabled = true; appendOutput("Axolotl Profiler library enabled.\r\n"); continue; }
                 if (library == "(web)") { webEnabled = true; appendOutput("Axolotl WebAssembly commands enabled.\r\n"); continue; }
-                if (library == "(collision)") { collisionEnabled = true; appendOutput("TRG collision helpers enabled.\r\n"); continue; }
-                if (library == "(physics)") { physicsEnabled = true; appendOutput("TRG physics library enabled.\r\n"); continue; }
+                if (library == "(collision)") { collisionEnabled = true; appendOutput("Axolotl collision helpers enabled.\r\n"); continue; }
+                if (library == "(physics)") { physicsEnabled = true; appendOutput("Axolotl physics library enabled.\r\n"); continue; }
                 if (library == "(engine)") { engineEnabled = true; appendOutput("Axolotl native engine enabled.\r\n"); continue; }
-                if (library == "(3d)") { threeDEnabled = true; appendOutput("TRG 3D library enabled.\r\n"); continue; }
+                if (library == "(3d)") { threeDEnabled = true; appendOutput("Axolotl 3D library enabled.\r\n"); continue; }
                 if (library == "(manual)") { manualMode = true; continue; }
                 if (library == "(ui)" || library == "(animation)") { uiMode = true; continue; }
                 if (library == "(controls)") { initializeControls(variables, types); continue; }
-                if (library == "(network)") { networkEnabled = true; appendOutput("TRG network library enabled.\r\n"); continue; }
-                if (library == "(ai)") { aiEnabled = true; appendOutput("TRG AI library enabled.\r\n"); continue; }
-                if (library == "(data)" || library == "(datascience)" || library == "(data_science)") { dataEnabled = true; appendOutput("TRG Data Science library enabled.\r\n"); continue; }
-                if (library == "(git)" || library == "(github)") { gitEnabled = true; appendOutput("TRG Git and GitHub library enabled.\r\n"); continue; }
-                if (library == "(batch)" || library == "(process)" || library == "(build)") { batchEnabled = true; appendOutput("TRG Batch and process library enabled.\r\n"); continue; }
-                if (library == "(math)") { mathEnabled = true; appendOutput("TRG math library enabled.\r\n"); continue; }
-                if (library == "(binary)") { binaryEnabled = true; appendOutput("TRG binary library enabled.\r\n"); continue; }
-                if (library == "(memory)") { memoryEnabled = true; appendOutput("TRG memory library enabled.\r\n"); continue; }
-                if (library == "(regex)") { regexEnabled = true; appendOutput("TRG regex library enabled.\r\n"); continue; }
-                if (library == "(compression)") { compressionEnabled = true; appendOutput("TRG compression library enabled.\r\n"); continue; }
-                if (library == "(powershell)") { powershellEnabled = true; appendOutput("TRG PowerShell library enabled.\r\n"); continue; }
-                if (library == "(system)") { systemEnabled = true; appendOutput("TRG system library enabled.\r\n"); continue; }
-                if (library == "(linux)") { linuxEnabled = true; appendOutput("TRG Linux library enabled.\r\n"); continue; }
-                if (library == "(raspberry)") { raspberryEnabled = true; appendOutput("TRG Raspberry library enabled.\r\n"); continue; }
-                if (library == "(accessibility)") { accessibilityEnabled = true; appendOutput("TRG accessibility library enabled.\r\n"); continue; }
-                if (library == "(time)") { timeEnabled = true; appendOutput("TRG time library enabled.\r\n"); continue; }
-                if (library == "(convert)") { convertEnabled = true; appendOutput("TRG convert library enabled.\r\n"); continue; }
-                if (library == "(stats)") { statsEnabled = true; appendOutput("TRG stats library enabled.\r\n"); continue; }
+                if (library == "(network)") { networkEnabled = true; appendOutput("Axolotl network library enabled.\r\n"); continue; }
+                if (library == "(ai)") { aiEnabled = true; appendOutput("Axolotl AI library enabled.\r\n"); continue; }
+                if (library == "(data)" || library == "(datascience)" || library == "(data_science)") { dataEnabled = true; appendOutput("Axolotl Data Science library enabled.\r\n"); continue; }
+                if (library == "(git)" || library == "(github)") { gitEnabled = true; appendOutput("Axolotl Git and GitHub library enabled.\r\n"); continue; }
+                if (library == "(batch)" || library == "(process)" || library == "(build)") { batchEnabled = true; appendOutput("Axolotl Batch and process library enabled.\r\n"); continue; }
+                if (library == "(math)") { mathEnabled = true; appendOutput("Axolotl math library enabled.\r\n"); continue; }
+                if (library == "(binary)") { binaryEnabled = true; appendOutput("Axolotl binary library enabled.\r\n"); continue; }
+                if (library == "(memory)") { memoryEnabled = true; appendOutput("Axolotl memory library enabled.\r\n"); continue; }
+                if (library == "(regex)") { regexEnabled = true; appendOutput("Axolotl regex library enabled.\r\n"); continue; }
+                if (library == "(compression)") { compressionEnabled = true; appendOutput("Axolotl compression library enabled.\r\n"); continue; }
+                if (library == "(powershell)") { powershellEnabled = true; appendOutput("Axolotl PowerShell library enabled.\r\n"); continue; }
+                if (library == "(system)") { systemEnabled = true; appendOutput("Axolotl system library enabled.\r\n"); continue; }
+                if (library == "(linux)") { linuxEnabled = true; appendOutput("Axolotl Linux library enabled.\r\n"); continue; }
+                if (library == "(raspberry)") { raspberryEnabled = true; appendOutput("Axolotl Raspberry library enabled.\r\n"); continue; }
+                if (library == "(accessibility)") { accessibilityEnabled = true; appendOutput("Axolotl accessibility library enabled.\r\n"); continue; }
+                if (library == "(time)") { timeEnabled = true; appendOutput("Axolotl time library enabled.\r\n"); continue; }
+                if (library == "(convert)") { convertEnabled = true; appendOutput("Axolotl convert library enabled.\r\n"); continue; }
+                if (library == "(stats)") { statsEnabled = true; appendOutput("Axolotl stats library enabled.\r\n"); continue; }
                 if (library == "(units)") { unitsEnabled = true; appendOutput("Axolotl units library enabled.\r\n"); continue; }
-                if (library == "(style)") { styleEnabled = true; appendOutput("TRG style library enabled.\r\n"); continue; }
+                if (library == "(style)") { styleEnabled = true; appendOutput("Axolotl style library enabled.\r\n"); continue; }
                 if (library == "(art)") { artEnabled = true; appendOutput("Axolotl art library enabled.\r\n"); continue; }
 #ifdef __ANDROID__
-                if (library == "(ads)") { androidEnabled = adsEnabled = true; appendOutput("TRG ads library enabled.\r\n"); continue; }
-                if (library == "(purchase)") { androidEnabled = purchasesEnabled = true; appendOutput("TRG Play Billing library enabled.\r\n"); continue; }
-                if (library == "(monetization)") { androidEnabled = adsEnabled = purchasesEnabled = true; appendOutput("TRG monetization libraries enabled.\r\n"); continue; }
-                if (library == "(android)") { androidEnabled = true; appendOutput("TRG Android library enabled.\r\n"); continue; }
+                if (library == "(ads)") { androidEnabled = adsEnabled = true; appendOutput("Axolotl ads library enabled.\r\n"); continue; }
+                if (library == "(purchase)") { androidEnabled = purchasesEnabled = true; appendOutput("Axolotl Play Billing library enabled.\r\n"); continue; }
+                if (library == "(monetization)") { androidEnabled = adsEnabled = purchasesEnabled = true; appendOutput("Axolotl monetization libraries enabled.\r\n"); continue; }
+                if (library == "(android)") { androidEnabled = true; appendOutput("Axolotl Android library enabled.\r\n"); continue; }
 #else
                 if (library == "(ads)" || library == "(purchase)" || library == "(monetization)") { reportError(i + 1, "ads and in-app purchases are only available in the Android runtime"); continue; }
                 if (library == "(android)") { reportError(i + 1, "the Android library is only available in the Android runtime"); continue; }
@@ -10843,7 +10843,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             const std::string alias = lower(tokens[3]);
-            if (variables.count(tokens[3]) || trgModuleFunctionExports.count(alias)) {
+            if (variables.count(tokens[3]) || axolotlModuleFunctionExports.count(alias)) {
                 reportError(i + 1, "module alias is already in use", alias);
                 continue;
             }
@@ -10967,7 +10967,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 userFunctions[alias + "." + entry.first] = std::move(function);
             }
 
-            trgModuleFunctionExports[alias] = std::move(exportedFunctions);
+            axolotlModuleFunctionExports[alias] = std::move(exportedFunctions);
             variables[tokens[3]] = exportedDictionary;
             types[tokens[3]] = "dictionary";
             appendOutput("Imported module " + alias + " from " + modulePath.filename().u8string() +
@@ -11034,87 +11034,87 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (cmd == "database" || cmd == "db" || cmd == "table" || cmd == "record" ||
             cmd == "row" || cmd == "query" || cmd == "sql" || cmd == "store" || cmd == "change" || cmd == "index" ||
             (cmd == "find" && tokens.size() >= 3 && lower(tokens[2]) == "where" &&
-             trgDatabaseTables.find(valueFor(tokens[1], variables)) != trgDatabaseTables.end()) ||
+             axolotlDatabaseTables.find(valueFor(tokens[1], variables)) != axolotlDatabaseTables.end()) ||
             (cmd == "remove" && tokens.size() >= 3 && lower(tokens[2]) == "where" &&
-             trgDatabaseTables.find(valueFor(tokens[1], variables)) != trgDatabaseTables.end()) ||
+             axolotlDatabaseTables.find(valueFor(tokens[1], variables)) != axolotlDatabaseTables.end()) ||
             (cmd == "sort" && tokens.size() >= 4 && lower(tokens[2]) == "by" &&
-             trgDatabaseTables.find(valueFor(tokens[1], variables)) != trgDatabaseTables.end()) ||
+             axolotlDatabaseTables.find(valueFor(tokens[1], variables)) != axolotlDatabaseTables.end()) ||
             (cmd == "count" && tokens.size() == 4 && lower(tokens[2]) == "into" &&
-             trgDatabaseTables.find(valueFor(tokens[1], variables)) != trgDatabaseTables.end())) {
+             axolotlDatabaseTables.find(valueFor(tokens[1], variables)) != axolotlDatabaseTables.end())) {
             if (!databaseEnabled) { reportError(i + 1, "database commands need add (database)"); continue; }
             const std::string action = tokens.size() > 1 ? lower(tokens[1]) : "";
             std::string dbError;
             if (cmd == "database" || cmd == "db") {
                 if (action == "begin" && tokens.size() == 2) {
-                    if (trgDatabasePath.empty()) { reportError(i + 1, "open a database before starting a transaction"); continue; }
-                    if (trgDatabaseTransactionActive) { reportError(i + 1, "a database transaction is already active"); continue; }
-                    trgDatabaseTransactionSnapshot = trgDatabaseTables;
-                    trgDatabaseTransactionPathSnapshot = trgDatabasePath;
-                    trgDatabaseTransactionActive = true;
+                    if (axolotlDatabasePath.empty()) { reportError(i + 1, "open a database before starting a transaction"); continue; }
+                    if (axolotlDatabaseTransactionActive) { reportError(i + 1, "a database transaction is already active"); continue; }
+                    axolotlDatabaseTransactionSnapshot = axolotlDatabaseTables;
+                    axolotlDatabaseTransactionPathSnapshot = axolotlDatabasePath;
+                    axolotlDatabaseTransactionActive = true;
                     appendOutput("Database transaction started.\r\n");
                 } else if (action == "commit" && tokens.size() == 2) {
-                    if (!trgDatabaseTransactionActive) { reportError(i + 1, "there is no active database transaction"); continue; }
-                    trgDatabaseTransactionActive = false;
+                    if (!axolotlDatabaseTransactionActive) { reportError(i + 1, "there is no active database transaction"); continue; }
+                    axolotlDatabaseTransactionActive = false;
                     if (!saveTrgDatabase(dbError)) {
-                        trgDatabaseTransactionActive = true;
+                        axolotlDatabaseTransactionActive = true;
                         reportError(i + 1, dbError);
                         continue;
                     }
-                    trgDatabaseTransactionSnapshot.clear();
-                    trgDatabaseTransactionPathSnapshot.clear();
+                    axolotlDatabaseTransactionSnapshot.clear();
+                    axolotlDatabaseTransactionPathSnapshot.clear();
                     appendOutput("Database transaction committed.\r\n");
                 } else if (action == "rollback" && tokens.size() == 2) {
-                    if (!trgDatabaseTransactionActive) { reportError(i + 1, "there is no active database transaction"); continue; }
-                    trgDatabaseTables = std::move(trgDatabaseTransactionSnapshot);
-                    trgDatabasePath = trgDatabaseTransactionPathSnapshot;
-                    trgDatabaseTransactionSnapshot.clear();
-                    trgDatabaseTransactionPathSnapshot.clear();
-                    trgDatabaseTransactionActive = false;
+                    if (!axolotlDatabaseTransactionActive) { reportError(i + 1, "there is no active database transaction"); continue; }
+                    axolotlDatabaseTables = std::move(axolotlDatabaseTransactionSnapshot);
+                    axolotlDatabasePath = axolotlDatabaseTransactionPathSnapshot;
+                    axolotlDatabaseTransactionSnapshot.clear();
+                    axolotlDatabaseTransactionPathSnapshot.clear();
+                    axolotlDatabaseTransactionActive = false;
                     appendOutput("Database transaction rolled back.\r\n");
                 } else if (action == "open" && tokens.size() == 3) {
-                    if (trgDatabaseTransactionActive) { reportError(i + 1, "commit or roll back before opening another database"); continue; }
+                    if (axolotlDatabaseTransactionActive) { reportError(i + 1, "commit or roll back before opening another database"); continue; }
                     bool validPath = false;
                     const auto path = projectFilePath(valueFor(tokens[2], variables), validPath);
                     if (!validPath) { reportError(i + 1, "database path must stay inside the Axolotl project folder", tokens[2]); continue; }
                     if (std::filesystem::exists(path)) {
                         if (!loadTrgDatabase(path, dbError)) { reportError(i + 1, dbError, tokens[2]); continue; }
                     } else {
-                        trgDatabaseTables.clear(); trgDatabasePath = path;
+                        axolotlDatabaseTables.clear(); axolotlDatabasePath = path;
                         if (!saveTrgDatabase(dbError)) { reportError(i + 1, dbError, tokens[2]); continue; }
                     }
                     appendOutput("Database opened: " + path.filename().u8string() + "\r\n");
                 } else if (action != "open" && action != "save" && action != "close" && action != "tables" && action != "begin" && action != "commit" && action != "rollback" && tokens.size() == 2) {
-                    if (trgDatabaseTransactionActive) { reportError(i + 1, "commit or roll back before opening another database"); continue; }
+                    if (axolotlDatabaseTransactionActive) { reportError(i + 1, "commit or roll back before opening another database"); continue; }
                     bool validPath = false;
                     const auto path = projectFilePath(valueFor(tokens[1], variables), validPath);
                     if (!validPath) { reportError(i + 1, "database path must stay inside the Axolotl project folder", tokens[1]); continue; }
                     if (std::filesystem::exists(path)) {
                         if (!loadTrgDatabase(path, dbError)) { reportError(i + 1, dbError, tokens[1]); continue; }
                     } else {
-                        trgDatabaseTables.clear(); trgDatabasePath = path;
+                        axolotlDatabaseTables.clear(); axolotlDatabasePath = path;
                         if (!saveTrgDatabase(dbError)) { reportError(i + 1, dbError, tokens[1]); continue; }
                     }
                     appendOutput("Database opened: " + path.filename().u8string() + "\r\n");
                 } else if (action == "save" && tokens.size() == 2) {
-                    if (trgDatabaseTransactionActive) appendOutput("Transaction active; changes will be saved on commit.\r\n");
+                    if (axolotlDatabaseTransactionActive) appendOutput("Transaction active; changes will be saved on commit.\r\n");
                     else if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
                     else appendOutput("Database saved.\r\n");
                 } else if (action == "close" && tokens.size() == 2) {
-                    if (trgDatabaseTransactionActive) { reportError(i + 1, "commit or roll back before closing the database"); continue; }
-                    trgDatabaseTables.clear(); trgDatabasePath.clear(); appendOutput("Database closed.\r\n");
+                    if (axolotlDatabaseTransactionActive) { reportError(i + 1, "commit or roll back before closing the database"); continue; }
+                    axolotlDatabaseTables.clear(); axolotlDatabasePath.clear(); appendOutput("Database closed.\r\n");
                 } else if (action == "tables" && tokens.size() == 2) {
                     std::vector<std::string> names;
-                    for (const auto& item : trgDatabaseTables) names.push_back(item.first);
+                    for (const auto& item : axolotlDatabaseTables) names.push_back(item.first);
                     std::sort(names.begin(), names.end());
                     for (const auto& name : names) appendOutput(name + "\r\n");
                     variables["database_table_count"] = static_cast<double>(names.size()); types["database_table_count"] = "num";
                 } else reportError(i + 1, "use database open FILE, database save, database close, database tables, database begin, database commit, or database rollback");
                 continue;
             }
-            if (trgDatabasePath.empty()) { reportError(i + 1, "open a database first with database FILE"); continue; }
+            if (axolotlDatabasePath.empty()) { reportError(i + 1, "open a database first with database FILE"); continue; }
             if (cmd == "store" || cmd == "row" || cmd == "record" || cmd == "change" || cmd == "remove" || cmd == "sort" ||
                 (cmd == "table" && (action == "create" || action == "delete"))) {
-                trgDatabaseIndexes.clear();
+                axolotlDatabaseIndexes.clear();
             }
             if (cmd == "index") {
                 if (tokens.size() != 4 || (action != "create" && action != "drop")) {
@@ -11122,16 +11122,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 const std::string tableName = valueFor(tokens[2], variables);
                 const std::string fieldName = valueFor(tokens[3], variables);
-                const auto table = trgDatabaseTables.find(tableName);
-                if (table == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tableName); continue; }
+                const auto table = axolotlDatabaseTables.find(tableName);
+                if (table == axolotlDatabaseTables.end()) { reportError(i + 1, "unknown table", tableName); continue; }
                 const std::size_t column = databaseColumnIndex(table->second, fieldName);
                 if (column >= table->second.columns.size()) { reportError(i + 1, "unknown field", fieldName); continue; }
                 const std::string key = tableName + "\x1f" + fieldName;
                 if (action == "drop") {
-                    if (!trgDatabaseIndexes.erase(key)) appendOutput("Index did not exist.\r\n");
+                    if (!axolotlDatabaseIndexes.erase(key)) appendOutput("Index did not exist.\r\n");
                     else appendOutput("Index dropped.\r\n");
                 } else {
-                    auto& index = trgDatabaseIndexes[key];
+                    auto& index = axolotlDatabaseIndexes[key];
                     index.clear();
                     for (std::size_t row = 0; row < table->second.rows.size(); ++row) {
                         if (column < table->second.rows[row].size())
@@ -11156,7 +11156,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (cmd == "table") {
                 if (action == "create" && tokens.size() >= 4) {
                     const std::string name = valueFor(tokens[2], variables);
-                    if (!validName(name) || trgDatabaseTables.count(name)) { reportError(i + 1, "table name is invalid or already exists", name); continue; }
+                    if (!validName(name) || axolotlDatabaseTables.count(name)) { reportError(i + 1, "table name is invalid or already exists", name); continue; }
                     TrgDatabaseTable table; bool valid = true;
                     for (std::size_t n = 3; n < tokens.size(); ++n) {
                         const std::string column = valueFor(tokens[n], variables);
@@ -11165,12 +11165,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         table.columnTypes.push_back("word");
                     }
                     if (!valid) { reportError(i + 1, "table columns must be unique valid names"); continue; }
-                    trgDatabaseTables.emplace(name, std::move(table));
+                    axolotlDatabaseTables.emplace(name, std::move(table));
                     if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
                     else appendOutput("Created table " + name + ".\r\n");
                 } else if (tokens.size() >= 3 && validName(valueFor(tokens[1], variables))) {
                     const std::string name = valueFor(tokens[1], variables);
-                    if (trgDatabaseTables.count(name)) { reportError(i + 1, "table already exists", name); continue; }
+                    if (axolotlDatabaseTables.count(name)) { reportError(i + 1, "table already exists", name); continue; }
                     TrgDatabaseTable table; bool valid = true;
                     for (std::size_t n = 2; n < tokens.size(); ++n) {
                         const std::string spec = valueFor(tokens[n], variables);
@@ -11188,15 +11188,15 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (!valid || table.columns.empty()) {
                         reportError(i + 1, "use table NAME field:word field:num field:toggle field:color"); continue;
                     }
-                    trgDatabaseTables.emplace(name, std::move(table));
+                    axolotlDatabaseTables.emplace(name, std::move(table));
                     if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
                     else appendOutput("Created table " + name + ".\r\n");
                 } else if (action == "delete" && tokens.size() == 3) {
-                    if (!trgDatabaseTables.erase(valueFor(tokens[2], variables))) reportError(i + 1, "unknown table", tokens[2]);
+                    if (!axolotlDatabaseTables.erase(valueFor(tokens[2], variables))) reportError(i + 1, "unknown table", tokens[2]);
                     else if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
                 } else if (action == "count" && tokens.size() == 4 && validName(tokens[3])) {
-                    const auto found = trgDatabaseTables.find(valueFor(tokens[2], variables));
-                    if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[2]); continue; }
+                    const auto found = axolotlDatabaseTables.find(valueFor(tokens[2], variables));
+                    if (found == axolotlDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[2]); continue; }
                     variables[tokens[3]] = static_cast<double>(found->second.rows.size()); types[tokens[3]] = "num";
                 } else reportError(i + 1, "use table create NAME COLUMN... | table delete NAME | table count NAME RESULT");
                 continue;
@@ -11205,8 +11205,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (tokens.size() < 4 || (tokens.size() - 2) % 2 != 0) {
                     reportError(i + 1, "use store TABLE field value [field value ...]"); continue;
                 }
-                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
-                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                const auto found = axolotlDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == axolotlDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
                 std::vector<std::string> row(found->second.columns.size());
                 bool valid = true;
                 for (std::size_t n = 2; n + 1 < tokens.size(); n += 2) {
@@ -11229,15 +11229,15 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (tokens.size() != 8 || lower(tokens[2]) != "where" || lower(tokens[6]) != "into" || !validName(tokens[7])) {
                     reportError(i + 1, "use find TABLE where FIELD OP VALUE into RESULT"); continue;
                 }
-                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
-                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                const auto found = axolotlDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == axolotlDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
                 const std::string field = valueFor(tokens[3], variables);
                 if (databaseColumnIndex(found->second, field) >= found->second.columns.size()) { reportError(i + 1, "unknown field", tokens[3]); continue; }
                 std::vector<std::string> matches;
                 const std::string wanted = valueFor(tokens[5], variables);
                 const std::string indexKey = valueFor(tokens[1], variables) + "\x1f" + field;
-                const auto indexed = tokens[4] == "=" ? trgDatabaseIndexes.find(indexKey) : trgDatabaseIndexes.end();
-                if (indexed != trgDatabaseIndexes.end()) {
+                const auto indexed = tokens[4] == "=" ? axolotlDatabaseIndexes.find(indexKey) : axolotlDatabaseIndexes.end();
+                if (indexed != axolotlDatabaseIndexes.end()) {
                     const auto bucket = indexed->second.find(wanted);
                     if (bucket != indexed->second.end())
                         for (const std::size_t row : bucket->second) matches.push_back(std::to_string(row));
@@ -11254,8 +11254,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (tokens.size() != 9 || lower(tokens[2]) != "where" || lower(tokens[6]) != "set") {
                     reportError(i + 1, "use change TABLE where FIELD OP VALUE set FIELD VALUE"); continue;
                 }
-                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
-                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                const auto found = axolotlDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == axolotlDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
                 const std::string filterField = valueFor(tokens[3], variables);
                 const std::size_t targetCol = databaseColumnIndex(found->second, valueFor(tokens[7], variables));
                 if (targetCol >= found->second.columns.size() || databaseColumnIndex(found->second, filterField) >= found->second.columns.size()) {
@@ -11277,8 +11277,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             if (cmd == "remove" && tokens.size() == 6 && lower(tokens[2]) == "where") {
-                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
-                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                const auto found = axolotlDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == axolotlDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
                 const std::string field = valueFor(tokens[3], variables);
                 if (databaseColumnIndex(found->second, field) >= found->second.columns.size()) { reportError(i + 1, "unknown field", tokens[3]); continue; }
                 const std::size_t before = found->second.rows.size();
@@ -11293,14 +11293,14 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
             if (cmd == "count" && tokens.size() == 4 && lower(tokens[2]) == "into" && validName(tokens[3])) {
-                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
-                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                const auto found = axolotlDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == axolotlDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
                 variables[tokens[3]] = static_cast<double>(found->second.rows.size()); types[tokens[3]] = "num";
                 continue;
             }
             if (cmd == "sort" && tokens.size() == 5 && lower(tokens[2]) == "by") {
-                const auto found = trgDatabaseTables.find(valueFor(tokens[1], variables));
-                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
+                const auto found = axolotlDatabaseTables.find(valueFor(tokens[1], variables));
+                if (found == axolotlDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[1]); continue; }
                 const std::size_t col = databaseColumnIndex(found->second, valueFor(tokens[3], variables));
                 if (col >= found->second.columns.size()) { reportError(i + 1, "unknown sort field", tokens[3]); continue; }
                 const bool descending = lower(tokens[4]) == "descending" || lower(tokens[4]) == "desc";
@@ -11313,8 +11313,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             if (cmd == "record" || cmd == "row") {
                 if (action == "add" && tokens.size() >= 5 && (tokens.size() - 3) % 2 == 0) {
-                    const auto found = trgDatabaseTables.find(valueFor(tokens[2], variables));
-                    if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[2]); continue; }
+                    const auto found = axolotlDatabaseTables.find(valueFor(tokens[2], variables));
+                    if (found == axolotlDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[2]); continue; }
                     std::vector<std::string> row(found->second.columns.size()); bool valid = true;
                     for (std::size_t n = 3; n + 1 < tokens.size(); n += 2) {
                         const auto col = databaseColumnIndex(found->second, valueFor(tokens[n], variables));
@@ -11326,18 +11326,18 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
                     else { variables["last_record"] = static_cast<double>(found->second.rows.size() - 1); types["last_record"] = "num"; }
                 } else if (action == "get" && tokens.size() == 6 && validName(tokens[5])) {
-                    const auto found = trgDatabaseTables.find(valueFor(tokens[2], variables)); double index = 0;
-                    if (found == trgDatabaseTables.end() || !parseNumber(valueFor(tokens[3], variables), index) || index < 0 ||
-                        index >= (found == trgDatabaseTables.end() ? 0.0 : static_cast<double>(found->second.rows.size())) || std::floor(index) != index) {
+                    const auto found = axolotlDatabaseTables.find(valueFor(tokens[2], variables)); double index = 0;
+                    if (found == axolotlDatabaseTables.end() || !parseNumber(valueFor(tokens[3], variables), index) || index < 0 ||
+                        index >= (found == axolotlDatabaseTables.end() ? 0.0 : static_cast<double>(found->second.rows.size())) || std::floor(index) != index) {
                         reportError(i + 1, "record get needs a valid table and row index"); continue;
                     }
                     const auto col = databaseColumnIndex(found->second, valueFor(tokens[4], variables));
                     if (col == found->second.columns.size()) { reportError(i + 1, "unknown record field", tokens[4]); continue; }
                     variables[tokens[5]] = found->second.rows[static_cast<std::size_t>(index)][col]; types[tokens[5]] = "word";
                 } else if (action == "update" && tokens.size() == 6) {
-                    const auto found = trgDatabaseTables.find(valueFor(tokens[2], variables)); double index = 0;
-                    if (found == trgDatabaseTables.end() || !parseNumber(valueFor(tokens[3], variables), index) || index < 0 ||
-                        index >= (found == trgDatabaseTables.end() ? 0.0 : static_cast<double>(found->second.rows.size())) || std::floor(index) != index) {
+                    const auto found = axolotlDatabaseTables.find(valueFor(tokens[2], variables)); double index = 0;
+                    if (found == axolotlDatabaseTables.end() || !parseNumber(valueFor(tokens[3], variables), index) || index < 0 ||
+                        index >= (found == axolotlDatabaseTables.end() ? 0.0 : static_cast<double>(found->second.rows.size())) || std::floor(index) != index) {
                         reportError(i + 1, "record update needs a valid table and row index"); continue;
                     }
                     const auto col = databaseColumnIndex(found->second, valueFor(tokens[4], variables));
@@ -11345,9 +11345,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     found->second.rows[static_cast<std::size_t>(index)][col] = valueFor(tokens[5], variables);
                     if (!saveTrgDatabase(dbError)) reportError(i + 1, dbError);
                 } else if (action == "delete" && tokens.size() == 4) {
-                    const auto found = trgDatabaseTables.find(valueFor(tokens[2], variables)); double index = 0;
-                    if (found == trgDatabaseTables.end() || !parseNumber(valueFor(tokens[3], variables), index) || index < 0 ||
-                        index >= (found == trgDatabaseTables.end() ? 0.0 : static_cast<double>(found->second.rows.size())) || std::floor(index) != index) {
+                    const auto found = axolotlDatabaseTables.find(valueFor(tokens[2], variables)); double index = 0;
+                    if (found == axolotlDatabaseTables.end() || !parseNumber(valueFor(tokens[3], variables), index) || index < 0 ||
+                        index >= (found == axolotlDatabaseTables.end() ? 0.0 : static_cast<double>(found->second.rows.size())) || std::floor(index) != index) {
                         reportError(i + 1, "record delete needs a valid table and row index"); continue;
                     }
                     found->second.rows.erase(found->second.rows.begin() + static_cast<std::ptrdiff_t>(index));
@@ -11365,8 +11365,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     (!sqlMode && tokens.size() != 6) || resultAt >= tokens.size() || !validName(tokens[resultAt])) {
                     reportError(i + 1, sqlMode ? "use sql select from TABLE where FIELD OP VALUE into RESULT" : "use query TABLE FIELD OP VALUE RESULT"); continue;
                 }
-                const auto found = trgDatabaseTables.find(valueFor(tokens[tableAt], variables));
-                if (found == trgDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[tableAt]); continue; }
+                const auto found = axolotlDatabaseTables.find(valueFor(tokens[tableAt], variables));
+                if (found == axolotlDatabaseTables.end()) { reportError(i + 1, "unknown table", tokens[tableAt]); continue; }
                 const auto col = databaseColumnIndex(found->second, valueFor(tokens[fieldAt], variables));
                 if (col == found->second.columns.size()) { reportError(i + 1, "unknown query field", tokens[fieldAt]); continue; }
                 const std::string op = tokens[opAt], wanted = valueFor(tokens[valueAt], variables);
@@ -11392,12 +11392,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
         if (cmd == "crypto") {
             if (!cryptoEnabled) { reportError(i + 1, "crypto commands need add (crypto)"); continue; }
             if (tokens.size() == 4 && lower(tokens[1]) == "sha256" && validName(tokens[3])) {
-                variables[tokens[3]] = trgSha256(valueFor(tokens[2], variables));
+                variables[tokens[3]] = axolotlSha256(valueFor(tokens[2], variables));
                 types[tokens[3]] = "word";
                 continue;
             }
             if (tokens.size() == 5 && lower(tokens[1]) == "hmac_sha256" && validName(tokens[4])) {
-                variables[tokens[4]] = trgHmacSha256(valueFor(tokens[2], variables), valueFor(tokens[3], variables));
+                variables[tokens[4]] = axolotlHmacSha256(valueFor(tokens[2], variables), valueFor(tokens[3], variables));
                 types[tokens[4]] = "word";
                 continue;
             }
@@ -11417,26 +11417,26 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 message += valueFor(tokens[n], variables);
             }
             bool validPath = false;
-            const auto path = projectFilePath("trg.log", validPath);
+            const auto path = projectFilePath("axolotl.log", validPath);
             if (!validPath) { reportError(i + 1, "log path must stay inside the project folder"); continue; }
             std::ofstream output(path, std::ios::binary | std::ios::app);
-            if (!output) { reportError(i + 1, "could not open trg.log for writing"); continue; }
+            if (!output) { reportError(i + 1, "could not open axolotl.log for writing"); continue; }
             output << "[" << level << "] " << message << "\n";
-            if (!output) reportError(i + 1, "could not write trg.log");
+            if (!output) reportError(i + 1, "could not write axolotl.log");
             continue;
         }
         if (cmd == "profile") {
             if (!profilerEnabled) { reportError(i + 1, "profile commands need add (profiler)"); continue; }
             if (tokens.size() == 3 && lower(tokens[1]) == "start" && validName(tokens[2])) {
-                trgProfileStarts[valueFor(tokens[2], variables)] = std::chrono::steady_clock::now();
+                axolotlProfileStarts[valueFor(tokens[2], variables)] = std::chrono::steady_clock::now();
                 continue;
             }
             if (tokens.size() == 4 && lower(tokens[1]) == "stop" && validName(tokens[2]) && validName(tokens[3])) {
                 const std::string name = valueFor(tokens[2], variables);
-                const auto started = trgProfileStarts.find(name);
-                if (started == trgProfileStarts.end()) { reportError(i + 1, "profile timer was not started", name); continue; }
+                const auto started = axolotlProfileStarts.find(name);
+                if (started == axolotlProfileStarts.end()) { reportError(i + 1, "profile timer was not started", name); continue; }
                 const double elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started->second).count();
-                trgProfileStarts.erase(started);
+                axolotlProfileStarts.erase(started);
                 variables[tokens[3]] = elapsed; types[tokens[3]] = "num";
                 continue;
             }
@@ -11631,7 +11631,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     column = trim(column);
                     if (column.empty() || !validName(column) || !seenColumns.insert(column).second) validHeader = false;
                 }
-                if (!validHeader) { reportError(i + 1, "CSV headers must be non-empty, valid, unique TRG names (maximum 10000 columns)"); continue; }
+                if (!validHeader) { reportError(i + 1, "CSV headers must be non-empty, valid, unique Axolotl names (maximum 10000 columns)"); continue; }
                 bool validRows = true;
                 std::vector<std::string> row;
                 try {
@@ -11643,15 +11643,15 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     }
                 } catch (const std::exception&) { validRows = false; }
                 if (!validRows || input.bad()) { reportError(i + 1, "CSV contains malformed data, too many fields, exceeds the row limit, or could not be read", tokens[2]); continue; }
-                trgDataFrames[tokens[3]] = std::move(frame);
+                axolotlDataFrames[tokens[3]] = std::move(frame);
                 variables["last_dataset"] = tokens[3]; types["last_dataset"] = "word";
                 appendOutput("Loaded dataset " + tokens[3] + " (" +
-                    std::to_string(trgDataFrames[tokens[3]].rows.size()) + " rows, " +
-                    std::to_string(trgDataFrames[tokens[3]].columns.size()) + " columns).\r\n");
+                    std::to_string(axolotlDataFrames[tokens[3]].rows.size()) + " rows, " +
+                    std::to_string(axolotlDataFrames[tokens[3]].columns.size()) + " columns).\r\n");
                 continue;
             }
             if (action == "save") {
-                if (tokens.size() != 4 || !trgDataFrames.count(valueFor(tokens[2], variables))) {
+                if (tokens.size() != 4 || !axolotlDataFrames.count(valueFor(tokens[2], variables))) {
                     reportError(i + 1, "use data save DATASET FILE");
                     continue;
                 }
@@ -11662,7 +11662,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (!path.parent_path().empty()) std::filesystem::create_directories(path.parent_path(), directoryError);
                 std::ofstream output(path, std::ios::binary | std::ios::trunc);
                 if (!output) { reportError(i + 1, "could not create CSV output", tokens[3]); continue; }
-                const auto& frame = trgDataFrames.at(valueFor(tokens[2], variables));
+                const auto& frame = axolotlDataFrames.at(valueFor(tokens[2], variables));
                 csvWrite(output, frame.columns);
                 for (const auto& row : frame.rows) csvWrite(output, row);
                 if (!output) reportError(i + 1, "CSV write failed", tokens[3]);
@@ -11676,9 +11676,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 const std::string leftName = valueFor(tokens[2], variables);
                 const std::string rightName = valueFor(tokens[3], variables);
-                const auto leftIt = trgDataFrames.find(leftName);
-                const auto rightIt = trgDataFrames.find(rightName);
-                if (leftIt == trgDataFrames.end() || rightIt == trgDataFrames.end()) {
+                const auto leftIt = axolotlDataFrames.find(leftName);
+                const auto rightIt = axolotlDataFrames.find(rightName);
+                if (leftIt == axolotlDataFrames.end() || rightIt == axolotlDataFrames.end()) {
                     reportError(i + 1, "join needs two existing datasets");
                     continue;
                 }
@@ -11720,16 +11720,16 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         joined.rows.push_back(std::move(outputRow));
                     }
                 }
-                trgDataFrames[tokens[6]] = std::move(joined);
+                axolotlDataFrames[tokens[6]] = std::move(joined);
                 variables["last_dataset"] = tokens[6]; types["last_dataset"] = "word";
                 appendOutput("Joined datasets into " + tokens[6] + " (" +
-                    std::to_string(trgDataFrames[tokens[6]].rows.size()) + " matching rows).\r\n");
+                    std::to_string(axolotlDataFrames[tokens[6]].rows.size()) + " matching rows).\r\n");
                 continue;
             }
             if (tokens.size() < 3) { reportError(i + 1, "data command needs a dataset name"); continue; }
             const std::string datasetName = valueFor(tokens[2], variables);
-            auto found = trgDataFrames.find(datasetName);
-            if (found == trgDataFrames.end()) { reportError(i + 1, "unknown dataset", datasetName); continue; }
+            auto found = axolotlDataFrames.find(datasetName);
+            if (found == axolotlDataFrames.end()) { reportError(i + 1, "unknown dataset", datasetName); continue; }
             TrgDataFrame& frame = found->second;
             if (action == "rows" || action == "count") {
                 if (tokens.size() != 4 || !validName(tokens[3])) { reportError(i + 1, "use data rows DATASET RESULT"); continue; }
@@ -11783,7 +11783,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 grouped.columns = {frame.columns[index], "count"};
                 for (const auto& item : counts)
                     grouped.rows.push_back({item.first, std::to_string(item.second)});
-                trgDataFrames[tokens[4]] = std::move(grouped);
+                axolotlDataFrames[tokens[4]] = std::move(grouped);
                 variables["last_dataset"] = tokens[4]; types["last_dataset"] = "word";
                 continue;
             }
@@ -11897,7 +11897,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     }
                     if (match) filtered.rows.push_back(row);
                 }
-                trgDataFrames[tokens[6]] = std::move(filtered);
+                axolotlDataFrames[tokens[6]] = std::move(filtered);
                 variables["last_dataset"] = tokens[6]; types["last_dataset"] = "word";
                 continue;
             }
@@ -11977,7 +11977,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         continue;
                     }
                     bool grad = tokens.size()==7 && lower(tokens[6])=="grad";
-                    try { aiTensors[tokens[3]]=trg::ai::Tensor(shape,values,grad); }
+                    try { aiTensors[tokens[3]]=axolotl::ai::Tensor(shape,values,grad); }
                     catch (const std::exception& e) { reportError(i+1,e.what()); continue; }
                     appendOutput("Created tensor "+tokens[3]+".\r\n"); continue;
                 }
@@ -11987,11 +11987,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     }
                     try {
                         const auto&a=aiTensors.at(tokens[3]);const auto&b=aiTensors.at(tokens[4]);
-                        if(op=="add")aiTensors[tokens[5]]=trg::ai::Tensor::add(a,b);
-                        else if(op=="sub")aiTensors[tokens[5]]=trg::ai::Tensor::sub(a,b);
-                        else if(op=="mul")aiTensors[tokens[5]]=trg::ai::Tensor::mul(a,b);
-                        else if(op=="div")aiTensors[tokens[5]]=trg::ai::Tensor::div(a,b);
-                        else aiTensors[tokens[5]]=trg::ai::Tensor::matmul(a,b);
+                        if(op=="add")aiTensors[tokens[5]]=axolotl::ai::Tensor::add(a,b);
+                        else if(op=="sub")aiTensors[tokens[5]]=axolotl::ai::Tensor::sub(a,b);
+                        else if(op=="mul")aiTensors[tokens[5]]=axolotl::ai::Tensor::mul(a,b);
+                        else if(op=="div")aiTensors[tokens[5]]=axolotl::ai::Tensor::div(a,b);
+                        else aiTensors[tokens[5]]=axolotl::ai::Tensor::matmul(a,b);
                     } catch(const std::exception&e){reportError(i+1,e.what());continue;}
                     continue;
                 }
@@ -11999,12 +11999,12 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if(tokens.size()!=5||!validName(tokens[4])||!aiTensors.count(tokens[3])){reportError(i+1,"use ai tensor OP INPUT RESULT");continue;}
                     try {
                         const auto&x=aiTensors.at(tokens[3]);
-                        if(op=="relu")aiTensors[tokens[4]]=trg::ai::Tensor::relu(x);
-                        else if(op=="sigmoid")aiTensors[tokens[4]]=trg::ai::Tensor::sigmoid(x);
-                        else if(op=="tanh")aiTensors[tokens[4]]=trg::ai::Tensor::tanh(x);
-                        else if(op=="sum")aiTensors[tokens[4]]=trg::ai::Tensor::sum(x);
-                        else if(op=="mean")aiTensors[tokens[4]]=trg::ai::Tensor::mean(x);
-                        else aiTensors[tokens[4]]=trg::ai::Tensor::transpose(x);
+                        if(op=="relu")aiTensors[tokens[4]]=axolotl::ai::Tensor::relu(x);
+                        else if(op=="sigmoid")aiTensors[tokens[4]]=axolotl::ai::Tensor::sigmoid(x);
+                        else if(op=="tanh")aiTensors[tokens[4]]=axolotl::ai::Tensor::tanh(x);
+                        else if(op=="sum")aiTensors[tokens[4]]=axolotl::ai::Tensor::sum(x);
+                        else if(op=="mean")aiTensors[tokens[4]]=axolotl::ai::Tensor::mean(x);
+                        else aiTensors[tokens[4]]=axolotl::ai::Tensor::transpose(x);
                     }catch(const std::exception&e){reportError(i+1,e.what());continue;}
                     continue;
                 }
@@ -12546,7 +12546,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     std::string generated = generate ? tokens[4] : std::string();
                     for (std::size_t step = 0; step < count; ++step) {
                         std::string next;
-                        if (!aiTextSampleNext(textModel, history, trgRandomEngine, next)) break;
+                        if (!aiTextSampleNext(textModel, history, axolotlRandomEngine, next)) break;
                         history.push_back(next);
                         if (generate) generated += " " + next;
                         else { generated = next; break; }
@@ -12617,7 +12617,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 AiModel model;
                 model.weights.resize(static_cast<std::size_t>(inputCount), 0.0);
                 std::uniform_real_distribution<double> initialWeight(-0.05, 0.05);
-                for (double& weight : model.weights) weight = initialWeight(trgRandomEngine);
+                for (double& weight : model.weights) weight = initialWeight(axolotlRandomEngine);
                 aiModels[tokens[2]] = std::move(model);
                 appendOutput("Created AI perceptron " + tokens[2] + " with " + tokens[3] + " inputs.\r\n");
                 continue;
@@ -12667,7 +12667,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     layer.biases.assign(layer.outputCount, 0.0);
                     const double limit = std::sqrt(6.0 / static_cast<double>(layer.inputCount + layer.outputCount));
                     std::uniform_real_distribution<double> initialWeight(-limit, limit);
-                    for (double& weight : layer.weights) weight = initialWeight(trgRandomEngine);
+                    for (double& weight : layer.weights) weight = initialWeight(axolotlRandomEngine);
                     model.layers.push_back(std::move(layer));
                 }
                 aiModels[tokens[2]] = std::move(model);
@@ -12749,7 +12749,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 std::ofstream output(path, std::ios::binary | std::ios::trunc);
                 if (!output) { reportError(i + 1, "could not create AI model file", tokens[3]); continue; }
                 const AiModel& model = aiModels.at(tokens[2]);
-                output << "TRGAI2\n" << std::setprecision(17);
+                output << "AxolotlAI2\n" << std::setprecision(17);
                 if (model.layers.empty()) {
                     output << "linear\n" << model.weights.size() << ' ' << model.bias << '\n';
                     for (double weight : model.weights) output << weight << ' ';
@@ -12787,7 +12787,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 std::ifstream input(path, std::ios::binary);
                 std::string magic, kind;
-                if (!(input >> magic >> kind) || magic != "TRGAI2") {
+                if (!(input >> magic >> kind) || magic != "AxolotlAI2") {
                     reportError(i + 1, "invalid or unsupported AI model file", tokens[2]);
                     continue;
                 }
@@ -13044,7 +13044,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     reportError(i + 1, "alloc needs a whole size from 1 to 67108864 bytes and a result name"); continue;
                 }
                 std::string handle;
-                if (!trg::memory::allocate(static_cast<std::size_t>(amount), handle, error)) { reportError(i + 1, error); continue; }
+                if (!axolotl::memory::allocate(static_cast<std::size_t>(amount), handle, error)) { reportError(i + 1, error); continue; }
                 variables[name] = handle; types[name] = "word"; continue;
             }
             if (cmd == "resize") {
@@ -13055,13 +13055,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     reportError(i + 1, "resize needs a whole size from 1 to 67108864 bytes"); continue;
                 }
                 std::string resized;
-                if (!trg::memory::resize(valueFor(tokens[1], variables), static_cast<std::size_t>(amount), resized, error)) {
+                if (!axolotl::memory::resize(valueFor(tokens[1], variables), static_cast<std::size_t>(amount), resized, error)) {
                     reportError(i + 1, error); continue;
                 }
                 variables[result] = resized; types[result] = "word"; continue;
             }
             if (cmd == "free") {
-                if (tokens.size() != 2 || !trg::memory::release(valueFor(tokens[1], variables), error)) {
+                if (tokens.size() != 2 || !axolotl::memory::release(valueFor(tokens[1], variables), error)) {
                     reportError(i + 1, error.empty() ? "use free HANDLE" : error); continue;
                 }
                 continue;
@@ -13069,7 +13069,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (cmd == "pointer") {
                 if (!resultName(3, 4, result)) { reportError(i + 1, "use pointer HANDLE -> RESULT"); continue; }
                 std::string normalized;
-                if (!trg::memory::offset(valueFor(tokens[1], variables), 0, normalized, error)) { reportError(i + 1, error); continue; }
+                if (!axolotl::memory::offset(valueFor(tokens[1], variables), 0, normalized, error)) { reportError(i + 1, error); continue; }
                 variables[result] = normalized; types[result] = "word"; continue;
             }
             if (cmd == "offset") {
@@ -13080,20 +13080,20 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     reportError(i + 1, "pointer offset must be a whole non-negative byte count"); continue;
                 }
                 std::string shifted;
-                if (!trg::memory::offset(valueFor(tokens[1], variables), static_cast<std::size_t>(amount), shifted, error)) { reportError(i + 1, error); continue; }
+                if (!axolotl::memory::offset(valueFor(tokens[1], variables), static_cast<std::size_t>(amount), shifted, error)) { reportError(i + 1, error); continue; }
                 variables[result] = shifted; types[result] = "word"; continue;
             }
             if (cmd == "read") {
                 if (!resultName(4, 5, result)) { reportError(i + 1, "use read HANDLE TYPE -> RESULT"); continue; }
                 const std::string type = lower(tokens[2]);
-                if (trg::memory::isIntegerType(type)) {
+                if (axolotl::memory::isIntegerType(type)) {
                     std::string exact;
-                    if (!trg::memory::read(valueFor(tokens[1], variables), type, exact, error)) { reportError(i + 1, error); continue; }
+                    if (!axolotl::memory::read(valueFor(tokens[1], variables), type, exact, error)) { reportError(i + 1, error); continue; }
                     // Preserve full-width integers as decimal words; never round through double.
                     variables[result] = std::move(exact); types[result] = "word";
                 } else {
                     double value = 0;
-                    if (!trg::memory::read(valueFor(tokens[1], variables), type, value, error)) { reportError(i + 1, error); continue; }
+                    if (!axolotl::memory::read(valueFor(tokens[1], variables), type, value, error)) { reportError(i + 1, error); continue; }
                     variables[result] = value; types[result] = "num";
                 }
                 continue;
@@ -13101,13 +13101,13 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (cmd == "write") {
                 if (tokens.size() != 4) { reportError(i + 1, "use write HANDLE TYPE VALUE"); continue; }
                 const std::string type = lower(tokens[2]);
-                if (trg::memory::isIntegerType(type)) {
+                if (axolotl::memory::isIntegerType(type)) {
                     const std::string exact = valueFor(tokens[3], variables);
-                    if (!trg::memory::write(valueFor(tokens[1], variables), type, exact, error)) { reportError(i + 1, error); continue; }
+                    if (!axolotl::memory::write(valueFor(tokens[1], variables), type, exact, error)) { reportError(i + 1, error); continue; }
                 } else {
                     double value = 0;
                     if (!parseNumber(valueFor(tokens[3], variables), value) ||
-                        !trg::memory::write(valueFor(tokens[1], variables), type, value, error)) {
+                        !axolotl::memory::write(valueFor(tokens[1], variables), type, value, error)) {
                         reportError(i + 1, error.empty() ? "memory write requires a valid number" : error); continue;
                     }
                 }
@@ -13117,7 +13117,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 double amount = 0;
                 if (tokens.size() != 4 || !parseNumber(valueFor(tokens[3], variables), amount) ||
                     amount < 0 || amount > 67108864.0 || std::floor(amount) != amount ||
-                    !trg::memory::copy(valueFor(tokens[1], variables), valueFor(tokens[2], variables),
+                    !axolotl::memory::copy(valueFor(tokens[1], variables), valueFor(tokens[2], variables),
                                        static_cast<std::size_t>(amount), error)) {
                     reportError(i + 1, error.empty() ? "use copy SOURCE DEST SIZE" : error); continue;
                 }
@@ -13127,11 +13127,11 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (!resultName(3, 4, result)) { reportError(i + 1, cmd + " HANDLE -> RESULT"); continue; }
                 if (cmd == "memory_size") {
                     std::size_t size = 0;
-                    if (!trg::memory::remaining(valueFor(tokens[1], variables), size, error)) { reportError(i + 1, error); continue; }
+                    if (!axolotl::memory::remaining(valueFor(tokens[1], variables), size, error)) { reportError(i + 1, error); continue; }
                     variables[result] = static_cast<double>(size); types[result] = "num";
                 } else {
                     std::uintptr_t address = 0;
-                    if (!trg::memory::address(valueFor(tokens[1], variables), address, error)) { reportError(i + 1, error); continue; }
+                    if (!axolotl::memory::address(valueFor(tokens[1], variables), address, error)) { reportError(i + 1, error); continue; }
                     variables[result] = std::to_string(static_cast<unsigned long long>(address)); types[result] = "word";
                 }
                 continue;
@@ -13139,15 +13139,15 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (cmd == "variant_write") {
                 if (tokens.size() != 4) { reportError(i + 1, "use variant_write HANDLE TYPE VALUE"); continue; }
                 const std::string type = lower(tokens[2]);
-                if (!trg::memory::variantWrite(valueFor(tokens[1], variables), type, valueFor(tokens[3], variables), error)) { reportError(i + 1, error); continue; }
+                if (!axolotl::memory::variantWrite(valueFor(tokens[1], variables), type, valueFor(tokens[3], variables), error)) { reportError(i + 1, error); continue; }
                 continue;
             }
             if (cmd == "variant_read" || cmd == "variant_type") {
                 if (!resultName(3, 4, result)) { reportError(i + 1, "use " + cmd + " HANDLE -> RESULT"); continue; }
-                trg::memory::VariantValue value;
-                if (!trg::memory::variantRead(valueFor(tokens[1], variables), value, error)) { reportError(i + 1, error); continue; }
+                axolotl::memory::VariantValue value;
+                if (!axolotl::memory::variantRead(valueFor(tokens[1], variables), value, error)) { reportError(i + 1, error); continue; }
                 if (cmd == "variant_type") { variables[result] = value.type; types[result] = "word"; }
-                else if (trg::memory::isIntegerType(value.type) || value.type == "word") { variables[result] = value.value; types[result] = "word"; }
+                else if (axolotl::memory::isIntegerType(value.type) || value.type == "word") { variables[result] = value.value; types[result] = "word"; }
                 else if (value.type == "toggle") { variables[result] = value.value == "true"; types[result] = "toggle"; }
                 else { double numeric = 0; if (!parseNumber(value.value, numeric)) { reportError(i + 1, "stored numeric variant is invalid"); continue; } variables[result] = numeric; types[result] = "num"; }
                 continue;
@@ -13183,7 +13183,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if(!binaryEnabled){reportError(i+1,"checksum needs add (binary)");continue;}
             if(tokens.size()!=4||!validName(tokens[3])){reportError(i+1,"use checksum crc32|fnv1a TEXT RESULT");continue;}
             const std::string action=lower(tokens[1]),source=valueFor(tokens[2],variables);std::uint32_t h=0;
-            if(action=="crc32")h=trgCrc32(source);else if(action=="fnv1a"){h=2166136261u;for(unsigned char c:source){h^=c;h*=16777619u;}}else{reportError(i+1,"use crc32 or fnv1a",action);continue;}
+            if(action=="crc32")h=axolotlCrc32(source);else if(action=="fnv1a"){h=2166136261u;for(unsigned char c:source){h^=c;h*=16777619u;}}else{reportError(i+1,"use crc32 or fnv1a",action);continue;}
             variables[tokens[3]]=static_cast<double>(h);types[tokens[3]]="num";continue;
         }
         if (cmd == "regex") {
@@ -13688,10 +13688,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 minimum >= static_cast<double>(std::numeric_limits<int>::min()) &&
                 maximum <= static_cast<double>(std::numeric_limits<int>::max())) {
                 std::uniform_int_distribution<int> distribution(static_cast<int>(minimum), static_cast<int>(maximum));
-                variables[tokens[resultIndex]] = static_cast<double>(distribution(trgRandomEngine));
+                variables[tokens[resultIndex]] = static_cast<double>(distribution(axolotlRandomEngine));
             } else {
                 std::uniform_real_distribution<double> distribution(minimum, maximum);
-                variables[tokens[resultIndex]] = distribution(trgRandomEngine);
+                variables[tokens[resultIndex]] = distribution(axolotlRandomEngine);
             }
             types[tokens[resultIndex]] = "num";
             continue;
@@ -13817,20 +13817,20 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             if (tokens.size() < 2) { reportError(i + 1, "use engine create|destroy|box|sphere|velocity|position|step"); continue; }
             const std::string action = lower(tokens[1]);
             if (action == "create") {
-                trg_engine_config config = trg_engine_default_config();
+                axolotl_engine_config config = axolotl_engine_default_config();
                 if (tokens.size() == 5) {
                     double gx=0,gy=0,gz=0;
                     if (!parseNumber(valueFor(tokens[2], variables), gx) || !parseNumber(valueFor(tokens[3], variables), gy) || !parseNumber(valueFor(tokens[4], variables), gz)) { reportError(i + 1, "use engine create [GRAVITY_X GRAVITY_Y GRAVITY_Z]"); continue; }
                     config.gravity={static_cast<float>(gx),static_cast<float>(gy),static_cast<float>(gz)};
                 } else if (tokens.size() != 2) { reportError(i + 1, "use engine create [GRAVITY_X GRAVITY_Y GRAVITY_Z]"); continue; }
-                if (nativeTrgEngine) trg_engine_destroy(nativeTrgEngine);
-                nativeTrgEngine = trg_engine_create(&config); nativeTrgBodies.clear();
+                if (nativeTrgEngine) axolotl_engine_destroy(nativeTrgEngine);
+                nativeTrgEngine = axolotl_engine_create(&config); nativeTrgBodies.clear();
                 if (!nativeTrgEngine) reportError(i + 1, "could not create native engine"); else appendOutput("Axolotl engine created (fixed 60 Hz simulation).\r\n");
                 continue;
             }
             if (action == "destroy") {
                 if (tokens.size() != 2) { reportError(i + 1, "use engine destroy"); continue; }
-                if (nativeTrgEngine) trg_engine_destroy(nativeTrgEngine); nativeTrgEngine = nullptr; nativeTrgBodies.clear(); continue;
+                if (nativeTrgEngine) axolotl_engine_destroy(nativeTrgEngine); nativeTrgEngine = nullptr; nativeTrgBodies.clear(); continue;
             }
             if (action == "box" || action == "sphere") {
                 const bool box = action == "box"; const std::size_t expected = box ? 10 : 8;
@@ -13839,27 +13839,27 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 for (std::size_t n=0; n<count; ++n) valid = valid && parseNumber(valueFor(tokens[n+3], variables), v[n]);
                 const double mass = v[count-1];
                 if (!valid || mass < 0 || (box && (v[3] <= 0 || v[4] <= 0 || v[5] <= 0)) || (!box && v[3] <= 0)) { reportError(i + 1, "engine body dimensions and mass are invalid"); continue; }
-                trg_vec3 position{static_cast<float>(v[0]),static_cast<float>(v[1]),static_cast<float>(v[2])};
-                trg_vec3 dimensions = box ? trg_vec3{static_cast<float>(v[3]),static_cast<float>(v[4]),static_cast<float>(v[5])} : trg_vec3{static_cast<float>(v[3]),0,0};
-                const uint32_t id=trg_engine_add_body(nativeTrgEngine,box?TRG_ENGINE_BOX:TRG_ENGINE_SPHERE,position,dimensions,static_cast<float>(mass),mass==0);
+                axolotl_vec3 position{static_cast<float>(v[0]),static_cast<float>(v[1]),static_cast<float>(v[2])};
+                axolotl_vec3 dimensions = box ? axolotl_vec3{static_cast<float>(v[3]),static_cast<float>(v[4]),static_cast<float>(v[5])} : axolotl_vec3{static_cast<float>(v[3]),0,0};
+                const uint32_t id=axolotl_engine_add_body(nativeTrgEngine,box?AXOLOTL_ENGINE_BOX:AXOLOTL_ENGINE_SPHERE,position,dimensions,static_cast<float>(mass),mass==0);
                 if (!id) { reportError(i + 1, "native engine rejected body; dynamic bodies need mass greater than zero"); continue; }
                 nativeTrgBodies[tokens[2]]=id; continue;
             }
             if (action == "velocity") {
                 if (!nativeTrgEngine || tokens.size()!=6 || !nativeTrgBodies.count(tokens[2])) { reportError(i + 1, "use engine velocity NAME VX VY VZ"); continue; }
                 double x=0,y=0,z=0;
-                if (!parseNumber(valueFor(tokens[3],variables),x)||!parseNumber(valueFor(tokens[4],variables),y)||!parseNumber(valueFor(tokens[5],variables),z)||!trg_engine_set_velocity(nativeTrgEngine,nativeTrgBodies[tokens[2]],{static_cast<float>(x),static_cast<float>(y),static_cast<float>(z)})) reportError(i + 1, "could not set engine body velocity", tokens[2]);
+                if (!parseNumber(valueFor(tokens[3],variables),x)||!parseNumber(valueFor(tokens[4],variables),y)||!parseNumber(valueFor(tokens[5],variables),z)||!axolotl_engine_set_velocity(nativeTrgEngine,nativeTrgBodies[tokens[2]],{static_cast<float>(x),static_cast<float>(y),static_cast<float>(z)})) reportError(i + 1, "could not set engine body velocity", tokens[2]);
                 continue;
             }
             if (action == "position") {
                 if (!nativeTrgEngine || tokens.size()!=6 || !nativeTrgBodies.count(tokens[2]) || !validName(tokens[3]) || !validName(tokens[4]) || !validName(tokens[5])) { reportError(i + 1, "use engine position NAME X_RESULT Y_RESULT Z_RESULT"); continue; }
-                trg_vec3 p{}; if (!trg_engine_get_position(nativeTrgEngine,nativeTrgBodies[tokens[2]],&p)) { reportError(i + 1, "could not read engine body position",tokens[2]); continue; }
+                axolotl_vec3 p{}; if (!axolotl_engine_get_position(nativeTrgEngine,nativeTrgBodies[tokens[2]],&p)) { reportError(i + 1, "could not read engine body position",tokens[2]); continue; }
                 variables[tokens[3]]=static_cast<double>(p.x);types[tokens[3]]="num"; variables[tokens[4]]=static_cast<double>(p.y);types[tokens[4]]="num"; variables[tokens[5]]=static_cast<double>(p.z);types[tokens[5]]="num"; continue;
             }
             if (action == "step") {
                 if (!nativeTrgEngine || (tokens.size()!=3 && tokens.size()!=4)) { reportError(i + 1, "use engine step SECONDS [STEPS_RESULT]"); continue; }
                 double dt=0;if(!parseNumber(valueFor(tokens[2],variables),dt)||dt<0||dt>10){reportError(i+1,"engine step duration must be 0..10 seconds");continue;}
-                const uint32_t steps=trg_engine_step(nativeTrgEngine,dt); if(tokens.size()==4){variables[tokens[3]]=static_cast<double>(steps);types[tokens[3]]="num";} continue;
+                const uint32_t steps=axolotl_engine_step(nativeTrgEngine,dt); if(tokens.size()==4){variables[tokens[3]]=static_cast<double>(steps);types[tokens[3]]="num";} continue;
             }
             reportError(i + 1, "unknown engine command", action); continue;
         }
@@ -13872,10 +13872,10 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (tokens.size() != 2) { reportError(i + 1, "use game walls"); continue; }
                 struct Edge { const char* name; double x,y,w,h; };
                 static const Edge edges[] = {
-                    {"trg_game_wall_left",0,0,1,100},
-                    {"trg_game_wall_right",99,0,1,100},
-                    {"trg_game_wall_bottom",0,0,100,1},
-                    {"trg_game_wall_top",0,99,100,1}
+                    {"axolotl_game_wall_left",0,0,1,100},
+                    {"axolotl_game_wall_right",99,0,1,100},
+                    {"axolotl_game_wall_bottom",0,0,100,1},
+                    {"axolotl_game_wall_top",0,99,100,1}
                 };
                 bool valid = true;
                 for (const Edge& edge : edges) {
@@ -14465,8 +14465,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const VariableList inputItems = *sourceItems;
             VariableList outputItems;
             outputItems.reserve(inputItems.size());
-            const std::string itemName = "__trg_map_item";
-            const std::string resultName = "__trg_map_result";
+            const std::string itemName = "__axolotl_map_item";
+            const std::string resultName = "__axolotl_map_result";
             const auto itemSaved = variables.find(itemName);
             const bool hadItem = itemSaved != variables.end();
             VariableValue oldItem;
@@ -14901,7 +14901,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (uninitialize) CoUninitialize();
             } else reportError(i+1,"unknown accessibility action",operation);
 #elif defined(__ANDROID__)
-            if (operation == "settings" && tokens.size()==2) trgStudioActionAndroid("android:accessibility_settings||");
+            if (operation == "settings" && tokens.size()==2) axolotlStudioActionAndroid("android:accessibility_settings||");
             else if ((operation=="click" || operation=="set_text") && tokens.size()==3) {
                 const std::string value=valueFor(tokens[2],variables);
                 static const char hex[]="0123456789ABCDEF";
@@ -14910,9 +14910,9 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     if((ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||(ch>='0'&&ch<='9')||ch=='-'||ch=='_'||ch=='.'||ch=='~') encoded.push_back(static_cast<char>(ch));
                     else { encoded.push_back('%'); encoded.push_back(hex[ch>>4]); encoded.push_back(hex[ch&15]); }
                 }
-                trgStudioActionAndroid("android:accessibility_"+operation+"|"+encoded+"|");
+                axolotlStudioActionAndroid("android:accessibility_"+operation+"|"+encoded+"|");
             } else if ((operation=="back" || operation=="home" || operation=="notifications" || operation=="quick_settings") && tokens.size()==2)
-                trgStudioActionAndroid("android:global_action|"+operation+"|");
+                axolotlStudioActionAndroid("android:global_action|"+operation+"|");
             else reportError(i+1,"use accessibility settings|click TEXT|set_text VALUE|back|home");
 #else
             reportError(i+1,"accessibility APIs are not available on this platform");
@@ -15159,49 +15159,49 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             const std::string action = lower(tokens[1]);
             if (action == "save") {
-                if (tokens.size() > 3 || !trgAudioProject.hasAudio()) {
+                if (tokens.size() > 3 || !axolotlAudioProject.hasAudio()) {
                     reportError(i + 1, "use sound save [NAME] after adding audio events");
                 } else {
-                    const std::string name = tokens.size() == 3 ? valueFor(tokens[2], variables) : trgActiveSound;
+                    const std::string name = tokens.size() == 3 ? valueFor(tokens[2], variables) : axolotlActiveSound;
                     if (name.empty()) reportError(i + 1, "start a sound with sound NAME or provide a name");
                     else {
-                        trgSounds[name] = trgAudioProject;
-                        trgActiveSound = name;
-                        trgSoundRecording = false;
+                        axolotlSounds[name] = axolotlAudioProject;
+                        axolotlActiveSound = name;
+                        axolotlSoundRecording = false;
                         appendOutput("Saved sound: " + name + "\r\n");
                     }
                 }
             } else if (action == "play") {
                 if (tokens.size() != 3) { reportError(i + 1, "use sound play NAME"); continue; }
                 const std::string name = valueFor(tokens[2], variables);
-                const auto found = trgSounds.find(name);
-                if (found == trgSounds.end()) reportError(i + 1, "unknown sound variable", tokens[2]);
+                const auto found = axolotlSounds.find(name);
+                if (found == axolotlSounds.end()) reportError(i + 1, "unknown sound variable", tokens[2]);
                 else {
                     std::string audioError;
-                    trgAudioExplicitPlayback = true;
+                    axolotlAudioExplicitPlayback = true;
                     if (!playTrgAudioProject(found->second, audioError)) reportError(i + 1, audioError);
                 }
             } else if (action == "use") {
                 if (tokens.size() != 3) { reportError(i + 1, "use sound use NAME"); continue; }
                 const std::string name = valueFor(tokens[2], variables);
-                const auto found = trgSounds.find(name);
-                if (found == trgSounds.end()) reportError(i + 1, "unknown sound variable", tokens[2]);
-                else { trgAudioProject = found->second; trgActiveSound = name; trgSoundRecording = true; trgSoundModeUsed = true; }
+                const auto found = axolotlSounds.find(name);
+                if (found == axolotlSounds.end()) reportError(i + 1, "unknown sound variable", tokens[2]);
+                else { axolotlAudioProject = found->second; axolotlActiveSound = name; axolotlSoundRecording = true; axolotlSoundModeUsed = true; }
             } else if (action == "list") {
                 if (tokens.size() != 2) { reportError(i + 1, "use sound list"); continue; }
                 std::string names;
-                for (const auto& entry : trgSounds) { if (!names.empty()) names += ", "; names += entry.first; }
+                for (const auto& entry : axolotlSounds) { if (!names.empty()) names += ", "; names += entry.first; }
                 appendOutput("Sounds: " + (names.empty() ? std::string("(none)") : names) + "\r\n");
             } else if (action == "clear" || action == "delete") {
                 if (tokens.size() != 3) { reportError(i + 1, "use sound clear NAME"); continue; }
                 const std::string name = valueFor(tokens[2], variables);
-                if (!trgSounds.erase(name)) reportError(i + 1, "unknown sound variable", tokens[2]);
+                if (!axolotlSounds.erase(name)) reportError(i + 1, "unknown sound variable", tokens[2]);
                 else appendOutput("Deleted sound: " + name + "\r\n");
             } else {
                 if (tokens.size() != 2) { reportError(i + 1, "use sound NAME to begin a sound variable"); continue; }
                 const std::string name = valueFor(tokens[1], variables);
                 if (name.empty()) { reportError(i + 1, "sound name cannot be empty"); continue; }
-                trgActiveSound = name; trgAudioProject.reset(); trgSoundRecording = true; trgSoundModeUsed = true; trgSounds.erase(name);
+                axolotlActiveSound = name; axolotlAudioProject.reset(); axolotlSoundRecording = true; axolotlSoundModeUsed = true; axolotlSounds.erase(name);
             }
             continue;
         }
@@ -15287,36 +15287,36 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             };
             if (action == "bpm" || action == "tempo") {
                 double bpm = 0;
-                if (tokens.size() != 3 || !numericArg(2, 0, bpm) || !trgAudioProject.setTempo(bpm))
+                if (tokens.size() != 3 || !numericArg(2, 0, bpm) || !axolotlAudioProject.setTempo(bpm))
                     reportError(i + 1, "use audio bpm 30..300");
             } else if (action == "wave") {
-                if (tokens.size() != 3 || !trgAudioProject.setWaveform(valueFor(tokens[2], variables)))
+                if (tokens.size() != 3 || !axolotlAudioProject.setWaveform(valueFor(tokens[2], variables)))
                     reportError(i + 1, "use audio wave sine|square|triangle|saw|noise");
             } else if (action == "volume") {
                 double volume = 0;
-                if (tokens.size() != 3 || !numericArg(2, 0, volume) || !trgAudioProject.setVolume(volume))
+                if (tokens.size() != 3 || !numericArg(2, 0, volume) || !axolotlAudioProject.setVolume(volume))
                     reportError(i + 1, "use audio volume 0..1");
             } else if (action == "tone") {
                 double frequency = 0, beats = 1, volume = -1;
                 if (tokens.size() < 3 || tokens.size() > 5 ||
                     !numericArg(2, 0, frequency) || !numericArg(3, 1, beats) ||
-                    !numericArg(4, -1, volume) || !trgAudioProject.addTone(frequency, beats, volume))
+                    !numericArg(4, -1, volume) || !axolotlAudioProject.addTone(frequency, beats, volume))
                     reportError(i + 1, "use audio tone FREQUENCY_HZ [BEATS] [VOLUME]");
             } else if (action == "note") {
                 double beats = 1, volume = -1;
                 if (tokens.size() < 3 || tokens.size() > 5 ||
                     !numericArg(3, 1, beats) || !numericArg(4, -1, volume) ||
-                    !trgAudioProject.addNote(valueFor(tokens[2], variables), beats, volume))
+                    !axolotlAudioProject.addNote(valueFor(tokens[2], variables), beats, volume))
                     reportError(i + 1, "use audio note C4 [BEATS] [VOLUME]");
             } else if (action == "chord") {
                 double beats = 1, volume = -1;
                 if (tokens.size() < 3 || tokens.size() > 5 ||
                     !numericArg(3, 1, beats) || !numericArg(4, -1, volume) ||
-                    !trgAudioProject.addChord(valueFor(tokens[2], variables), beats, volume))
+                    !axolotlAudioProject.addChord(valueFor(tokens[2], variables), beats, volume))
                     reportError(i + 1, "use audio chord C4,E4,G4 [BEATS] [VOLUME]");
             } else if (action == "rest" || action == "step") {
                 double beats = 1;
-                if (tokens.size() > 3 || !numericArg(2, 1, beats) || !trgAudioProject.rest(beats))
+                if (tokens.size() > 3 || !numericArg(2, 1, beats) || !axolotlAudioProject.rest(beats))
                     reportError(i + 1, "use audio rest|step [BEATS]");
             } else if (action == "drum" || action == "kick" || action == "snare" || action == "hat") {
                 const std::string drum = action == "drum" ? (tokens.size() > 2 ? lower(valueFor(tokens[2], variables)) : "") : action;
@@ -15324,7 +15324,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 double volume = -1;
                 if ((action == "drum" && (tokens.size() < 3 || tokens.size() > 4)) ||
                     (action != "drum" && tokens.size() > 3) ||
-                    !numericArg(volumeAt, -1, volume) || !trgAudioProject.addDrum(drum, volume))
+                    !numericArg(volumeAt, -1, volume) || !axolotlAudioProject.addDrum(drum, volume))
                     reportError(i + 1, "use audio drum kick|snare|hat [VOLUME]");
             } else if (action == "render" || action == "export") {
                 if (tokens.size() != 3) { reportError(i + 1, "use audio render FILE.wav"); continue; }
@@ -15332,23 +15332,23 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 const std::filesystem::path outputPath = projectFilePath(valueFor(tokens[2], variables), pathValid);
                 if (!pathValid) { reportError(i + 1, "audio output must stay inside the Axolotl project folder", tokens[2]); continue; }
                 std::string audioError;
-                if (!trgAudioProject.renderWav(outputPath.u8string(), audioError)) reportError(i + 1, audioError, tokens[2]);
+                if (!axolotlAudioProject.renderWav(outputPath.u8string(), audioError)) reportError(i + 1, audioError, tokens[2]);
                 else appendOutput("Audio rendered: " + outputPath.filename().u8string() + "\r\n");
             } else if (action == "play") {
                 if (tokens.size() != 2) { reportError(i + 1, "use audio play"); continue; }
                 std::string audioError;
-                trgAudioExplicitPlayback = true;
-                if (!playTrgAudioProject(trgAudioProject, audioError)) reportError(i + 1, audioError);
+                axolotlAudioExplicitPlayback = true;
+                if (!playTrgAudioProject(axolotlAudioProject, audioError)) reportError(i + 1, audioError);
             } else if (action == "clear") {
                 if (tokens.size() != 2) reportError(i + 1, "use audio clear");
-                else trgAudioProject.clear();
+                else axolotlAudioProject.clear();
             } else if (action == "info") {
-                appendOutput("Audio: " + numberString(trgAudioProject.tempo()) + " BPM, " +
-                    numberString(trgAudioProject.volume()) + " master volume, 44100 Hz stereo real-time PCM.\r\n");
+                appendOutput("Audio: " + numberString(axolotlAudioProject.tempo()) + " BPM, " +
+                    numberString(axolotlAudioProject.volume()) + " master volume, 44100 Hz stereo real-time PCM.\r\n");
             } else {
                 reportError(i + 1, "unknown audio command", tokens[1]);
             }
-            if (trgSoundRecording && !trgActiveSound.empty()) trgSounds[trgActiveSound] = trgAudioProject;
+            if (axolotlSoundRecording && !axolotlActiveSound.empty()) axolotlSounds[axolotlActiveSound] = axolotlAudioProject;
             continue;
         }
 
@@ -15361,7 +15361,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
 #ifdef __ANDROID__
-            trgStudioActionAndroid("media:" + cmd + ":" + mediaPath.u8string());
+            axolotlStudioActionAndroid("media:" + cmd + ":" + mediaPath.u8string());
 #elif defined(_WIN32)
             const std::wstring widePath = mediaPath.wstring();
             const HINSTANCE result = ShellExecuteW(mainWindow, L"open", widePath.c_str(), nullptr,
@@ -15379,33 +15379,33 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             std::string title; for(std::size_t n=1;n<tokens.size();++n){if(n>1)title+=' ';title+=valueFor(tokens[n],variables);}
             const std::string safeTitle=htmlEscape(title); webRowOpen=false;
             webPageHtml="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><meta name=\"color-scheme\" content=\"dark light\"><title>"+safeTitle+"</title><style>";
-            webPageHtml += R"TRG(
-:root{color-scheme:dark;--trg-bg:#0b0b12;--trg-panel:#151522;--trg-panel-2:#1d1b2b;--trg-text:#f6f3ff;--trg-muted:#aaa4bd;--trg-accent:#9b72ff;--trg-accent-2:#6f4bd8;--trg-border:rgba(255,255,255,.11);--trg-radius:18px;--trg-shadow:0 18px 55px rgba(0,0,0,.28)}
+            webPageHtml += R"Axolotl(
+:root{color-scheme:dark;--axolotl-bg:#0b0b12;--axolotl-panel:#151522;--axolotl-panel-2:#1d1b2b;--axolotl-text:#f6f3ff;--axolotl-muted:#aaa4bd;--axolotl-accent:#9b72ff;--axolotl-accent-2:#6f4bd8;--axolotl-border:rgba(255,255,255,.11);--axolotl-radius:18px;--axolotl-shadow:0 18px 55px rgba(0,0,0,.28)}
 *{box-sizing:border-box}html{min-height:100%;scroll-behavior:smooth}
-body{margin:0;min-height:100vh;padding:clamp(18px,4vw,56px);font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 15% 0%,rgba(111,75,216,.22),transparent 42%),var(--trg-bg);color:var(--trg-text);-webkit-font-smoothing:antialiased}
+body{margin:0;min-height:100vh;padding:clamp(18px,4vw,56px);font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 15% 0%,rgba(111,75,216,.22),transparent 42%),var(--axolotl-bg);color:var(--axolotl-text);-webkit-font-smoothing:antialiased}
 .trg-page{width:min(100%,1040px);margin:0 auto}.trg-hero{padding:clamp(20px,5vw,56px) 0 30px}
-.trg-eyebrow{margin:0 0 10px;color:var(--trg-accent);font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+.trg-eyebrow{margin:0 0 10px;color:var(--axolotl-accent);font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
 h1,h2,h3{line-height:1.15;letter-spacing:-.035em}h1{font-size:clamp(34px,7vw,64px);margin:0 0 16px;font-weight:800}h2{font-size:clamp(24px,4vw,34px);margin:28px 0 12px}
-p{color:var(--trg-muted);margin:0 0 18px}
-button,.trg-button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:11px 20px;border:1px solid transparent;border-radius:12px;background:linear-gradient(135deg,var(--trg-accent),var(--trg-accent-2));color:#fff;font:700 15px system-ui;cursor:pointer;box-shadow:0 8px 24px rgba(111,75,216,.24);transition:transform .18s ease,filter .18s ease}
+p{color:var(--axolotl-muted);margin:0 0 18px}
+button,.trg-button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:11px 20px;border:1px solid transparent;border-radius:12px;background:linear-gradient(135deg,var(--axolotl-accent),var(--axolotl-accent-2));color:#fff;font:700 15px system-ui;cursor:pointer;box-shadow:0 8px 24px rgba(111,75,216,.24);transition:transform .18s ease,filter .18s ease}
 button:hover,.trg-button:hover{transform:translateY(-2px);filter:brightness(1.1)}a{color:#c3aaff;text-decoration:none}a:hover{text-decoration:underline}:focus-visible{outline:3px solid #c3aaff;outline-offset:3px}
-.trg-card{min-width:0;padding:clamp(18px,3vw,28px);margin:0;border:1px solid var(--trg-border);border-radius:var(--trg-radius);background:linear-gradient(145deg,var(--trg-panel-2),var(--trg-panel));box-shadow:var(--trg-shadow)}
+.trg-card{min-width:0;padding:clamp(18px,3vw,28px);margin:0;border:1px solid var(--axolotl-border);border-radius:var(--axolotl-radius);background:linear-gradient(145deg,var(--axolotl-panel-2),var(--axolotl-panel));box-shadow:var(--axolotl-shadow)}
 .trg-card h3{margin:0 0 9px;font-size:21px}.trg-card p{margin:0}
-.trg-row{display:grid;grid-template-columns:repeat(var(--trg-cols,2),minmax(0,1fr));gap:18px;margin:18px 0}
-.trg-badge{display:inline-flex;padding:5px 11px;border:1px solid var(--trg-border);border-radius:999px;background:rgba(155,114,255,.12);color:#d5c5ff;font-size:12px;font-weight:750}
-.trg-link{display:inline-flex;gap:7px;padding:8px 0;font-weight:700}.trg-divider{height:1px;border:0;margin:28px 0;background:var(--trg-border)}
-.trg-input{display:grid;gap:7px;margin:16px 0;color:var(--trg-muted);font-size:14px;font-weight:650}.trg-input input{width:100%;min-height:46px;padding:11px 14px;border:1px solid var(--trg-border);border-radius:11px;background:var(--trg-panel);color:var(--trg-text);font:inherit}
-.trg-note{padding:16px 18px;margin:18px 0;border:1px solid var(--trg-border);border-left:4px solid var(--trg-accent);border-radius:12px;background:var(--trg-panel);color:var(--trg-text)}
-.trg-quote{margin:22px 0;padding:8px 0 8px 20px;border-left:3px solid var(--trg-accent);font-size:20px;font-weight:650;color:var(--trg-text)}
-.trg-progress{height:10px;overflow:hidden;border-radius:99px;background:var(--trg-panel-2);margin:12px 0 20px}.trg-progress span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--trg-accent),var(--trg-accent-2))}
-.trg-footer{margin-top:48px;padding-top:22px;border-top:1px solid var(--trg-border);color:var(--trg-muted);font-size:14px}
-.trg-hero-block{padding:28px;margin:18px 0;border-radius:24px;background:linear-gradient(125deg,rgba(155,114,255,.2),rgba(111,75,216,.04));border:1px solid var(--trg-border)}
-.trg-nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0 24px;border-bottom:1px solid var(--trg-border);margin-bottom:20px}
+.trg-row{display:grid;grid-template-columns:repeat(var(--axolotl-cols,2),minmax(0,1fr));gap:18px;margin:18px 0}
+.trg-badge{display:inline-flex;padding:5px 11px;border:1px solid var(--axolotl-border);border-radius:999px;background:rgba(155,114,255,.12);color:#d5c5ff;font-size:12px;font-weight:750}
+.trg-link{display:inline-flex;gap:7px;padding:8px 0;font-weight:700}.trg-divider{height:1px;border:0;margin:28px 0;background:var(--axolotl-border)}
+.trg-input{display:grid;gap:7px;margin:16px 0;color:var(--axolotl-muted);font-size:14px;font-weight:650}.trg-input input{width:100%;min-height:46px;padding:11px 14px;border:1px solid var(--axolotl-border);border-radius:11px;background:var(--axolotl-panel);color:var(--axolotl-text);font:inherit}
+.trg-note{padding:16px 18px;margin:18px 0;border:1px solid var(--axolotl-border);border-left:4px solid var(--axolotl-accent);border-radius:12px;background:var(--axolotl-panel);color:var(--axolotl-text)}
+.trg-quote{margin:22px 0;padding:8px 0 8px 20px;border-left:3px solid var(--axolotl-accent);font-size:20px;font-weight:650;color:var(--axolotl-text)}
+.trg-progress{height:10px;overflow:hidden;border-radius:99px;background:var(--axolotl-panel-2);margin:12px 0 20px}.trg-progress span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--axolotl-accent),var(--axolotl-accent-2))}
+.trg-footer{margin-top:48px;padding-top:22px;border-top:1px solid var(--axolotl-border);color:var(--axolotl-muted);font-size:14px}
+.trg-hero-block{padding:28px;margin:18px 0;border-radius:24px;background:linear-gradient(125deg,rgba(155,114,255,.2),rgba(111,75,216,.04));border:1px solid var(--axolotl-border)}
+.trg-nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0 24px;border-bottom:1px solid var(--axolotl-border);margin-bottom:20px}
 img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18px 0}
 @media(max-width:680px){.trg-row{grid-template-columns:1fr}body{padding:18px}.trg-hero{padding-top:22px}button{width:100%}.trg-nav{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
-)TRG";
-            webPageHtml+="</style></head><body><main class=\"trg-page\"><header class=\"trg-hero\"><p class=\"trg-eyebrow\">TRG WEB</p><h1>"+safeTitle+"</h1></header>"; continue;
+)Axolotl";
+            webPageHtml+="</style></head><body><main class=\"axolotl-page\"><header class=\"axolotl-hero\"><p class=\"axolotl-eyebrow\">Axolotl WEB</p><h1>"+safeTitle+"</h1></header>"; continue;
         }
 
         if (cmd == "web_text" || cmd == "web_heading") {
@@ -15419,51 +15419,51 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         if (cmd == "web_theme") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use theme dark|light");continue;}
             const std::string theme=lower(valueFor(tokens[1],variables));
-            const std::string css=theme=="dark"?":root{color-scheme:dark;--trg-bg:#0b0b12;--trg-panel:#151522;--trg-panel-2:#1d1b2b;--trg-text:#f6f3ff;--trg-muted:#aaa4bd;--trg-accent:#9b72ff;--trg-accent-2:#6f4bd8;--trg-border:rgba(255,255,255,.11)}":theme=="light"?":root{color-scheme:light;--trg-bg:#f5f3fb;--trg-panel:#fff;--trg-panel-2:#fff;--trg-text:#211b31;--trg-muted:#655d75;--trg-accent:#7043be;--trg-accent-2:#56319e;--trg-border:rgba(35,24,55,.14);--trg-shadow:0 16px 42px rgba(40,25,70,.10)}":"";
+            const std::string css=theme=="dark"?":root{color-scheme:dark;--axolotl-bg:#0b0b12;--axolotl-panel:#151522;--axolotl-panel-2:#1d1b2b;--axolotl-text:#f6f3ff;--axolotl-muted:#aaa4bd;--axolotl-accent:#9b72ff;--axolotl-accent-2:#6f4bd8;--axolotl-border:rgba(255,255,255,.11)}":theme=="light"?":root{color-scheme:light;--axolotl-bg:#f5f3fb;--axolotl-panel:#fff;--axolotl-panel-2:#fff;--axolotl-text:#211b31;--axolotl-muted:#655d75;--axolotl-accent:#7043be;--axolotl-accent-2:#56319e;--axolotl-border:rgba(35,24,55,.14);--axolotl-shadow:0 16px 42px rgba(40,25,70,.10)}":"";
             if(css.empty()){reportError(i+1,"theme must be dark or light",theme);continue;}const auto at=webPageHtml.find("</style>");if(at!=std::string::npos)webPageHtml.insert(at,css);continue;
         }
         if (cmd == "web_grid") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use row [1-4]");continue;}
             double cols=0;if(!parseNumber(valueFor(tokens[1],variables),cols)||cols<1||cols>4||std::floor(cols)!=cols){reportError(i+1,"row columns must be 1 to 4");continue;}
-            if(webRowOpen)webPageHtml+="</div>";webPageHtml+="<div class=\"trg-row\" style=\"--trg-cols:"+std::to_string(static_cast<int>(cols))+"\">";webRowOpen=true;continue;
+            if(webRowOpen)webPageHtml+="</div>";webPageHtml+="<div class=\"axolotl-row\" style=\"--axolotl-cols:"+std::to_string(static_cast<int>(cols))+"\">";webRowOpen=true;continue;
         }
         if (cmd == "web_grid_end") {if(!webEnabled||webPageHtml.empty()||!webRowOpen){reportError(i+1,"endrow needs an open row");continue;}webPageHtml+="</div>";webRowOpen=false;continue;}
         if (cmd == "web_card") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()<2){reportError(i+1,"use card TITLE [TEXT]");continue;}
             const std::string title=htmlEscape(valueFor(tokens[1],variables));std::string body;for(std::size_t n=2;n<tokens.size();++n){if(!body.empty())body+=' ';body+=valueFor(tokens[n],variables);}
-            webPageHtml+="<article class=\"trg-card\"><h3>"+title+"</h3>";if(!body.empty())webPageHtml+="<p>"+htmlEscape(body)+"</p>";webPageHtml+="</article>";continue;
+            webPageHtml+="<article class=\"axolotl-card\"><h3>"+title+"</h3>";if(!body.empty())webPageHtml+="<p>"+htmlEscape(body)+"</p>";webPageHtml+="</article>";continue;
         }
         if (cmd == "web_badge" || cmd == "web_note" || cmd == "web_quote" || cmd == "web_bullet" || cmd == "web_footer" || cmd == "web_hero" || cmd == "web_section") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()<2){reportError(i+1,"component needs text");continue;}
             std::string value;for(std::size_t n=1;n<tokens.size();++n){if(n>1)value+=' ';value+=valueFor(tokens[n],variables);}const std::string safe=htmlEscape(value);
-            if(cmd=="web_badge")webPageHtml+="<span class=\"trg-badge\">"+safe+"</span> ";
-            else if(cmd=="web_note")webPageHtml+="<aside class=\"trg-note\">"+safe+"</aside>";
-            else if(cmd=="web_quote")webPageHtml+="<blockquote class=\"trg-quote\">"+safe+"</blockquote>";
+            if(cmd=="web_badge")webPageHtml+="<span class=\"axolotl-badge\">"+safe+"</span> ";
+            else if(cmd=="web_note")webPageHtml+="<aside class=\"axolotl-note\">"+safe+"</aside>";
+            else if(cmd=="web_quote")webPageHtml+="<blockquote class=\"axolotl-quote\">"+safe+"</blockquote>";
             else if(cmd=="web_bullet")webPageHtml+="<p>• "+safe+"</p>";
-            else if(cmd=="web_footer")webPageHtml+="<footer class=\"trg-footer\">"+safe+"</footer>";
-            else if(cmd=="web_hero")webPageHtml+="<section class=\"trg-hero-block\"><h2>"+safe+"</h2></section>";
+            else if(cmd=="web_footer")webPageHtml+="<footer class=\"axolotl-footer\">"+safe+"</footer>";
+            else if(cmd=="web_hero")webPageHtml+="<section class=\"axolotl-hero-block\"><h2>"+safe+"</h2></section>";
             else webPageHtml+="<h2>"+safe+"</h2>";continue;
         }
         if (cmd == "web_navbar") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=3){reportError(i+1,"use navbar LABEL URL");continue;}
             const std::string label=htmlEscape(valueFor(tokens[1],variables));const std::string url=valueFor(tokens[2],variables);const std::string low=lower(url);
             if(!(low.rfind("https://",0)==0||low.rfind("http://",0)==0||(!url.empty()&&url.front()=='#')||(!url.empty()&&url.front()=='/'))||url.find_first_of("\\\"\r\n\\t")!=std::string::npos){reportError(i+1,"invalid navbar URL");continue;}
-            webPageHtml+="<nav class=\"trg-nav\"><strong>"+label+"</strong><a href=\""+htmlEscape(url)+"\">"+label+" ↗</a></nav>";continue;
+            webPageHtml+="<nav class=\"axolotl-nav\"><strong>"+label+"</strong><a href=\""+htmlEscape(url)+"\">"+label+" ↗</a></nav>";continue;
         }
         if (cmd == "web_link") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=3){reportError(i+1,"use link LABEL URL");continue;}
             const std::string label=htmlEscape(valueFor(tokens[1],variables));const std::string url=valueFor(tokens[2],variables);const std::string low=lower(url);
             const bool safe=low.rfind("https://",0)==0||low.rfind("http://",0)==0||low.rfind("mailto:",0)==0||(!url.empty()&&(url.front()=='#'||url.front()=='/'));
             if(!safe||url.find_first_of("\\\"\r\n\\t")!=std::string::npos){reportError(i+1,"invalid link URL");continue;}
-            webPageHtml+="<a class=\"trg-link\" href=\""+htmlEscape(url)+"\" rel=\"noopener noreferrer\">"+label+" ↗</a> ";continue;
+            webPageHtml+="<a class=\"axolotl-link\" href=\""+htmlEscape(url)+"\" rel=\"noopener noreferrer\">"+label+" ↗</a> ";continue;
         }
         if (cmd == "web_input") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()<3){reportError(i+1,"use input NAME PLACEHOLDER");continue;}
             const std::string name=valueFor(tokens[1],variables),placeholder=valueFor(tokens[2],variables);
             if(name.empty()||name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")!=std::string::npos){reportError(i+1,"invalid input name",name);continue;}
-            webPageHtml+="<label class=\"trg-input\">"+htmlEscape(name)+"<input name=\""+htmlEscape(name)+"\" placeholder=\""+htmlEscape(placeholder)+"\" autocomplete=\"off\"></label>";continue;
+            webPageHtml+="<label class=\"axolotl-input\">"+htmlEscape(name)+"<input name=\""+htmlEscape(name)+"\" placeholder=\""+htmlEscape(placeholder)+"\" autocomplete=\"off\"></label>";continue;
         }
-        if (cmd == "web_divider") {if(!webEnabled||webPageHtml.empty()){reportError(i+1,"divider needs a page");continue;}webPageHtml+="<hr class=\"trg-divider\">";continue;}
+        if (cmd == "web_divider") {if(!webEnabled||webPageHtml.empty()){reportError(i+1,"divider needs a page");continue;}webPageHtml+="<hr class=\"axolotl-divider\">";continue;}
         if (cmd == "web_spacer") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use spacer HEIGHT");continue;}double h=0;
             if(!parseNumber(valueFor(tokens[1],variables),h)||!std::isfinite(h)||h<0||h>300){reportError(i+1,"spacer height must be 0 to 300");continue;}
@@ -15483,7 +15483,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use background COLOR or accent COLOR");continue;}
             unsigned red=0,green=0,blue=0;const std::string color=valueFor(tokens[1],variables);
             if(!parseColor(color,red,green,blue)){reportError(i+1,"invalid color",color);continue;}
-            const auto at=webPageHtml.find("</style>");if(at!=std::string::npos)webPageHtml.insert(at,cmd=="web_color"?"body{background:"+color+";}":":root{--trg-accent:"+color+";--trg-accent-2:"+color+";}");continue;
+            const auto at=webPageHtml.find("</style>");if(at!=std::string::npos)webPageHtml.insert(at,cmd=="web_color"?"body{background:"+color+";}":":root{--axolotl-accent:"+color+";--axolotl-accent-2:"+color+";}");continue;
         }
         if (cmd == "web_description") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()<2){reportError(i+1,"use description TEXT");continue;}
@@ -15493,7 +15493,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         if (cmd == "web_progress") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use progress PERCENT");continue;}
             double pct=0;if(!parseNumber(valueFor(tokens[1],variables),pct)||!std::isfinite(pct)||pct<0||pct>100){reportError(i+1,"progress must be 0 to 100");continue;}
-            webPageHtml+="<div class=\"trg-progress\" role=\"progressbar\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\""+std::to_string(static_cast<int>(pct))+"\"><span style=\"width:"+std::to_string(pct)+"%\"></span></div>";continue;
+            webPageHtml+="<div class=\"axolotl-progress\" role=\"progressbar\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\""+std::to_string(static_cast<int>(pct))+"\"><span style=\"width:"+std::to_string(pct)+"%\"></span></div>";continue;
         }
         if (cmd == "web_video") {
             if(!webEnabled||webPageHtml.empty()||tokens.size()!=2){reportError(i+1,"use video PROJECT_FILE");continue;}
@@ -15516,7 +15516,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (!webEnabled || webPageHtml.empty() || tokens.size() != 2) { reportError(i + 1, "use web_color COLOR after web_page"); continue; }
             unsigned red = 0, green = 0, blue = 0;
             const std::string color = valueFor(tokens[1], variables);
-            if (!parseColor(color, red, green, blue)) { reportError(i + 1, "invalid TRG Web background color", color); continue; }
+            if (!parseColor(color, red, green, blue)) { reportError(i + 1, "invalid Axolotl Web background color", color); continue; }
             const std::size_t styleEnd = webPageHtml.find("</style>");
             if (styleEnd != std::string::npos) webPageHtml.insert(styleEnd, "body{background:" + color + ";}");
             continue;
@@ -15537,17 +15537,17 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         }
 
         if (cmd == "web_show") {
-            if (!webEnabled || webPageHtml.empty()) { reportError(i + 1, "create a TRG Web page before web_show"); continue; }
+            if (!webEnabled || webPageHtml.empty()) { reportError(i + 1, "create a Axolotl Web page before web_show"); continue; }
             std::string html = webPageHtml;
             if (webRowOpen) { html += "</div>"; webRowOpen = false; }
             html += "</main></body></html>";
 #ifdef __ANDROID__
-            trgStudioActionAndroid("webpage:" + html);
+            axolotlStudioActionAndroid("webpage:" + html);
 #elif defined(_WIN32)
-            const std::filesystem::path previewPath = std::filesystem::temp_directory_path() / "trg_web_preview.html";
+            const std::filesystem::path previewPath = std::filesystem::temp_directory_path() / "axolotl_web_preview.html";
             { std::ofstream previewFile(previewPath, std::ios::binary); previewFile << html; }
             const HINSTANCE opened = ShellExecuteW(mainWindow, L"open", previewPath.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-            if (reinterpret_cast<INT_PTR>(opened) <= 32) reportError(i + 1, "could not open the TRG Web preview");
+            if (reinterpret_cast<INT_PTR>(opened) <= 32) reportError(i + 1, "could not open the Axolotl Web preview");
 #else
             appendOutput("Axolotl Web preview is available in Axolotl Studio.\r\n");
 #endif
@@ -15564,15 +15564,15 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 continue;
             }
 #ifdef __ANDROID__
-            trgStudioActionAndroid("wasm:" + wasmPath.u8string());
+            axolotlStudioActionAndroid("wasm:" + wasmPath.u8string());
 #elif defined(_WIN32)
             std::ifstream moduleFile(wasmPath, std::ios::binary);
             std::ostringstream moduleBytes; moduleBytes << moduleFile.rdbuf();
             const std::string encoded = base64Encode(moduleBytes.str());
-            const std::string html = "<!doctype html><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><body style=\"background:#20202a;color:#fff;font:16px sans-serif;padding:24px\"><h2>TRG WebAssembly</h2><p>" +
+            const std::string html = "<!doctype html><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><body style=\"background:#20202a;color:#fff;font:16px sans-serif;padding:24px\"><h2>Axolotl WebAssembly</h2><p>" +
                 htmlEscape(wasmPath.filename().u8string()) + "</p><pre id=\"status\">Loading module…</pre><script>try{const b=Uint8Array.from(atob('" + encoded +
-                "'),c=>c.charCodeAt(0));WebAssembly.instantiate(b,{env:{}}).then(r=>{window.trgWasm=r.instance;document.getElementById('status').textContent='Module loaded and its start function ran.';}).catch(e=>document.getElementById('status').textContent='Module error: '+e)}catch(e){document.getElementById('status').textContent='Module error: '+e}</script></body>";
-            const auto previewPath = std::filesystem::temp_directory_path() / "trg_wasm_preview.html";
+                "'),c=>c.charCodeAt(0));WebAssembly.instantiate(b,{env:{}}).then(r=>{window.axolotlWasm=r.instance;document.getElementById('status').textContent='Module loaded and its start function ran.';}).catch(e=>document.getElementById('status').textContent='Module error: '+e)}catch(e){document.getElementById('status').textContent='Module error: '+e}</script></body>";
+            const auto previewPath = std::filesystem::temp_directory_path() / "axolotl_wasm_preview.html";
             { std::ofstream previewFile(previewPath, std::ios::binary); previewFile << html; }
             const HINSTANCE opened = ShellExecuteW(mainWindow, L"open", previewPath.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             if (reinterpret_cast<INT_PTR>(opened) <= 32) reportError(i + 1, "could not open the WebAssembly preview");
@@ -15735,7 +15735,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             std::size_t open = 0, close = 0;
             if (!findBlock(program, i, end, open, close, blockIndex)) { reportError(i + 1, "missing block"); continue; }
             if (cmd == "sync") {
-                if (trgSyncTickMode) {
+                if (axolotlSyncTickMode) {
                     // A nested sync runs its children in this tick. The outer
                     // sync already owns the persistent scheduling slots.
                     Flow syncFlow;
@@ -15968,7 +15968,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     // A simple numeric variable is the live counter: the block
                     // sees its current value, then the interpreter subtracts one.
                     // In sync/scheduled ticks, do one iteration per tick.
-                    const std::uint64_t iterationLimit = trgSyncTickMode ? 1 : 100000;
+                    const std::uint64_t iterationLimit = axolotlSyncTickMode ? 1 : 100000;
                     for (std::uint64_t iteration = 0; iteration < iterationLimit; ++iteration) {
                         auto counter = variables.find(countExpression);
                         if (counter == variables.end() || !isNumericValue(counter->second)) {
@@ -16007,7 +16007,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     }
                 } else {
                     const std::uint64_t repeatCount = static_cast<std::uint64_t>(requestedCount);
-                    const std::uint64_t effectiveRepeatCount = trgSyncTickMode
+                    const std::uint64_t effectiveRepeatCount = axolotlSyncTickMode
                         ? std::min<std::uint64_t>(repeatCount, 1) : repeatCount;
                     for (std::uint64_t iteration = 0; iteration < effectiveRepeatCount; ++iteration) {
 #ifdef __ANDROID__
@@ -16166,7 +16166,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 const std::string savedType = hadPreviousType ? previousType->second : "";
                 bool syncItemExecuted = false;
                 for (const auto& item : items) {
-                    if (trgSyncTickMode && syncItemExecuted) break;
+                    if (axolotlSyncTickMode && syncItemExecuted) break;
                     if (!item) continue;
                     syncItemExecuted = true;
                     variables[itemName] = *item;
@@ -16189,7 +16189,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 else types.erase(itemName);
                 if (flow.stopped || flow.returned) return;
             } else if (cmd == "at") {
-                if (trgSyncTickMode) {
+                if (axolotlSyncTickMode) {
                     Flow atFlow;
                     executeBlock(program, open + 1, close, variables, types, defaults,
                                  atFlow, manualMode, uiMode, blockIndex);
@@ -16229,7 +16229,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 task.uiMode = uiMode;
                 everyTasks.push_back(std::move(task));
             } else if (cmd == "every" || cmd == "at") {
-                if (trgSyncTickMode) {
+                if (axolotlSyncTickMode) {
                     Flow everyFlow;
                     executeBlock(program, open + 1, close, variables, types, defaults,
                                  everyFlow, manualMode, uiMode, blockIndex);
@@ -16344,7 +16344,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     if (inner.broke) break;
                     // In sync mode a while is a cooperative child loop: exactly
                     // one iteration per parent tick, even when deeply nested.
-                    if (trgSyncTickMode) break;
+                    if (axolotlSyncTickMode) break;
 #ifdef _WIN32
                     if (controlsEnabled) Sleep(10);
 #elif defined(__ANDROID__)
@@ -16359,9 +16359,9 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
         if (cmd == "throw") {
             const std::size_t messageStart = line.find_first_of(" \t");
             std::string message = messageStart == std::string::npos
-                ? "TRG exception" : trim(line.substr(messageStart + 1));
-            if (message.empty()) message = "TRG exception";
-            if (trgTryDepth > 0) throw TrgScriptException(message);
+                ? "Axolotl exception" : trim(line.substr(messageStart + 1));
+            if (message.empty()) message = "Axolotl exception";
+            if (axolotlTryDepth > 0) throw TrgScriptException(message);
             reportError(i + 1, message, "throw");
             continue;
         }
@@ -16420,13 +16420,13 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             }
             const std::string action = lower(tokens[1]);
             if (action == "begin") {
-                trgTestRunner = {};
-                trgTestRunner.active = true;
-                trgTestRunner.suite = tokens.size() >= 3
-                    ? valueFor(tokens[2], variables) : "TRG tests";
-                appendOutput("TEST SUITE: " + trgTestRunner.suite + "\r\n");
+                axolotlTestRunner = {};
+                axolotlTestRunner.active = true;
+                axolotlTestRunner.suite = tokens.size() >= 3
+                    ? valueFor(tokens[2], variables) : "Axolotl tests";
+                appendOutput("TEST SUITE: " + axolotlTestRunner.suite + "\r\n");
             } else if (action == "assert") {
-                if (!trgTestRunner.active) {
+                if (!axolotlTestRunner.active) {
                     reportError(i + 1, "use test begin before test assert");
                     continue;
                 }
@@ -16434,11 +16434,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 const std::string condition = conditionStart == std::string::npos
                     ? "" : trim(line.substr(conditionStart));
                 const bool passed = !condition.empty() && conditionIsTrue(condition, variables, &types);
-                if (passed) ++trgTestRunner.passed;
-                else ++trgTestRunner.failed;
+                if (passed) ++axolotlTestRunner.passed;
+                else ++axolotlTestRunner.failed;
                 appendOutput(std::string(passed ? "PASS " : "FAIL ") + condition + "\r\n");
             } else if (action == "equal") {
-                if (!trgTestRunner.active || tokens.size() != 4) {
+                if (!axolotlTestRunner.active || tokens.size() != 4) {
                     reportError(i + 1, "use test begin, then test equal ACTUAL EXPECTED");
                     continue;
                 }
@@ -16449,20 +16449,20 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     parseNumber(expected, expectedNumber)
                     ? std::fabs(actualNumber - expectedNumber) <= 1e-12
                     : actual == expected;
-                if (passed) ++trgTestRunner.passed;
-                else ++trgTestRunner.failed;
+                if (passed) ++axolotlTestRunner.passed;
+                else ++axolotlTestRunner.failed;
                 appendOutput(std::string(passed ? "PASS " : "FAIL ") +
                              actual + " == " + expected + "\r\n");
             } else if (action == "summary") {
-                if (!trgTestRunner.active) {
+                if (!axolotlTestRunner.active) {
                     reportError(i + 1, "no test suite is active");
                     continue;
                 }
-                appendOutput("TEST SUMMARY: " + std::to_string(trgTestRunner.passed) +
-                             " passed, " + std::to_string(trgTestRunner.failed) + " failed\r\n");
-                const bool failed = trgTestRunner.failed != 0;
-                const std::string suite = trgTestRunner.suite;
-                trgTestRunner.active = false;
+                appendOutput("TEST SUMMARY: " + std::to_string(axolotlTestRunner.passed) +
+                             " passed, " + std::to_string(axolotlTestRunner.failed) + " failed\r\n");
+                const bool failed = axolotlTestRunner.failed != 0;
+                const std::string suite = axolotlTestRunner.suite;
+                axolotlTestRunner.active = false;
                 if (failed) reportError(i + 1, "test suite contains failed checks", suite);
             } else {
                 reportError(i + 1, "unknown test action", action);
@@ -16937,7 +16937,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             if (action == "save" && tokens.size() == 3) {
                 bool validPath = false;
                 const std::filesystem::path scenePath = projectFilePath(valueFor(tokens[2], variables), validPath);
-                if (!validPath) { reportError(i + 1, "3d save needs a project-relative .trgscene path"); continue; }
+                if (!validPath) { reportError(i + 1, "3d save needs a project-relative .axolotlscene path"); continue; }
                 const std::filesystem::path canonicalRoot = canonicalProjectPath(projectRoot);
                 const std::filesystem::path canonicalTarget = canonicalProjectPath(scenePath);
                 const std::filesystem::path relativeTarget = canonicalTarget.lexically_relative(canonicalRoot);
@@ -16950,7 +16950,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 if (directoryError) { reportError(i + 1, "could not create the scene directory", directoryError.message()); continue; }
                 std::ofstream sceneFile(scenePath, std::ios::binary | std::ios::trunc);
                 if (!sceneFile) { reportError(i + 1, "could not write the 3D scene", scenePath.string()); continue; }
-                sceneFile << "TRGSCENE 2\n" << ui3DObjects.size() << "\n";
+                sceneFile << "AxolotlSCENE 2\n" << ui3DObjects.size() << "\n";
                 for (const Ui3DObject& item : ui3DObjects) {
                     sceneFile << std::quoted(item.name) << ' ' << std::quoted(item.group) << ' '
                               << std::quoted(item.shape) << ' ' << std::quoted(item.color) << ' '
@@ -16968,14 +16968,14 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 bool validPath = false;
                 const std::filesystem::path scenePath = projectExistingFile(valueFor(tokens[2], variables), validPath);
                 if (!validPath || !std::filesystem::is_regular_file(scenePath)) {
-                    reportError(i + 1, "3d load needs an existing project-relative .trgscene file", tokens[2]); continue;
+                    reportError(i + 1, "3d load needs an existing project-relative .axolotlscene file", tokens[2]); continue;
                 }
                 std::ifstream sceneFile(scenePath, std::ios::binary);
                 std::string magic;
                 unsigned version = 0;
                 std::size_t objectCount = 0;
                 if (!sceneFile || !(sceneFile >> magic >> version >> objectCount) ||
-                    magic != "TRGSCENE" || (version != 1 && version != 2) || objectCount > 100000) {
+                    magic != "AxolotlSCENE" || (version != 1 && version != 2) || objectCount > 100000) {
                     reportError(i + 1, "invalid or unsupported 3D scene file", scenePath.string()); continue;
                 }
                 std::vector<Ui3DObject> loadedObjects;
@@ -17311,7 +17311,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 reportError(i + 1, "use layout PARENT mode horizontal|vertical|grid|absolute [gap N] [padding N] [columns N] [align start|center|end|stretch]");
                 continue;
             }
-            trg::ui::LayoutSpec spec;
+            axolotl::ui::LayoutSpec spec;
             spec.parent = tokens[1];
             const auto layoutParent = std::find_if(uiBlocks.begin(), uiBlocks.end(),
                 [&](const UiBlock& item) { return item.name == spec.parent; });
@@ -17326,11 +17326,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 double number = 0;
                 if (key == "mode") {
                     const std::string mode = lower(value);
-                    if (mode == "absolute") spec.mode = trg::ui::LayoutMode::Absolute;
-                    else if (mode == "horizontal" || mode == "row") spec.mode = trg::ui::LayoutMode::Horizontal;
-                    else if (mode == "vertical" || mode == "column") spec.mode = trg::ui::LayoutMode::Vertical;
-                    else if (mode == "grid") spec.mode = trg::ui::LayoutMode::Grid;
-                    else if (mode == "responsive" || mode == "responsive_grid") spec.mode = trg::ui::LayoutMode::ResponsiveGrid;
+                    if (mode == "absolute") spec.mode = axolotl::ui::LayoutMode::Absolute;
+                    else if (mode == "horizontal" || mode == "row") spec.mode = axolotl::ui::LayoutMode::Horizontal;
+                    else if (mode == "vertical" || mode == "column") spec.mode = axolotl::ui::LayoutMode::Vertical;
+                    else if (mode == "grid") spec.mode = axolotl::ui::LayoutMode::Grid;
+                    else if (mode == "responsive" || mode == "responsive_grid") spec.mode = axolotl::ui::LayoutMode::ResponsiveGrid;
                     else validLayout = false;
                     hasMode = true;
                 } else if (key == "gap" || key == "padding" || key == "padding_left" ||
@@ -17353,11 +17353,11 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     else spec.minColumnWidth = number;
                 } else if (key == "align" || key == "align_x" || key == "align_y") {
                     const std::string align = lower(value);
-                    trg::ui::LayoutAlign parsed;
-                    if (align == "start" || align == "left" || align == "top") parsed = trg::ui::LayoutAlign::Start;
-                    else if (align == "center") parsed = trg::ui::LayoutAlign::Center;
-                    else if (align == "end" || align == "right" || align == "bottom") parsed = trg::ui::LayoutAlign::End;
-                    else if (align == "stretch" || align == "fill") parsed = trg::ui::LayoutAlign::Stretch;
+                    axolotl::ui::LayoutAlign parsed;
+                    if (align == "start" || align == "left" || align == "top") parsed = axolotl::ui::LayoutAlign::Start;
+                    else if (align == "center") parsed = axolotl::ui::LayoutAlign::Center;
+                    else if (align == "end" || align == "right" || align == "bottom") parsed = axolotl::ui::LayoutAlign::End;
+                    else if (align == "stretch" || align == "fill") parsed = axolotl::ui::LayoutAlign::Stretch;
                     else { validLayout = false; continue; }
                     if (key == "align_y") spec.vertical = parsed;
                     else if (key == "align_x") spec.horizontal = parsed;
@@ -17370,7 +17370,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 continue;
             }
             auto existing = std::find_if(uiLayouts.begin(), uiLayouts.end(),
-                [&](const trg::ui::LayoutSpec& item) { return item.parent == spec.parent; });
+                [&](const axolotl::ui::LayoutSpec& item) { return item.parent == spec.parent; });
             if (existing == uiLayouts.end()) uiLayouts.push_back(spec);
             else *existing = spec;
             continue;
@@ -17613,7 +17613,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     item.width = width;
                     item.height = height;
                     item.pixels.resize(count);
-                    trg::pixel_buffer::fill(item.pixels.data(), item.pixels.size(), initial);
+                    axolotl::pixel_buffer::fill(item.pixels.data(), item.pixels.size(), initial);
                     item.dirty = true;
                     uiPixelBuffers.push_back(std::move(item));
                 } catch (const std::exception&) {
@@ -17644,7 +17644,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     reportError(i + 1, "pixel_buffer copy coordinates and dimensions must be valid integers");
                     continue;
                 }
-                if (!trg::pixel_buffer::copy_rect(
+                if (!axolotl::pixel_buffer::copy_rect(
                         destination->pixels.data(), destination->width, destination->height,
                         source->pixels.data(), source->width, source->height,
                         sourceX, sourceY, copyWidth, copyHeight, destinationX, destinationY)) {
@@ -17674,7 +17674,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     reportError(i + 1, "use pixel_buffer clear NAME ARGB32");
                     continue;
                 }
-                trg::pixel_buffer::fill(buffer->pixels.data(), buffer->pixels.size(), color);
+                axolotl::pixel_buffer::fill(buffer->pixels.data(), buffer->pixels.size(), color);
                 buffer->dirty = true;
                 continue;
             }
@@ -17792,7 +17792,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 }
                 const int right = std::min(buffer->width, x + fillWidth);
                 const int bottom = std::min(buffer->height, y + fillHeight);
-                trg::pixel_buffer::fill_rect(buffer->pixels.data(), buffer->width, buffer->height,
+                axolotl::pixel_buffer::fill_rect(buffer->pixels.data(), buffer->width, buffer->height,
                     x, y, right - x, bottom - y, color);
                 buffer->dirty = true;
                 continue;
@@ -17860,7 +17860,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     !readInteger(4, 0, buffer->height - 1, centerY) ||
                     !readInteger(5, 0, MaximumPixelBufferDimension, radius) ||
                     !readColor(6, color) ||
-                    !trg::pixel_buffer::fill_circle(buffer->pixels.data(), buffer->width,
+                    !axolotl::pixel_buffer::fill_circle(buffer->pixels.data(), buffer->width,
                         buffer->height, centerX, centerY, radius, color)) {
                     reportError(i + 1, "pixel_buffer circle needs an in-range centre, valid radius and ARGB32 colour");
                     continue;
@@ -17883,7 +17883,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     continue;
                 }
                 const std::string label = valueFor(tokens[7], variables);
-                if (!trg::pixel_buffer::draw_text(buffer->pixels.data(), buffer->width,
+                if (!axolotl::pixel_buffer::draw_text(buffer->pixels.data(), buffer->width,
                     buffer->height, x, y, scale, color, label.c_str())) {
                     reportError(i + 1, "pixel_buffer text could not render the supplied text");
                     continue;
@@ -18102,10 +18102,10 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         double measured = 0;
                         if (!parseUiMeasurement(property, 2, measured) || measured <= 0) validButton = false;
                         else {
-                            const double targetPixels = measured * std::min(trgScreenWidth, trgScreenHeight) / 100.0;
+                            const double targetPixels = measured * std::min(axolotlScreenWidth, axolotlScreenHeight) / 100.0;
                             const double buttonPixels = std::max(1.0, std::min(
-                                button.width * trgScreenWidth / 100.0,
-                                button.height * trgScreenHeight / 100.0));
+                                button.width * axolotlScreenWidth / 100.0,
+                                button.height * axolotlScreenHeight / 100.0));
                             button.textSize = targetPixels / buttonPixels;
                         }
                     } else if (!parseNumber(property, number) || number <= 0 || number > 1) validButton = false;
@@ -18267,21 +18267,21 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         continue;
                     }
                     std::string svg((std::istreambuf_iterator<char>(artInput)), std::istreambuf_iterator<char>());
-                    trg::art::Scene imported;
+                    axolotl::art::Scene imported;
                     std::string importError;
-                    if (!trg::art::fromSvg(svg, imported, &importError)) {
+                    if (!axolotl::art::fromSvg(svg, imported, &importError)) {
                         reportError(i + 1, "SVG import failed: " + importError, artPath.u8string());
                         continue;
                     }
-                    trgArtScene = std::move(imported);
-                    std::cout << "Imported SVG: " << artPath.u8string() << " (" << trgArtScene.items().size() << " vector objects)\n";
+                    axolotlArtScene = std::move(imported);
+                    std::cout << "Imported SVG: " << artPath.u8string() << " (" << axolotlArtScene.items().size() << " vector objects)\n";
                 } else {
                     std::ofstream artOutput(artPath, std::ios::binary | std::ios::trunc);
                     if (!artOutput) {
                         reportError(i + 1, "could not create SVG file", artPath.u8string());
                         continue;
                     }
-                    artOutput << trg::art::toSvg(trgArtScene);
+                    artOutput << axolotl::art::toSvg(axolotlArtScene);
                     if (!artOutput) {
                         reportError(i + 1, "could not finish writing SVG file", artPath.u8string());
                         continue;
@@ -18291,7 +18291,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 continue;
             }
             if (artAction == "clear") {
-                trgArtScene.clear();
+                axolotlArtScene.clear();
                 continue;
             }
             if (!uiMode || tokens.size() < 3) {
@@ -18405,12 +18405,12 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 reportError(i + 1, "invalid art shape, properties, or duplicate art name", item.name);
                 continue;
             }
-            trg::art::Art nativeArt;
+            axolotl::art::Art nativeArt;
             nativeArt.name = item.name;
-            nativeArt.kind = item.shape == "rocket" ? trg::art::Kind::Rocket :
-                item.shape == "circle" ? trg::art::Kind::Circle :
-                item.shape == "star" ? trg::art::Kind::Star :
-                item.shape == "line" ? trg::art::Kind::Line : trg::art::Kind::Rectangle;
+            nativeArt.kind = item.shape == "rocket" ? axolotl::art::Kind::Rocket :
+                item.shape == "circle" ? axolotl::art::Kind::Circle :
+                item.shape == "star" ? axolotl::art::Kind::Star :
+                item.shape == "line" ? axolotl::art::Kind::Line : axolotl::art::Kind::Rectangle;
             nativeArt.strokeWidth = item.lineWidth;
             nativeArt.color = item.color;
             nativeArt.x = item.x;
@@ -18421,7 +18421,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             nativeArt.opacity = item.opacity;
             nativeArt.radius = item.cornerRadius;
             nativeArt.visible = item.visible;
-            if (!trgArtScene.put(std::move(nativeArt))) {
+            if (!axolotlArtScene.put(std::move(nativeArt))) {
                 reportError(i + 1, "could not register art object in native scene", item.name);
                 continue;
             }
@@ -18450,7 +18450,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             }
             auto target = std::find_if(uiBlocks.begin(), uiBlocks.end(),
                 [&](const UiBlock& item) { return item.name == tokens[1]; });
-            trg::art::Art* artTarget = trgArtScene.find(tokens[1]);
+            axolotl::art::Art* artTarget = axolotlArtScene.find(tokens[1]);
             if (target == uiBlocks.end() || !artTarget) {
                 reportError(i + 1, "aim target must be a named art object created with art", tokens[1]);
                 continue;
@@ -18462,7 +18462,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             artTarget->x = (anchorX + pointerX) * 0.5;
             artTarget->y = (anchorY + pointerY) * 0.5;
             artTarget->rotation = angle;
-            if (artTarget->kind == trg::art::Kind::Line) {
+            if (artTarget->kind == axolotl::art::Kind::Line) {
                 artTarget->fromX = anchorX;
                 artTarget->fromY = anchorY;
                 artTarget->toX = pointerX;
@@ -18852,9 +18852,9 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         validBlock = false; break;
                     }
                     const double shortSide = static_cast<double>(std::max(1,
-                        std::min(trgScreenWidth, trgScreenHeight)));
-                    block.width = number * shortSide / static_cast<double>(std::max(1, trgScreenWidth));
-                    block.height = number * shortSide / static_cast<double>(std::max(1, trgScreenHeight));
+                        std::min(axolotlScreenWidth, axolotlScreenHeight)));
+                    block.width = number * shortSide / static_cast<double>(std::max(1, axolotlScreenWidth));
+                    block.height = number * shortSide / static_cast<double>(std::max(1, axolotlScreenHeight));
                 } else if (key == "z" || key == "x" || key == "y" ||
                            key == "h" || key == "w") {
                     if (lower(value) == "auto" && key != "z") continue;
@@ -19245,7 +19245,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                         continue;
                     }
                     if (!valid) reportError(i + 1, "invalid value for art property", property);
-                    else if (trg::art::Art* nativeArt = trgArtScene.find(objectName)) {
+                    else if (axolotl::art::Art* nativeArt = axolotlArtScene.find(objectName)) {
                         nativeArt->x = artObject->x;
                         nativeArt->y = artObject->y;
                         nativeArt->width = artObject->width;
@@ -20385,7 +20385,7 @@ bool buildStandaloneTrgExecutable(const std::filesystem::path& sourcePath,
     wchar_t executableBuffer[32768] = {};
     const DWORD executableLength = GetModuleFileNameW(nullptr, executableBuffer, 32768);
     if (executableLength == 0 || executableLength >= 32768) {
-        errorMessage = "Could not locate the TRG runtime executable.";
+        errorMessage = "Could not locate the Axolotl runtime executable.";
         return false;
     }
     const std::filesystem::path executablePath(std::wstring(executableBuffer, executableLength));
@@ -20410,13 +20410,13 @@ bool buildStandaloneTrgExecutable(const std::filesystem::path& sourcePath,
     }
     std::ofstream output(outputPath, std::ios::binary | std::ios::app);
     if (!output) {
-        errorMessage = "Could not append the TRG program to " + outputPath.u8string();
+        errorMessage = "Could not append the Axolotl program to " + outputPath.u8string();
         return false;
     }
     output << source.rdbuf();
     for (unsigned byte = 0; byte < 8; ++byte)
         output.put(static_cast<char>((payloadSize >> (byte * 8)) & 0xff));
-    output.write("TRGPKG01", 8);
+    output.write("AxolotlPKG01", 8);
     output.close();
     if (!output) {
         errorMessage = "Failed while finalizing " + outputPath.u8string();
@@ -20640,7 +20640,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const LONG row=(point.y-editorCodeTop)/std::max<LONG>(1,scaleForDpi(window,21));
             const LONG first=codeEditor?static_cast<LONG>(SendMessageW(codeEditor,EM_GETFIRSTVISIBLELINE,0,0)):0;
             const std::size_t line=static_cast<std::size_t>(std::max<LONG>(0,first+row)+1);
-            if(trgStudioBreakpoints.erase(line)==0)trgStudioBreakpoints.insert(line);
+            if(axolotlStudioBreakpoints.erase(line)==0)axolotlStudioBreakpoints.insert(line);
             appendOutput("Breakpoint toggled at line "+std::to_string(line)+"\r\n");
             InvalidateRect(window,&editorGutterRect,FALSE);
             return 0;
@@ -20692,12 +20692,12 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         if(wParam==VK_F9){
             DWORD c=0,e=0;SendMessageW(codeEditor,EM_GETSEL,(WPARAM)&c,(LPARAM)&e);
             size_t line=(size_t)std::max<LRESULT>(0,SendMessageW(codeEditor,EM_LINEFROMCHAR,c,0))+1;
-            if(trgStudioBreakpoints.erase(line)==0){trgStudioBreakpoints.insert(line);appendOutput("Breakpoint added at line "+std::to_string(line)+"\r\n");}
+            if(axolotlStudioBreakpoints.erase(line)==0){axolotlStudioBreakpoints.insert(line);appendOutput("Breakpoint added at line "+std::to_string(line)+"\r\n");}
             else appendOutput("Breakpoint removed from line "+std::to_string(line)+"\r\n");
         }else if(wParam==VK_F5||wParam==VK_F10||wParam==VK_F11){
-            if(trgStudioDebugPaused){
-                {std::lock_guard<std::mutex> lk(trgStudioDebugMutex);trgStudioDebugStepMode=wParam==VK_F5?0:(wParam==VK_F10?1:(lParam?3:2));trgStudioDebugStepDepth=trgCallStack.size();trgStudioDebugPaused=false;}
-                trgStudioDebugCondition.notify_all();
+            if(axolotlStudioDebugPaused){
+                {std::lock_guard<std::mutex> lk(axolotlStudioDebugMutex);axolotlStudioDebugStepMode=wParam==VK_F5?0:(wParam==VK_F10?1:(lParam?3:2));axolotlStudioDebugStepDepth=axolotlCallStack.size();axolotlStudioDebugPaused=false;}
+                axolotlStudioDebugCondition.notify_all();
             }else if(wParam==VK_F5)runEditorSource();
             InvalidateRect(window, nullptr, FALSE);
         }
@@ -20724,7 +20724,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             return 0;
         }
         std::filesystem::path connectPath = std::filesystem::path(moduleFile).parent_path() / L"Axolotl-Connect.exe";
-        if (!std::filesystem::exists(connectPath)) connectPath = std::filesystem::path(moduleFile).parent_path() / L"TRG-Connect.exe";
+        if (!std::filesystem::exists(connectPath)) connectPath = std::filesystem::path(moduleFile).parent_path() / L"Axolotl-Connect.exe";
         if (!std::filesystem::exists(connectPath)) {
             MessageBoxW(window, L"Axolotl Connect is not installed. Rebuild or reinstall Axolotl Studio using the latest Windows installer.", L"Axolotl Connect", MB_OK | MB_ICONINFORMATION);
             return 0;
@@ -20734,7 +20734,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const HINSTANCE launched = ShellExecuteW(window, L"open", connectPath.c_str(),
             arguments.empty() ? nullptr : arguments.c_str(), connectPath.parent_path().c_str(), SW_SHOWNORMAL);
         if (reinterpret_cast<INT_PTR>(launched) <= 32) {
-            MessageBoxW(window, L"Windows could not start TRG Connect.", L"Axolotl Connect", MB_OK | MB_ICONERROR);
+            MessageBoxW(window, L"Windows could not start Axolotl Connect.", L"Axolotl Connect", MB_OK | MB_ICONERROR);
         } else if (!currentSourcePath.empty()) {
             std::error_code watchError;
             desktopConnectWatchedPath = std::filesystem::absolute(currentSourcePath);
@@ -20760,7 +20760,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             else {
                 exported.write(source.data(), static_cast<std::streamsize>(source.size()));
                 if (exported) appendOutput("Exported Axolotl source: " + destination.u8string() + "\r\n");
-                else appendOutput("ERROR Failed while exporting TRG source.\r\n");
+                else appendOutput("ERROR Failed while exporting Axolotl source.\r\n");
             }
         }
         return 0;
@@ -20782,7 +20782,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
     }
     if (message == WM_COMMAND && LOWORD(wParam) == buildButtonId) {
         if (!saveSourceFile()) return 0;
-        appendOutput("Building standalone Windows EXE with the TRG program embedded...\r\n");
+        appendOutput("Building standalone Windows EXE with the Axolotl program embedded...\r\n");
         std::filesystem::path outputPath;
         std::string errorMessage;
         if (!buildStandaloneTrgExecutable(currentSourcePath, outputPath, errorMessage)) {
@@ -20829,11 +20829,11 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
     }
     if (message == WM_KEYDOWN && previewMode && !terminalInputActive &&
         (wParam == VK_TAB || wParam == VK_RETURN || wParam == VK_SPACE)) {
-        const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
+        const axolotl::ui::WidgetTree sharedUi = buildSharedUiTree();
         const std::string currentFocus = valueFor("focused_widget", uiVariables);
         if (wParam == VK_TAB) {
             const bool backwards = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
-            const trg::ui::Widget* next = sharedUi.nextFocusable(currentFocus, backwards);
+            const axolotl::ui::Widget* next = sharedUi.nextFocusable(currentFocus, backwards);
             if (next) {
                 uiVariables["focused_widget"] = next->name;
                 uiTypes["focused_widget"] = "word";
@@ -20841,8 +20841,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             }
             return 0;
         }
-        const trg::ui::Widget* focused = sharedUi.find(currentFocus);
-        if (focused && focused->type == trg::ui::WidgetType::Button) {
+        const axolotl::ui::Widget* focused = sharedUi.find(currentFocus);
+        if (focused && focused->type == axolotl::ui::WidgetType::Button) {
             RECT client = {};
             GetClientRect(window, &client);
             const DesktopLayout layout = desktopLayout(window, client);
@@ -21125,8 +21125,8 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                     desktop3DPlayCameraSaved = false;
                 }
                 appendOutput("Play test stopped. Editor camera restored.\r\n");
-            } else if (index == 11) runDesktop3DCommand("3d save \"scene.trgscene\"");
-            else if (index == 12) runDesktop3DCommand("3d load \"scene.trgscene\"");
+            } else if (index == 11) runDesktop3DCommand("3d save \"scene.axolotlscene\"");
+            else if (index == 12) runDesktop3DCommand("3d load \"scene.axolotlscene\"");
             InvalidateRect(window, nullptr, FALSE);
             return 0;
         }
@@ -21365,9 +21365,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const double mouseY = static_cast<double>(static_cast<short>(HIWORD(lParam)));
         const double logicalX = mouseX * 100.0 / canvasWidth + viewportX;
         const double logicalY = 100.0 - (mouseY - layout.headerHeight) * 100.0 / canvasHeight + viewportY;
-        const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
-        const trg::ui::Widget* hit = sharedUi.hitTest(logicalX, logicalY);
-        if (hit && hit->type == trg::ui::WidgetType::TextField) {
+        const axolotl::ui::WidgetTree sharedUi = buildSharedUiTree();
+        const axolotl::ui::Widget* hit = sharedUi.hitTest(logicalX, logicalY);
+        if (hit && hit->type == axolotl::ui::WidgetType::TextField) {
             auto input = std::find_if(uiTexts.begin(), uiTexts.end(),
                 [&](const UiText& item) { return item.name == hit->name && item.isInput; });
             if (input != uiTexts.end()) {
@@ -21379,19 +21379,19 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                     uiTypes[input->name] = "word";
                     uiVariables[input->name + "_value"] = answer;
                     uiTypes[input->name + "_value"] = "word";
-                    dispatchSharedUiEvent(input->name, trg::ui::EventType::Change, answer);
+                    dispatchSharedUiEvent(input->name, axolotl::ui::EventType::Change, answer);
                 }
                 InvalidateRect(window, nullptr, TRUE);
                 return 0;
             }
         }
-        if (hit && hit->type == trg::ui::WidgetType::Button) {
+        if (hit && hit->type == axolotl::ui::WidgetType::Button) {
             auto button = std::find_if(uiButtons.begin(), uiButtons.end(),
                 [&](const UiButton& item) { return item.name == hit->name; });
             if (button != uiButtons.end()) {
                 uiVariables["focused_widget"] = button->name;
                 uiTypes["focused_widget"] = "word";
-                dispatchSharedUiEvent(button->name, trg::ui::EventType::Click);
+                dispatchSharedUiEvent(button->name, axolotl::ui::EventType::Click);
                 clearDesktopOutput();
                 conditionIsTrue("false", uiVariables);
                 Flow flow;
@@ -21429,9 +21429,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             desktopConnectLastWriteTime = latestWrite;
             if (currentSourcePath == desktopConnectWatchedPath && !editorDirty) {
                 loadSourceFile(desktopConnectWatchedPath);
-                appendOutput("TRG Connect updated the active source file; Studio reloaded the changes.\r\n");
+                appendOutput("Axolotl Connect updated the active source file; Studio reloaded the changes.\r\n");
             } else if (currentSourcePath == desktopConnectWatchedPath && editorDirty) {
-                appendOutput("TRG Connect changed the source file on disk, but Studio has unsaved edits. Save or reload before continuing.\r\n");
+                appendOutput("Axolotl Connect changed the source file on disk, but Studio has unsaved edits. Save or reload before continuing.\r\n");
             }
         }
         return 0;
@@ -21477,16 +21477,16 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
     }
     if (message == WM_PAINT) {
         const auto paintNow = std::chrono::steady_clock::now();
-        if (trgLastPaintAt.time_since_epoch().count() != 0) {
-            const double seconds = std::chrono::duration<double>(paintNow - trgLastPaintAt).count();
+        if (axolotlLastPaintAt.time_since_epoch().count() != 0) {
+            const double seconds = std::chrono::duration<double>(paintNow - axolotlLastPaintAt).count();
             if (seconds > 0.0001) {
                 const double measured = std::min(1000.0, 1.0 / seconds);
-                const double previous = trgCurrentFps.load(std::memory_order_relaxed);
-                trgCurrentFps.store(previous > 0.0 ? previous * 0.8 + measured * 0.2 : measured,
+                const double previous = axolotlCurrentFps.load(std::memory_order_relaxed);
+                axolotlCurrentFps.store(previous > 0.0 ? previous * 0.8 + measured * 0.2 : measured,
                                     std::memory_order_relaxed);
             }
         }
-        trgLastPaintAt = paintNow;
+        axolotlLastPaintAt = paintNow;
         PAINTSTRUCT paint;
         HDC dc = BeginPaint(window, &paint);
         RECT client;
@@ -21550,7 +21550,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 for(LONG row=0;row<visible&&first+row<total;++row){
                     const LONG line=first+row,y=editorCodeTop+row*lineHeight;
                     if(line==active)fill({sidebar,y,codeLeft,y+lineHeight},RGB(34,29,46));
-                    if(trgStudioBreakpoints.count(static_cast<std::size_t>(line+1))){
+                    if(axolotlStudioBreakpoints.count(static_cast<std::size_t>(line+1))){
                         HBRUSH dot=CreateSolidBrush(RGB(239,91,117));HGDIOBJ old=SelectObject(dc,dot);
                         Ellipse(dc,sidebar+scaleForDpi(window,7),y+scaleForDpi(window,6),sidebar+scaleForDpi(window,17),y+scaleForDpi(window,16));
                         SelectObject(dc,old);DeleteObject(dot);
@@ -21616,7 +21616,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             return 0;
         }
         if (previewMode && !desktop3DEngineActive) {
-            const trg::ui::WidgetTree layoutSnapshot = buildSharedUiTree();
+            const axolotl::ui::WidgetTree layoutSnapshot = buildSharedUiTree();
             (void)layoutSnapshot;
         }
         HBRUSH background = CreateSolidBrush(RGB(17, 12, 27));
@@ -21644,7 +21644,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             scaleForDpi(window, 24), scaleForDpi(window, 7),
             scaleForDpi(window, 230), layout.headerHeight - scaleForDpi(window, 28)
         };
-        DrawTextW(dc, desktop3DEngineActive && previewMode ? L"TRG ENGINE" : L"TRG",
+        DrawTextW(dc, desktop3DEngineActive && previewMode ? L"Axolotl ENGINE" : L"Axolotl",
             -1, &title, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         SelectObject(dc, previousFont);
         DeleteObject(titleFont);
@@ -22388,12 +22388,12 @@ LRESULT CALLBACK inputWindowProc(HWND window, UINT message, WPARAM wParam, LPARA
 }
 
 bool askForInput(const std::string& prompt, std::string& answer) {
-#ifdef TRG_TEST_CONSOLE
+#ifdef AXOLOTL_TEST_CONSOLE
     appendOutput(prompt + " ");
     return static_cast<bool>(std::getline(std::cin, answer));
 #else
     if (!mainWindow || !IsWindow(mainWindow)) {
-        appendOutput(prompt + "\r\n[Input unavailable: TRG window is not active.]\r\n");
+        appendOutput(prompt + "\r\n[Input unavailable: Axolotl window is not active.]\r\n");
         return false;
     }
 
@@ -22453,7 +22453,7 @@ bool runUi(bool showImmediately = true, bool restoreEditorState = true) {
     enablePerMonitorDpiAwareness();
     Gdiplus::GdiplusStartupInput gdiplusInput;
     Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusInput, nullptr);
-    const wchar_t* className = L"TRGMainWindow";
+    const wchar_t* className = L"AxolotlMainWindow";
     WNDCLASSEXW windowClass = {};
     windowClass.cbSize = sizeof(windowClass);
     windowClass.lpfnWndProc = mainWindowProc;
@@ -22483,7 +22483,7 @@ bool runUi(bool showImmediately = true, bool restoreEditorState = true) {
         SetForegroundWindow(mainWindow);
         UpdateWindow(mainWindow);
         if (!standaloneTerminalMode)
-            appendOutput("TRG is ready. Output and errors appear here.\r\n");
+            appendOutput("Axolotl is ready. Output and errors appear here.\r\n");
     } else {
         layoutOutputControls(mainWindow);
         refreshDisplayVariables(uiVariables, uiTypes);
@@ -22503,7 +22503,7 @@ void runMessageLoop() {
 bool askForInput(const std::string& prompt, std::string& answer) {
 #ifdef __ANDROID__
     bool accepted = false;
-    answer = trgAskAndroid(prompt, accepted);
+    answer = axolotlAskAndroid(prompt, accepted);
     return accepted;
 #else
     appendOutput(prompt + " ");
@@ -22526,7 +22526,7 @@ std::vector<std::string> readProgram(std::istream& source) {
         rawLines.push_back(TrgLexer::stripComments(line));
     }
 
-    // Preserve source exactly as written. TRG never rewrites command names.
+    // Preserve source exactly as written. Axolotl never rewrites command names.
     std::vector<std::string> program;
     program.reserve(rawLines.size());
     for (std::string& cleanLine : rawLines) program.push_back(std::move(cleanLine));
@@ -22550,16 +22550,16 @@ void executeProgram(const std::vector<std::string>& program) {
     filesEnabled = false;
     jsonEnabled = false;
     databaseEnabled = false;
-    trgDatabaseTables.clear();
-    trgDatabasePath.clear();
+    axolotlDatabaseTables.clear();
+    axolotlDatabasePath.clear();
     webEnabled = false;
     audioEnabled = false;
-    trgAudioProject.reset();
-    trgSounds.clear();
-    trgActiveSound.clear();
-    trgSoundRecording = false;
-    trgSoundModeUsed = false;
-    trgAudioExplicitPlayback = false;
+    axolotlAudioProject.reset();
+    axolotlSounds.clear();
+    axolotlActiveSound.clear();
+    axolotlSoundRecording = false;
+    axolotlSoundModeUsed = false;
+    axolotlAudioExplicitPlayback = false;
     gitEnabled = false;
     batchEnabled = false;
     batchWorkingDirectory = projectRoot;
@@ -22567,7 +22567,7 @@ void executeProgram(const std::vector<std::string>& program) {
     physicsEnabled = false;
     gameEnabled = false;
     engineEnabled = false;
-    if (nativeTrgEngine) trg_engine_destroy(nativeTrgEngine);
+    if (nativeTrgEngine) axolotl_engine_destroy(nativeTrgEngine);
     nativeTrgEngine = nullptr;
     nativeTrgBodies.clear();
     physicsBodies.clear();
@@ -22576,13 +22576,13 @@ void executeProgram(const std::vector<std::string>& program) {
     webPageHtml.clear();
     Flow flow;
     errorCount = 0;
-    trgTestRunner = {};
-    trgTryDepth = 0;
-    trgModuleFunctionExports.clear();
+    axolotlTestRunner = {};
+    axolotlTryDepth = 0;
+    axolotlModuleFunctionExports.clear();
     activeModulePaths.clear();
     activeModuleExportState = nullptr;
-    trgCallStack.clear();
-    trgFunctionScopes.clear();
+    axolotlCallStack.clear();
+    axolotlFunctionScopes.clear();
     uiBlocks.clear();
 #ifdef __ANDROID__
     { std::lock_guard<std::mutex> joystickLock(androidInputMutex); uiJoysticks.clear(); }
@@ -22590,7 +22590,7 @@ void executeProgram(const std::vector<std::string>& program) {
     uiJoysticks.clear();
 #endif
     particles.clear();
-    trgArtScene = trg::art::Scene{};
+    axolotlArtScene = axolotl::art::Scene{};
     uiLayouts.clear();
     uiPixelBuffers.clear();
     ui3DObjects.clear();
@@ -22618,7 +22618,7 @@ void executeProgram(const std::vector<std::string>& program) {
     
     
     
-#ifdef TRG_TEST_CONSOLE
+#ifdef AXOLOTL_TEST_CONSOLE
     // Regression tests must execute only their selected script. Project-wide
     // discovery would merge every neighbouring test file into each test run.
     uiProgram = program;
@@ -22668,7 +22668,7 @@ void executeProgram(const std::vector<std::string>& program) {
     uiStyles.clear();
     threeDEnabled = libraries.threeD;
     aiModels.clear();
-    trgDataFrames.clear();
+    axolotlDataFrames.clear();
     if (libraries.controls) initializeControls(uiVariables, uiTypes);
     registerFunctions(uiProgram);
     try {
@@ -22699,9 +22699,9 @@ void executeProgram(const std::vector<std::string>& program) {
             everyTasks.push_back(std::move(task));
         }
     }
-    if (!trgSoundModeUsed && !trgAudioExplicitPlayback && trgAudioProject.hasAudio()) {
+    if (!axolotlSoundModeUsed && !axolotlAudioExplicitPlayback && axolotlAudioProject.hasAudio()) {
         std::string audioError;
-        if (!playTrgAudioProject(trgAudioProject, audioError)) {
+        if (!playTrgAudioProject(axolotlAudioProject, audioError)) {
             ++errorCount;
             appendOutput("AUDIO ERROR " + audioError + "\r\n");
         }
@@ -22713,11 +22713,11 @@ void executeProgram(const std::vector<std::string>& program) {
         if (!uiAnimations.empty() || !everyTasks.empty()) SetTimer(mainWindow, 1, 16, nullptr);
         InvalidateRect(mainWindow, nullptr, TRUE);
     }
-#elif defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
+#elif defined(__linux__) && !defined(__ANDROID__) && !defined(AXOLOTL_TEST_CONSOLE)
     if (!uiBlocks.empty() || !uiButtons.empty() || !uiTexts.empty() || !uiSprites.empty() || !uiPixelBuffers.empty() || !ui3DObjects.empty())
         runLinuxUi();
 #elif !defined(__ANDROID__)
-    if (!uiBlocks.empty()) appendOutput("TRG UI is not available in this build.\n");
+    if (!uiBlocks.empty()) appendOutput("Axolotl UI is not available in this build.\n");
 #endif
 }
 
@@ -22969,16 +22969,16 @@ bool saveSourceFile() {
 }
 
 bool launchDesktopVisualEditor(const std::string& fileName) {
-#ifdef TRG_INTERPRETER_ONLY
+#ifdef AXOLOTL_INTERPRETER_ONLY
     (void)fileName;
     return false;
 #else
     if (!codeEditor) return false;
     const char* embeddedSource = nullptr;
     if (fileName == "2DEditor.trg" || fileName == "2D Editor")
-        embeddedSource = trg_builtin::editor2D;
+        embeddedSource = axolotl_builtin::editor2D;
     else if (fileName == "3DEditor.trg" || fileName == "3D Editor")
-        embeddedSource = trg_builtin::desktopEditor3D;
+        embeddedSource = axolotl_builtin::desktopEditor3D;
 
     if (!embeddedSource) {
         appendOutput("ERROR Unknown built-in visual editor.\r\n");
@@ -23092,43 +23092,43 @@ bool runEditorSource() {
         layoutOutputControls(mainWindow);
         clearDesktopOutput();
         InvalidateRect(mainWindow, nullptr, TRUE);
-        {std::lock_guard<std::mutex> lk(trgStudioDebugMutex);trgStudioDebugPaused=false;trgStudioDebugStepMode=0;}
-        trgStudioLineHook = [](std::size_t line,const Vars& variables){
-            std::unique_lock<std::mutex> lk(trgStudioDebugMutex);
-            const size_t depth=trgCallStack.size();bool pause=trgStudioBreakpoints.count(line)!=0;
-            if(trgStudioDebugStepMode==1)pause=pause||depth<=trgStudioDebugStepDepth;
-            else if(trgStudioDebugStepMode==2)pause=true;
-            else if(trgStudioDebugStepMode==3)pause=pause||depth<trgStudioDebugStepDepth;
+        {std::lock_guard<std::mutex> lk(axolotlStudioDebugMutex);axolotlStudioDebugPaused=false;axolotlStudioDebugStepMode=0;}
+        axolotlStudioLineHook = [](std::size_t line,const Vars& variables){
+            std::unique_lock<std::mutex> lk(axolotlStudioDebugMutex);
+            const size_t depth=axolotlCallStack.size();bool pause=axolotlStudioBreakpoints.count(line)!=0;
+            if(axolotlStudioDebugStepMode==1)pause=pause||depth<=axolotlStudioDebugStepDepth;
+            else if(axolotlStudioDebugStepMode==2)pause=true;
+            else if(axolotlStudioDebugStepMode==3)pause=pause||depth<axolotlStudioDebugStepDepth;
             if(!pause)return;
-            trgStudioDebugStepMode=0;trgStudioDebugCurrentLine=line;trgStudioDebugVariables.clear();
-            for(const auto&v:variables)trgStudioDebugVariables[v.first]=static_cast<std::string>(v.second);
-            trgStudioDebugPaused=true;lk.unlock();
+            axolotlStudioDebugStepMode=0;axolotlStudioDebugCurrentLine=line;axolotlStudioDebugVariables.clear();
+            for(const auto&v:variables)axolotlStudioDebugVariables[v.first]=static_cast<std::string>(v.second);
+            axolotlStudioDebugPaused=true;lk.unlock();
             appendOutput("\r\n--- DEBUG PAUSED at line "+std::to_string(line)+" ---\r\n");
             std::vector<std::string> names;for(const auto&v:variables)names.push_back(v.first);std::sort(names.begin(),names.end());
             for(size_t n=0;n<names.size()&&n<60;++n)appendOutput("  "+names[n]+" = "+static_cast<std::string>(variables.at(names[n]))+"\r\n");
             appendOutput("F5 continue | F10 step over | F11 step into | Shift+F11 step out\r\n");
             while(true){
-                {std::lock_guard<std::mutex> state(trgStudioDebugMutex);if(!trgStudioDebugPaused)break;}
+                {std::lock_guard<std::mutex> state(axolotlStudioDebugMutex);if(!axolotlStudioDebugPaused)break;}
                 MSG msg={};while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
-                    if(msg.message==WM_QUIT){PostQuitMessage((int)msg.wParam);std::lock_guard<std::mutex> state(trgStudioDebugMutex);trgStudioDebugPaused=false;break;}
+                    if(msg.message==WM_QUIT){PostQuitMessage((int)msg.wParam);std::lock_guard<std::mutex> state(axolotlStudioDebugMutex);axolotlStudioDebugPaused=false;break;}
                     TranslateMessage(&msg);DispatchMessageW(&msg);
                 } Sleep(8);
             }
         };
         executeProgram(sourceProgram);
-        trgStudioLineHook = {};
+        axolotlStudioLineHook = {};
         if (mainWindow && IsWindow(mainWindow)) InvalidateRect(mainWindow, nullptr, TRUE);
         return true;
     } catch (const std::exception& error) {
-        trgStudioLineHook = {};
+        axolotlStudioLineHook = {};
         ++errorCount;
         try { appendOutput("ERROR Run failed safely: " + std::string(error.what()) + "\r\n"); }
-        catch (...) { MessageBoxW(mainWindow, L"TRG could not finish running this program.", L"TRG runtime error", MB_OK | MB_ICONERROR); }
+        catch (...) { MessageBoxW(mainWindow, L"Axolotl could not finish running this program.", L"Axolotl runtime error", MB_OK | MB_ICONERROR); }
     } catch (...) {
-        trgStudioLineHook = {};
+        axolotlStudioLineHook = {};
         ++errorCount;
         try { appendOutput("ERROR Run failed because the runtime raised an unknown native exception.\r\n"); }
-        catch (...) { MessageBoxW(mainWindow, L"TRG encountered an unknown runtime error.", L"TRG runtime error", MB_OK | MB_ICONERROR); }
+        catch (...) { MessageBoxW(mainWindow, L"Axolotl encountered an unknown runtime error.", L"Axolotl runtime error", MB_OK | MB_ICONERROR); }
     }
     if (mainWindow && IsWindow(mainWindow)) InvalidateRect(mainWindow, nullptr, TRUE);
     return false;
@@ -23141,27 +23141,27 @@ bool runSourceFile(const std::filesystem::path& path) {
 
 
 
-#if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
-#include "TRG-Linux-UI.inc"
-#if !defined(TRG_INTERPRETER_ONLY)
-#include "TRG-Linux-Studio.inc"
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(AXOLOTL_TEST_CONSOLE)
+#include "Axolotl-Linux-UI.inc"
+#if !defined(AXOLOTL_INTERPRETER_ONLY)
+#include "Axolotl-Linux-Studio.inc"
 #endif
 #endif
 
-#ifndef TRG_ANDROID_BRIDGE
+#ifndef AXOLOTL_ANDROID_BRIDGE
 int runApplication(int argc, char** argv) {
-#if defined(__linux__) && !defined(__ANDROID__) && !defined(TRG_TEST_CONSOLE)
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(AXOLOTL_TEST_CONSOLE)
     if (argc == 1 || (argc > 1 && lower(argv[1]) == "--studio"))
         return runLinuxStudio();
     if (argc > 1 && lower(argv[1]) == "edit") {
         if (argc != 3) {
-            std::cerr << "Usage: trg-linux edit <file.trg>\n";
+            std::cerr << "Usage: axolotl-linux edit <file.trg>\n";
             return 2;
         }
         return runLinuxStudio(std::filesystem::u8path(argv[2]));
     }
 #endif
-#if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
+#if defined(_WIN32) && !defined(AXOLOTL_TEST_CONSOLE)
     const bool editMode = argc > 2 && lower(argv[1]) == "edit";
     bool launchingProgram = argc > 1 && lower(argv[1]) != "compile" && !editMode;
     if (argc == 1) {
@@ -23176,7 +23176,7 @@ int runApplication(int argc, char** argv) {
                     ownExecutable.seekg(ownSize - 8);
                     char marker[8] = {};
                     ownExecutable.read(marker, 8);
-                    launchingProgram = ownExecutable && std::string(marker, 8) == "TRGPKG01";
+                    launchingProgram = ownExecutable && std::string(marker, 8) == "AxolotlPKG01";
                 }
             }
         }
@@ -23197,7 +23197,7 @@ int runApplication(int argc, char** argv) {
     }
 #endif
 
-#if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
+#if defined(_WIN32) && !defined(AXOLOTL_TEST_CONSOLE)
     if (editMode) {
         if (argc != 3) {
             MessageBoxW(nullptr, L"Usage: Axolotl.exe edit <file.axo> (legacy .trg files are also supported)", L"Axolotl Studio", MB_OK | MB_ICONERROR);
@@ -23220,7 +23220,7 @@ int runApplication(int argc, char** argv) {
     if (argc > 1 && lower(argv[1]) == "compile") {
         if (argc != 3) {
             appendOutput("ERROR Usage: Axolotl compile <file.axo>\r\n");
-#if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
+#if defined(_WIN32) && !defined(AXOLOTL_TEST_CONSOLE)
             runMessageLoop();
 #endif
             return 2;
@@ -23235,7 +23235,7 @@ int runApplication(int argc, char** argv) {
         std::ifstream source(sourcePath, std::ios::binary);
         if (!source) {
             appendOutput("ERROR Could not open \"" + sourcePath.u8string() + "\".\r\n");
-#if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
+#if defined(_WIN32) && !defined(AXOLOTL_TEST_CONSOLE)
             runMessageLoop();
 #endif
             return 1;
@@ -23245,7 +23245,7 @@ int runApplication(int argc, char** argv) {
         const DWORD executableLength = GetModuleFileNameW(nullptr, executableBuffer, 32768);
         if (executableLength == 0 || executableLength >= 32768) {
             appendOutput("ERROR Could not locate the Axolotl executable.\r\n");
-#if !defined(TRG_TEST_CONSOLE)
+#if !defined(AXOLOTL_TEST_CONSOLE)
             runMessageLoop();
 #endif
             return 1;
@@ -23265,11 +23265,11 @@ int runApplication(int argc, char** argv) {
         if (!output) { appendOutput("ERROR Could not write " + outputPath.u8string() + "\r\n"); return 1; }
         output << source.rdbuf();
         for (unsigned byte = 0; byte < 8; ++byte) output.put(static_cast<char>((payloadSize >> (byte * 8)) & 0xff));
-        output.write("TRGPKG01", 8);
+        output.write("AxolotlPKG01", 8);
         output.close();
         if (!output) { appendOutput("ERROR Could not finish writing " + outputPath.u8string() + "\r\n"); return 1; }
         appendOutput("Created " + outputPath.u8string() + " (standalone Axolotl app).\r\n");
-#if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
+#if defined(_WIN32) && !defined(AXOLOTL_TEST_CONSOLE)
         runMessageLoop();
 #endif
         return 0;
@@ -23302,7 +23302,7 @@ int runApplication(int argc, char** argv) {
                 executable.seekg(totalSize - 8);
                 char marker[8] = {};
                 executable.read(marker, 8);
-                if (executable && std::string(marker, 8) == "TRGPKG01") {
+                if (executable && std::string(marker, 8) == "AxolotlPKG01") {
                     executable.seekg(totalSize - 16);
                     std::uint64_t payloadSize = 0;
                     for (unsigned byte = 0; byte < 8; ++byte) {
@@ -23311,8 +23311,8 @@ int runApplication(int argc, char** argv) {
                         payloadSize |= static_cast<std::uint64_t>(static_cast<unsigned char>(value)) << (byte * 8);
                     }
                     if (payloadSize > static_cast<std::uint64_t>(totalSize - 16)) {
-                        appendOutput("ERROR Invalid embedded TRG program.\r\n");
-#if !defined(TRG_TEST_CONSOLE)
+                        appendOutput("ERROR Invalid embedded Axolotl program.\r\n");
+#if !defined(AXOLOTL_TEST_CONSOLE)
                         runMessageLoop();
 #endif
                         return 1;
@@ -23321,8 +23321,8 @@ int runApplication(int argc, char** argv) {
                     embeddedSource.resize(static_cast<std::size_t>(payloadSize));
                     if (payloadSize > 0) executable.read(&embeddedSource[0], static_cast<std::streamsize>(payloadSize));
                     if (!executable) {
-                        appendOutput("ERROR Could not read embedded TRG program.\r\n");
-#if !defined(TRG_TEST_CONSOLE)
+                        appendOutput("ERROR Could not read embedded Axolotl program.\r\n");
+#if !defined(AXOLOTL_TEST_CONSOLE)
                         runMessageLoop();
 #endif
                         return 1;
@@ -23345,7 +23345,7 @@ int runApplication(int argc, char** argv) {
         std::ifstream file(scriptPath);
         if (!file.is_open()) {
             appendOutput("ERROR Could not open \"" + scriptPath.u8string() + "\".\r\n");
-#if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
+#if defined(_WIN32) && !defined(AXOLOTL_TEST_CONSOLE)
             standaloneTerminalMode = true;
             previewMode = true;
             SetWindowTextW(mainWindow, L"Axolotl Terminal - Launch error");
@@ -23385,16 +23385,16 @@ int runApplication(int argc, char** argv) {
 #endif
     }
 
-#if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
+#if defined(_WIN32) && !defined(AXOLOTL_TEST_CONSOLE)
     LibraryState launchLibraries;
     const std::vector<std::string> launchProgram = mergePrograms(program, currentSourcePath, true, true);
     scanLibraries(launchProgram, launchLibraries);
     preparedLaunchProgram = launchProgram;
     preparedLaunchProgramReady = true;
-#if defined(TRG_FORCE_UI_APP)
+#if defined(AXOLOTL_FORCE_UI_APP)
     standaloneAppMode = true;
     standaloneTerminalMode = false;
-#elif defined(TRG_FORCE_CONSOLE_APP)
+#elif defined(AXOLOTL_FORCE_CONSOLE_APP)
     standaloneAppMode = false;
     standaloneTerminalMode = true;
 #else
@@ -23417,19 +23417,19 @@ int runApplication(int argc, char** argv) {
     }
 #endif
     executeProgram(program);
-#if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
+#if defined(_WIN32) && !defined(AXOLOTL_TEST_CONSOLE)
     runMessageLoop();
 #endif
     return 0;
 }
 
 
-#if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
+#if defined(_WIN32) && !defined(AXOLOTL_TEST_CONSOLE)
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int argumentCount = 0;
     LPWSTR* wideArguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
     if (!wideArguments) {
-        MessageBoxW(nullptr, L"Could not read the TRG command line.", L"Axolotl error", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, L"Could not read the Axolotl command line.", L"Axolotl error", MB_OK | MB_ICONERROR);
         return 1;
     }
     std::vector<std::string> arguments;
@@ -23442,9 +23442,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     return runApplication(argumentCount, narrowArguments.data());
 }
 #endif
-#if !defined(_WIN32) || defined(TRG_TEST_CONSOLE)
-#if defined(TRG_BUILD_SHARED)
-int trg_embedded_main(int argc, char** argv) {
+#if !defined(_WIN32) || defined(AXOLOTL_TEST_CONSOLE)
+#if defined(AXOLOTL_BUILD_SHARED)
+int axolotl_embedded_main(int argc, char** argv) {
     return runApplication(argc, argv);
 }
 #else

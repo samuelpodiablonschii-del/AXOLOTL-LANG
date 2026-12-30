@@ -1,7 +1,7 @@
-#ifndef TRG_MEMORY_H
-#define TRG_MEMORY_H
+#ifndef AXOLOTL_MEMORY_H
+#define AXOLOTL_MEMORY_H
 
-// TRG memory library: bounded, explicitly managed native byte allocations.
+// Axolotl memory library: bounded, explicitly managed native byte allocations.
 // Handles are opaque capabilities; offsets and every access are bounds-checked.
 #include <algorithm>
 #include <cmath>
@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace trg::memory {
+namespace axolotl::memory {
 struct Block { std::vector<std::uint8_t> bytes; };
 inline std::unordered_map<std::uint64_t, Block> blocks;
 inline std::uint64_t nextId = 1;
@@ -362,5 +362,5 @@ inline bool copy(const std::string& source, const std::string& destination, std:
     if (size > src->bytes.size()-so || size > dst->bytes.size()-doff) { error="memory copy exceeds allocation bounds"; return false; }
     std::memmove(dst->bytes.data()+doff,src->bytes.data()+so,size); return true;
 }
-} // namespace trg::memory
+} // namespace axolotl::memory
 #endif

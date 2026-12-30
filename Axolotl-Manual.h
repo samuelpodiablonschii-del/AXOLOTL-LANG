@@ -1,7 +1,7 @@
-#ifndef TRG_MANUAL_H
-#define TRG_MANUAL_H
+#ifndef AXOLOTL_MANUAL_H
+#define AXOLOTL_MANUAL_H
 
-// Portable assembly-style virtual machine for TRG's manual library.
+// Portable assembly-style virtual machine for Axolotl's manual library.
 // This is a bounded virtual CPU, not unrestricted host-process inline assembly.
 #include <array>
 #include <cstdint>
@@ -15,7 +15,7 @@
 #include <algorithm>
 #include <cctype>
 
-namespace trg::manual {
+namespace axolotl::manual {
 struct Flags { bool zero=false,negative=false,carry=false,overflow=false; };
 
 class Machine {
@@ -130,5 +130,5 @@ public:
         }
     }
 };
-} // namespace trg::manual
+} // namespace axolotl::manual
 #endif

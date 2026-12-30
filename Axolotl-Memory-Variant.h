@@ -1,12 +1,12 @@
-#ifndef TRG_MEMORY_VARIANT_H
-#define TRG_MEMORY_VARIANT_H
+#ifndef AXOLOTL_MEMORY_VARIANT_H
+#define AXOLOTL_MEMORY_VARIANT_H
 
-// Tagged, type-safe values stored inside TRG bounded memory allocations.
-// Include after TRG-Memory.h. Payloads are length-prefixed and never coerced
+// Tagged, type-safe values stored inside Axolotl bounded memory allocations.
+// Include after Axolotl-Memory.h. Payloads are length-prefixed and never coerced
 // through double, so exact integer words (including i/u128 and i/u256) survive.
-#include "TRG-Memory.h"
+#include "Axolotl-Memory.h"
 
-namespace trg::memory {
+namespace axolotl::memory {
 struct VariantValue {
     std::string type;
     std::string value;
@@ -156,5 +156,5 @@ inline bool variantType(const std::string& handle, std::string& type,
     type = std::move(value.type);
     return true;
 }
-} // namespace trg::memory
+} // namespace axolotl::memory
 #endif

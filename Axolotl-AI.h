@@ -1,5 +1,5 @@
 #pragma once
-// TRG AI tensor/autograd foundation. Header-only C++17 implementation.
+// Axolotl AI tensor/autograd foundation. Header-only C++17 implementation.
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace trg::ai {
+namespace axolotl::ai {
 struct TensorNode {
     std::vector<std::size_t> shape;
     std::vector<double> data;
@@ -183,4 +183,4 @@ public:
         return Tensor(n);
     }
 };
-} // namespace trg::ai
+} // namespace axolotl::ai

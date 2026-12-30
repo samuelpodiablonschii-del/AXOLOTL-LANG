@@ -1,7 +1,7 @@
-#ifndef TRG_ART_H
-#define TRG_ART_H
+#ifndef AXOLOTL_ART_H
+#define AXOLOTL_ART_H
 
-// TRG Art: resolution-independent vector scene model and SVG interchange.
+// Axolotl Art: resolution-independent vector scene model and SVG interchange.
 // Header-only and platform-neutral; renderers consume Scene::items()/definitions().
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace trg::art {
+namespace axolotl::art {
 
 enum class Kind : std::uint8_t {
     Group, Rectangle, Circle, Ellipse, Line, Polygon, Polyline, Star,
@@ -320,7 +320,7 @@ inline std::string toSvg(const Scene& scene){
         else if(a.kind==Kind::Text)o<<" x=\""<<number(a.x)<<"\" y=\""<<number(a.y)<<"\"";
         else if(a.kind==Kind::Image)o<<" x=\""<<number(a.x)<<"\" y=\""<<number(a.y)<<"\" width=\""<<number(a.width)<<"\" height=\""<<number(a.height)<<"\"";
         else if(a.kind==Kind::Polygon||a.kind==Kind::Polyline){o<<" points=\"";for(auto p:a.points)o<<number(p.x)<<','<<number(p.y)<<' ';o<<"\"";}
-        if(!a.parent.empty())o<<" data-trg-parent=\""<<escapeXml(a.parent)<<"\"";
+        if(!a.parent.empty())o<<" data-axolotl-parent=\""<<escapeXml(a.parent)<<"\"";
         if(a.kind==Kind::Image||a.kind==Kind::Use){if(!a.href.empty())o<<" href=\""<<escapeXml(a.href)<<"\"";}
         const std::string fill=a.fill.kind==PaintKind::None?"none":a.fill.kind==PaintKind::Solid?(a.fill.color=="#FFFFFFFF"?a.color:a.fill.color):a.fill.reference.empty()?a.color:"url(#"+a.fill.reference+")";
         const std::string stroke=a.stroke.kind==PaintKind::None?"none":a.stroke.kind==PaintKind::Solid?a.stroke.color:a.stroke.reference.empty()?a.strokeColor:"url(#"+a.stroke.reference+")";
@@ -380,5 +380,5 @@ inline bool fromSvg(const std::string& svg,Scene& scene,std::string* error=nullp
     scene=std::move(parsed);return true;
 }
 
-} // namespace trg::art
+} // namespace axolotl::art
 #endif

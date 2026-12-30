@@ -1,5 +1,5 @@
-#ifndef TRG_UI_H
-#define TRG_UI_H
+#ifndef AXOLOTL_UI_H
+#define AXOLOTL_UI_H
 
 #include <algorithm>
 #include <cctype>
@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace trg::ui {
+namespace axolotl::ui {
 
 enum class WidgetType : std::uint8_t {
     Container, Text, Button, TextField, PasswordField, NumberField, SearchField,
@@ -145,7 +145,7 @@ public:
         // internal stable identity so events and layout can still address them.
         if (widget.name.empty()) {
             do {
-                widget.name = "__trg_widget_" + std::to_string(nextAutoName_++);
+                widget.name = "__axolotl_widget_" + std::to_string(nextAutoName_++);
             } while (index_.find(widget.name) != index_.end());
         }
         if (!widget.valid(reason)) return false;
@@ -677,5 +677,5 @@ public:
     }
 };
 
-} // namespace trg::ui
-#endif // TRG_UI_H
+} // namespace axolotl::ui
+#endif // AXOLOTL_UI_H

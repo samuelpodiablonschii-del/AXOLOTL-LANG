@@ -1,6 +1,6 @@
 #pragma once
 
-// TRG Audio: dependency-free PCM synthesis and beat sequencing.
+// Axolotl Audio: dependency-free PCM synthesis and beat sequencing.
 // Real-time PCM synthesis shared by the interpreter's native audio backends.
 #include <algorithm>
 #include <cmath>
@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace trg::audio {
+namespace axolotl::audio {
 
 enum class Waveform { Sine, Square, Triangle, Saw, Noise };
 
@@ -298,4 +298,4 @@ private:
     }
 };
 
-} // namespace trg::audio
+} // namespace axolotl::audio
