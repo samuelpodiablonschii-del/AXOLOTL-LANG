@@ -1,5 +1,5 @@
 #define _XOPEN_SOURCE 700
-#include "trg_vm.h"
+#include "axolotl_vm.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,7 +83,7 @@ static void report_set_source(const char *source,size_t length,const char *filen
     free(report_source);report_source=copy;report_source_length=length;
     snprintf(report_filename,sizeof(report_filename),"%s",filename&&*filename?filename:"program.axo");
 }
-static size_t report_token(const trg_diagnostic *d,char *out,size_t cap) {
+static size_t report_token(const axolotl_diagnostic *d,char *out,size_t cap) {
     if(!report_source||!cap||!d->line)return 0;
     size_t pos=0,line=1;
     while(pos<report_source_length&&line<d->line){if(report_source[pos++]=='\n')line++;}
@@ -135,26 +135,26 @@ static const char *report_suggestion(const char *word) {
     }
     return best&&score>0&&score<=2?best:NULL;
 }
-static const char *report_category(trg_error_code code) {
+static const char *report_category(axolotl_error_code code) {
     switch(code){
-        case TRG_ERROR_SYNTAX:return "syntax";
-        case TRG_ERROR_TYPE:return "type";
-        case TRG_ERROR_RUNTIME:return "runtime";
-        case TRG_ERROR_IO:return "io";
-        case TRG_ERROR_OUT_OF_MEMORY:return "memory";
-        case TRG_ERROR_OVERFLOW:return "overflow";
-        case TRG_ERROR_INVALID_ARGUMENT:return "argument";
-        case TRG_ERROR_UNSUPPORTED:return "unsupported";
+        case AXOLOTL_ERROR_SYNTAX:return "syntax";
+        case AXOLOTL_ERROR_TYPE:return "type";
+        case AXOLOTL_ERROR_RUNTIME:return "runtime";
+        case AXOLOTL_ERROR_IO:return "io";
+        case AXOLOTL_ERROR_OUT_OF_MEMORY:return "memory";
+        case AXOLOTL_ERROR_OVERFLOW:return "overflow";
+        case AXOLOTL_ERROR_INVALID_ARGUMENT:return "argument";
+        case AXOLOTL_ERROR_UNSUPPORTED:return "unsupported";
         default:return "error";
     }
 }
-static int report(const trg_diagnostic *diagnostic) {
+static int report(const axolotl_diagnostic *diagnostic) {
     char token[96]={0};
     size_t n=report_token(diagnostic,token,sizeof(token));
-    const char *suggestion=(diagnostic->code==TRG_ERROR_SYNTAX||diagnostic->code==TRG_ERROR_UNSUPPORTED||diagnostic->code==TRG_ERROR_RUNTIME)&&n?report_suggestion(token):NULL;
-    const char *category=suggestion&&diagnostic->code==TRG_ERROR_RUNTIME?"syntax":report_category(diagnostic->code);
+    const char *suggestion=(diagnostic->code==AXOLOTL_ERROR_SYNTAX||diagnostic->code==AXOLOTL_ERROR_UNSUPPORTED||diagnostic->code==AXOLOTL_ERROR_RUNTIME)&&n?report_suggestion(token):NULL;
+    const char *category=suggestion&&diagnostic->code==AXOLOTL_ERROR_RUNTIME?"syntax":report_category(diagnostic->code);
     fprintf(stderr,"%s | %s error | line %zu | column %zu",
-            diagnostic->source[0]&&strcmp(diagnostic->source,"TRGVM")!=0?diagnostic->source:(report_filename[0]?report_filename:"program.axo"),
+            diagnostic->source[0]&&strcmp(diagnostic->source,"AXOLOTLVM")!=0?diagnostic->source:(report_filename[0]?report_filename:"program.axo"),
             category,diagnostic->line,diagnostic->column);
     if(n)fprintf(stderr," | \"%s\"",token);
     if(suggestion)fprintf(stderr," | try %s",suggestion);
@@ -164,7 +164,7 @@ static int report(const trg_diagnostic *diagnostic) {
 }
 
 static void usage(const char *program) {
-    fprintf(stderr, "TRG C runtime (experimental core)\n");
+    fprintf(stderr, "Axolotl C runtime (experimental core)\n");
     fprintf(stderr, "Usage: %s run <program.axo|program.axoc>\n", program);
     fprintf(stderr, "       %s compile <program.axo> -o <program.axoc>\n", program);
     fprintf(stderr, "       %s build <program.axo> -o <program.exe>\n", program);
@@ -196,69 +196,69 @@ static bool cli_read_u64(FILE *f,uint64_t *value){unsigned char bytes[8];if(frea
 static bool cli_copy_stream(FILE *input,FILE *output){
     unsigned char buffer[65536];for(;;){size_t n=fread(buffer,1,sizeof(buffer),input);if(n&&fwrite(buffer,1,n,output)!=n)return false;if(n<sizeof(buffer))return !ferror(input);} 
 }
-static bool cli_build_executable(const char *self,const char *source_path,const char *output_path,trg_diagnostic *diagnostic){
-    if(!self||!source_path||!output_path){trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"invalid standalone executable paths");return false;}
-    char *absolute_output=cli_absolute_path(output_path);if(!absolute_output){trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"unable to resolve standalone output path");return false;}
-    if(strcmp(self,absolute_output)==0){free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"output path refers to the running executable");return false;}
+static bool cli_build_executable(const char *self,const char *source_path,const char *output_path,axolotl_diagnostic *diagnostic){
+    if(!self||!source_path||!output_path){axolotl_diagnostic_set(diagnostic,AXOLOTL_ERROR_INVALID_ARGUMENT,output_path,1,1,"invalid standalone executable paths");return false;}
+    char *absolute_output=cli_absolute_path(output_path);if(!absolute_output){axolotl_diagnostic_set(diagnostic,AXOLOTL_ERROR_INVALID_ARGUMENT,output_path,1,1,"unable to resolve standalone output path");return false;}
+    if(strcmp(self,absolute_output)==0){free(absolute_output);axolotl_diagnostic_set(diagnostic,AXOLOTL_ERROR_INVALID_ARGUMENT,output_path,1,1,"output path refers to the running executable");return false;}
 #ifdef _WIN32
-    char self_full[PATH_MAX];if(_fullpath(self_full,self,sizeof(self_full))&&_stricmp(self_full,absolute_output)==0){free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"output path refers to the running executable");return false;}
+    char self_full[PATH_MAX];if(_fullpath(self_full,self,sizeof(self_full))&&_stricmp(self_full,absolute_output)==0){free(absolute_output);axolotl_diagnostic_set(diagnostic,AXOLOTL_ERROR_INVALID_ARGUMENT,output_path,1,1,"output path refers to the running executable");return false;}
 #else
-    struct stat self_info,output_info;if(stat(self,&self_info)==0&&stat(absolute_output,&output_info)==0&&self_info.st_dev==output_info.st_dev&&self_info.st_ino==output_info.st_ino){free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,output_path,1,1,"output path refers to the running executable");return false;}
+    struct stat self_info,output_info;if(stat(self,&self_info)==0&&stat(absolute_output,&output_info)==0&&self_info.st_dev==output_info.st_dev&&self_info.st_ino==output_info.st_ino){free(absolute_output);axolotl_diagnostic_set(diagnostic,AXOLOTL_ERROR_INVALID_ARGUMENT,output_path,1,1,"output path refers to the running executable");return false;}
 #endif
-    trg_string source;if(!trg_platform_read_file(source_path,&source,NULL,diagnostic)){free(absolute_output);return false;}
-    if(source.length>64u*1024u*1024u){trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_INVALID_ARGUMENT,source_path,1,1,"standalone source exceeds the 64 MiB limit");return false;}
-    cli_set_project_directory(source_path);report_set_source(source.data,source.length,source_path);trg_vm_program *check=NULL;bool compiled=trg_vm_compile(source.data,source.length,source_path,&check,diagnostic);if(!compiled){trg_string_destroy(&source);free(absolute_output);return false;}trg_vm_program_destroy(check);
-    FILE *input=fopen(self,"rb");if(!input){trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"cannot open the current TRG-C executable");return false;}
-    FILE *output=fopen(absolute_output,"wb");if(!output){fclose(input);trg_string_destroy(&source);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,output_path,1,1,"cannot create standalone executable");return false;}
+    axolotl_string source;if(!axolotl_platform_read_file(source_path,&source,NULL,diagnostic)){free(absolute_output);return false;}
+    if(source.length>64u*1024u*1024u){axolotl_string_destroy(&source);free(absolute_output);axolotl_diagnostic_set(diagnostic,AXOLOTL_ERROR_INVALID_ARGUMENT,source_path,1,1,"standalone source exceeds the 64 MiB limit");return false;}
+    cli_set_project_directory(source_path);report_set_source(source.data,source.length,source_path);axolotl_vm_program *check=NULL;bool compiled=axolotl_vm_compile(source.data,source.length,source_path,&check,diagnostic);if(!compiled){axolotl_string_destroy(&source);free(absolute_output);return false;}axolotl_vm_program_destroy(check);
+    FILE *input=fopen(self,"rb");if(!input){axolotl_string_destroy(&source);free(absolute_output);axolotl_diagnostic_set(diagnostic,AXOLOTL_ERROR_IO,self,1,1,"cannot open the current Axolotl-C executable");return false;}
+    FILE *output=fopen(absolute_output,"wb");if(!output){fclose(input);axolotl_string_destroy(&source);free(absolute_output);axolotl_diagnostic_set(diagnostic,AXOLOTL_ERROR_IO,output_path,1,1,"cannot create standalone executable");return false;}
     static const unsigned char magic[8]={'T','R','G','E','X','E','0','1'};
     bool ok=cli_copy_stream(input,output)&&(!source.length||fwrite(source.data,1,source.length,output)==source.length)&&fwrite(magic,1,8,output)==8&&cli_write_u64(output,(uint64_t)source.length);
     if(fflush(output)!=0)ok=false;if(fclose(input)!=0)ok=false;if(fclose(output)!=0)ok=false;
 #ifndef _WIN32
     if(ok){struct stat info;if(stat(self,&info)==0)(void)chmod(absolute_output,info.st_mode&0777);}
 #endif
-    trg_string_destroy(&source);
-    if(!ok){remove(absolute_output);free(absolute_output);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,output_path,1,1,"failed writing standalone executable");return false;}
+    axolotl_string_destroy(&source);
+    if(!ok){remove(absolute_output);free(absolute_output);axolotl_diagnostic_set(diagnostic,AXOLOTL_ERROR_IO,output_path,1,1,"failed writing standalone executable");return false;}
     free(absolute_output);return true;
 }
-static int cli_run_embedded(const char *self,const trg_vm_io *io,trg_diagnostic *diagnostic){
+static int cli_run_embedded(const char *self,const axolotl_vm_io *io,axolotl_diagnostic *diagnostic){
     FILE *file=fopen(self,"rb");if(!file)return -1;if(fseek(file,0,SEEK_END)!=0){fclose(file);return -1;}long end=ftell(file);if(end<16||fseek(file,end-16,SEEK_SET)!=0){fclose(file);return -1;}
-    unsigned char magic[8];uint64_t length=0;if(fread(magic,1,8,file)!=8||memcmp(magic,"TRGEXE01",8)!=0){fclose(file);return -1;}
-    if(!cli_read_u64(file,&length)||length>64u*1024u*1024u||length>(uint64_t)end-16u){fclose(file);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"invalid embedded TRG executable footer");return report(diagnostic);}
-    uint64_t offset=(uint64_t)end-16u-length;if(offset>(uint64_t)LONG_MAX||fseek(file,(long)offset,SEEK_SET)!=0){fclose(file);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"invalid embedded TRG source offset");return report(diagnostic);}
-    char *source=(char*)malloc((size_t)length+1);if(!source){fclose(file);trg_diagnostic_set(diagnostic,TRG_ERROR_OUT_OF_MEMORY,self,1,1,"out of memory loading embedded TRG source");return report(diagnostic);}
-    bool read_ok=!length||fread(source,1,(size_t)length,file)==(size_t)length;fclose(file);if(!read_ok){free(source);trg_diagnostic_set(diagnostic,TRG_ERROR_IO,self,1,1,"failed reading embedded TRG source");return report(diagnostic);}source[length]=0;
-    report_set_source(source,(size_t)length,self);trg_vm_program *program=NULL;bool compiled=trg_vm_compile(source,(size_t)length,self,&program,diagnostic);free(source);if(!compiled)return report(diagnostic);
-    cli_set_project_directory(self);bool ok=trg_vm_run(program,io,diagnostic);trg_vm_program_destroy(program);return ok?0:report(diagnostic);
+    unsigned char magic[8];uint64_t length=0;if(fread(magic,1,8,file)!=8||memcmp(magic,"AxolotlEXE01",8)!=0){fclose(file);return -1;}
+    if(!cli_read_u64(file,&length)||length>64u*1024u*1024u||length>(uint64_t)end-16u){fclose(file);axolotl_diagnostic_set(diagnostic,AXOLOTL_ERROR_IO,self,1,1,"invalid embedded Axolotl executable footer");return report(diagnostic);}
+    uint64_t offset=(uint64_t)end-16u-length;if(offset>(uint64_t)LONG_MAX||fseek(file,(long)offset,SEEK_SET)!=0){fclose(file);axolotl_diagnostic_set(diagnostic,AXOLOTL_ERROR_IO,self,1,1,"invalid embedded Axolotl source offset");return report(diagnostic);}
+    char *source=(char*)malloc((size_t)length+1);if(!source){fclose(file);axolotl_diagnostic_set(diagnostic,AXOLOTL_ERROR_OUT_OF_MEMORY,self,1,1,"out of memory loading embedded Axolotl source");return report(diagnostic);}
+    bool read_ok=!length||fread(source,1,(size_t)length,file)==(size_t)length;fclose(file);if(!read_ok){free(source);axolotl_diagnostic_set(diagnostic,AXOLOTL_ERROR_IO,self,1,1,"failed reading embedded Axolotl source");return report(diagnostic);}source[length]=0;
+    report_set_source(source,(size_t)length,self);axolotl_vm_program *program=NULL;bool compiled=axolotl_vm_compile(source,(size_t)length,self,&program,diagnostic);free(source);if(!compiled)return report(diagnostic);
+    cli_set_project_directory(self);bool ok=axolotl_vm_run(program,io,diagnostic);axolotl_vm_program_destroy(program);return ok?0:report(diagnostic);
 }
 int main(int argc, char **argv) {
-    trg_diagnostic diagnostic;
-    trg_vm_program *program = NULL;
-    trg_vm_io io = {0};
+    axolotl_diagnostic diagnostic;
+    axolotl_vm_program *program = NULL;
+    axolotl_vm_io io = {0};
     io.output = cli_output;
     io.input = cli_input;
     char self_path[PATH_MAX];
     bool have_self=cli_executable_path(argc>0?argv[0]:NULL,self_path,sizeof(self_path));
     if(argc==1&&have_self){int embedded=cli_run_embedded(self_path,&io,&diagnostic);if(embedded>=0)return embedded;}
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
-        puts("TRG-C 0.4.0 (C11 compiler, bytecode VM, libraries and standalone packager)");
+        puts("Axolotl-C 0.4.0 (C11 compiler, bytecode VM, libraries and standalone packager)");
         return 0;
     }
     if (argc == 5 && strcmp(argv[1], "build") == 0 && strcmp(argv[3], "-o") == 0) {
-        if(!have_self){trg_diagnostic_set(&diagnostic,TRG_ERROR_IO,argv[0],1,1,"cannot locate the current TRG-C executable");return report(&diagnostic);}
+        if(!have_self){axolotl_diagnostic_set(&diagnostic,AXOLOTL_ERROR_IO,argv[0],1,1,"cannot locate the current Axolotl-C executable");return report(&diagnostic);}
         if(!cli_build_executable(self_path,argv[2],argv[4],&diagnostic))return report(&diagnostic);
-        printf("Built standalone TRG executable %s\n",argv[4]);return 0;
+        printf("Built standalone Axolotl executable %s\n",argv[4]);return 0;
     }
     if (argc == 5 && strcmp(argv[1], "compile") == 0 && strcmp(argv[3], "-o") == 0) {
-        trg_string source;
-        if (!trg_platform_read_file(argv[2], &source, NULL, &diagnostic)) return report(&diagnostic);
-        char *output_path=cli_absolute_path(argv[4]);if(!output_path){trg_string_destroy(&source);trg_diagnostic_set(&diagnostic,TRG_ERROR_IO,argv[4],1,1,"cannot resolve bytecode output path");return report(&diagnostic);}
+        axolotl_string source;
+        if (!axolotl_platform_read_file(argv[2], &source, NULL, &diagnostic)) return report(&diagnostic);
+        char *output_path=cli_absolute_path(argv[4]);if(!output_path){axolotl_string_destroy(&source);axolotl_diagnostic_set(&diagnostic,AXOLOTL_ERROR_IO,argv[4],1,1,"cannot resolve bytecode output path");return report(&diagnostic);}
         cli_set_project_directory(argv[2]);
         report_set_source(source.data,source.length,argv[2]);
-        bool compiled = trg_vm_compile(source.data, source.length, argv[2], &program, &diagnostic);
-        trg_string_destroy(&source);
+        bool compiled = axolotl_vm_compile(source.data, source.length, argv[2], &program, &diagnostic);
+        axolotl_string_destroy(&source);
         if (!compiled){free(output_path);return report(&diagnostic);}
-        bool written = trg_vm_program_write(program, output_path, &diagnostic);free(output_path);
-        trg_vm_program_destroy(program);
+        bool written = axolotl_vm_program_write(program, output_path, &diagnostic);free(output_path);
+        axolotl_vm_program_destroy(program);
         if (!written) return report(&diagnostic);
         printf("Compiled %s -> %s\n", argv[2], argv[4]);
         return 0;
@@ -266,23 +266,23 @@ int main(int argc, char **argv) {
     const char *path = NULL;
     if (argc == 2) path = argv[1];
     else if (argc == 3 && strcmp(argv[1], "run") == 0) path = argv[2];
-    else { usage(argc > 0 ? argv[0] : "trg-c"); return 2; }
+    else { usage(argc > 0 ? argv[0] : "axolotl-c"); return 2; }
 
     size_t path_length = strlen(path);
-    bool bytecode = path_length >= 5 && strcmp(path + path_length - 5, ".trgc") == 0;
+    bool bytecode = path_length >= 5 && strcmp(path + path_length - 5, ".axolotlc") == 0;
     if (bytecode) {
-        if (!trg_vm_program_read(path, &program, &diagnostic)) return report(&diagnostic);
+        if (!axolotl_vm_program_read(path, &program, &diagnostic)) return report(&diagnostic);
     } else {
-        trg_string source;
-        if (!trg_platform_read_file(path, &source, NULL, &diagnostic)) return report(&diagnostic);
+        axolotl_string source;
+        if (!axolotl_platform_read_file(path, &source, NULL, &diagnostic)) return report(&diagnostic);
         cli_set_project_directory(path);
         report_set_source(source.data,source.length,path);
-        bool compiled = trg_vm_compile(source.data, source.length, path, &program, &diagnostic);
-        trg_string_destroy(&source);
+        bool compiled = axolotl_vm_compile(source.data, source.length, path, &program, &diagnostic);
+        axolotl_string_destroy(&source);
         if (!compiled) return report(&diagnostic);
     }
     if(bytecode)cli_set_project_directory(path);
-    bool ok = trg_vm_run(program, &io, &diagnostic);
-    trg_vm_program_destroy(program);
+    bool ok = axolotl_vm_run(program, &io, &diagnostic);
+    axolotl_vm_program_destroy(program);
     return ok ? 0 : report(&diagnostic);
 }

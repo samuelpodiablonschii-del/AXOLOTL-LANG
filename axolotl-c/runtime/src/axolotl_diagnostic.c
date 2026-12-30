@@ -1,4 +1,4 @@
-#include "trg_runtime.h"
+#include "axolotl_runtime.h"
 
 #include <string.h>
 
@@ -11,11 +11,11 @@ static void copy_text(char *destination, size_t capacity, const char *source) {
     destination[length] = '\0';
 }
 
-void trg_diagnostic_clear(trg_diagnostic *diagnostic) {
+void axolotl_diagnostic_clear(axolotl_diagnostic *diagnostic) {
     if (diagnostic != NULL) memset(diagnostic, 0, sizeof(*diagnostic));
 }
 
-void trg_diagnostic_set(trg_diagnostic *diagnostic, trg_error_code code,
+void axolotl_diagnostic_set(axolotl_diagnostic *diagnostic, axolotl_error_code code,
                         const char *source, size_t line, size_t column,
                         const char *message) {
     if (diagnostic == NULL) return;
@@ -26,17 +26,17 @@ void trg_diagnostic_set(trg_diagnostic *diagnostic, trg_error_code code,
     copy_text(diagnostic->message, sizeof(diagnostic->message), message);
 }
 
-const char *trg_error_code_name(trg_error_code code) {
+const char *axolotl_error_code_name(axolotl_error_code code) {
     switch (code) {
-        case TRG_ERROR_NONE: return "none";
-        case TRG_ERROR_OUT_OF_MEMORY: return "out_of_memory";
-        case TRG_ERROR_IO: return "io";
-        case TRG_ERROR_INVALID_ARGUMENT: return "invalid_argument";
-        case TRG_ERROR_OVERFLOW: return "overflow";
-        case TRG_ERROR_SYNTAX: return "syntax";
-        case TRG_ERROR_TYPE: return "type";
-        case TRG_ERROR_RUNTIME: return "runtime";
-        case TRG_ERROR_UNSUPPORTED: return "unsupported";
+        case AXOLOTL_ERROR_NONE: return "none";
+        case AXOLOTL_ERROR_OUT_OF_MEMORY: return "out_of_memory";
+        case AXOLOTL_ERROR_IO: return "io";
+        case AXOLOTL_ERROR_INVALID_ARGUMENT: return "invalid_argument";
+        case AXOLOTL_ERROR_OVERFLOW: return "overflow";
+        case AXOLOTL_ERROR_SYNTAX: return "syntax";
+        case AXOLOTL_ERROR_TYPE: return "type";
+        case AXOLOTL_ERROR_RUNTIME: return "runtime";
+        case AXOLOTL_ERROR_UNSUPPORTED: return "unsupported";
         default: return "unknown";
     }
 }
