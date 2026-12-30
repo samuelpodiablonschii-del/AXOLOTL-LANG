@@ -232,7 +232,7 @@ void writeEmbeddedFile(UINT resourceId, const std::filesystem::path& destination
 }
 
 void registerTrgFileType() {
-#ifdef TRG_INSTALLER_TEST
+#ifdef AXOLOTL_INSTALLER_TEST
     return;
 #else
     const std::wstring applicationId = L"Axolotl.SourceFile";
@@ -288,12 +288,12 @@ void installPackage() {
         if (error) throw std::runtime_error("Could not create the Program Files installation folder.");
 
         writeEmbeddedFile(editorResourceId, editorPath, L"Axolotl.exe");
-        std::filesystem::copy_file(editorPath, installDirectory / L"TRG.exe", std::filesystem::copy_options::overwrite_existing, error);
-        if (error) throw std::runtime_error("Could not create the legacy TRG.exe compatibility alias.");
+        std::filesystem::copy_file(editorPath, installDirectory / L"Axolotl.exe", std::filesystem::copy_options::overwrite_existing, error);
+        if (error) throw std::runtime_error("Could not create the legacy Axolotl.exe compatibility alias.");
         writeEmbeddedFile(uiAppResourceId, uiAppPath, L"UI-app.exe");
         writeEmbeddedFile(consoleAppResourceId, consoleAppPath, L"Console-app.exe");
         writeEmbeddedFile(checkerResourceId, checkerPath, L"Checker.exe");
-        writeEmbeddedFile(connectResourceId, connectPath, L"TRG-Connect.exe");
+        writeEmbeddedFile(connectResourceId, connectPath, L"Axolotl-Connect.exe");
         std::filesystem::copy_file(connectPath, installDirectory / L"Axolotl-Connect.exe", std::filesystem::copy_options::overwrite_existing, error);
         if (error) throw std::runtime_error("Could not create the Axolotl Connect executable alias.");
         writeEmbeddedFile(rulesResourceId, installDirectory / L"checker.txt", L"checker.txt");
@@ -335,7 +335,7 @@ void openExample() {
 }
 
 bool isElevated() {
-#ifdef TRG_INSTALLER_TEST
+#ifdef AXOLOTL_INSTALLER_TEST
     return true;
 #else
     HANDLE token = nullptr;
@@ -432,7 +432,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
 
     std::filesystem::path programFiles;
     std::filesystem::path desktop;
-#ifdef TRG_INSTALLER_TEST
+#ifdef AXOLOTL_INSTALLER_TEST
     wchar_t temporary[MAX_PATH] = {};
     const DWORD temporaryLength = GetTempPathW(MAX_PATH, temporary);
     if (temporaryLength == 0 || temporaryLength >= MAX_PATH) {
@@ -440,7 +440,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
                     L"Axolotl Installer error", MB_OK | MB_ICONERROR);
         return 1;
     }
-    const std::filesystem::path testRoot = std::filesystem::path(temporary) / L"TRG-Installer-Test";
+    const std::filesystem::path testRoot = std::filesystem::path(temporary) / L"Axolotl-Installer-Test";
     programFiles = testRoot / L"Program Files";
     desktop = testRoot / L"Desktop";
     std::error_code testFolderError;
@@ -467,7 +467,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     uiAppPath = installDirectory / L"UI-app.exe";
     consoleAppPath = installDirectory / L"Console-app.exe";
     checkerPath = installDirectory / L"Checker.exe";
-    connectPath = installDirectory / L"TRG-Connect.exe";
+    connectPath = installDirectory / L"Axolotl-Connect.exe";
     try {
         shortcutPath = desktopShortcutPath(desktop);
         examplePath = desktopExamplePath(desktop);
@@ -520,7 +520,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     const std::wstring storageText = L"Installer: " + formatMiB(installerFileSize) +
         L"; installed files: " + formatMiB(requiredStorage) +
         L"\r\nInstall folder: " + installDirectory.wstring();
-    const wchar_t* className = L"TRGInstallerWindow";
+    const wchar_t* className = L"AxolotlInstallerWindow";
     WNDCLASSW windowClass = {};
     windowClass.lpfnWndProc = installerWindowProc;
     windowClass.hInstance = instance;

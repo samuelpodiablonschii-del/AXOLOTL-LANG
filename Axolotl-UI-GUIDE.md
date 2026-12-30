@@ -1,4 +1,4 @@
-# TRG UI layout and interaction model
+# Axolotl UI layout and interaction model
 
 The shared C++ UI model now supports responsive grids, edge anchoring, hover state, and pressed state. Existing absolute-positioned scripts remain valid.
 
@@ -6,7 +6,7 @@ The shared C++ UI model now supports responsive grids, edge anchoring, hover sta
 
 Use a named block as the layout parent. Children declared with parent are arranged in a grid whose column count is selected from the available parent width.
 
-```trg
+```axolotl
 add (ui)
 
 block name panel x 5 y 5 w 90 h 90 color "#171421"
@@ -30,7 +30,7 @@ button name two parent panel label "Two" (
 
 Anchors are distances from the matching parent edge. Use them on a child block or button and give its parent an absolute layout:
 
-```trg
+```axolotl
 block name panel x 5 y 5 w 90 h 90 color "#171421"
 layout panel mode absolute
 
@@ -49,7 +49,7 @@ button name save parent panel label "Save" anchor_left 3 anchor_right 3 anchor_b
 
 Every UI coordinate, dimension, anchor offset, and text size accepts the same CSS-style measurement parser. Values are converted to Axolotl's existing 0..100 screen-relative coordinate system:
 
-\`\`\`trg
+\`\`\`axolotl
 add (ui)
 
 unit pageWidth = 100vw
@@ -78,15 +78,15 @@ fr, auto, min-content, max-content, and fit-content are not scalar measurement u
 
 ## Shared widget states
 
-The C++ trg::ui::Widget model exposes hovered, pressed, and selected state, a tooltip text field, and event types for hover enter/leave and press/release. The event dispatcher validates and tracks those states.
+The C++ axolotl::ui::Widget model exposes hovered, pressed, and selected state, a tooltip text field, and event types for hover enter/leave and press/release. The event dispatcher validates and tracks those states.
 
-The shared widget model also includes value validation and change/select events for sliders, checkboxes, switches, dropdowns, radio groups, and segmented controls. These are model/runtime primitives; this document does not claim that every control has a complete native TRG source-level declaration and visual renderer yet.
+The shared widget model also includes value validation and change/select events for sliders, checkboxes, switches, dropdowns, radio groups, and segmented controls. These are model/runtime primitives; this document does not claim that every control has a complete native Axolotl source-level declaration and visual renderer yet.
 
 ## Screen groups
 
 A named `group` can act as a screen. Set its initial visibility in the header, then switch between screens from button callbacks with `show NAME` and `hide NAME`.
 
-```trg
+```axolotl
 add (ui)
 
 group menu visible true (
@@ -104,4 +104,4 @@ group game visible false (
 )
 ```
 
-The `game` library enables this UI model together with physics, drag-launch players, invisible edge walls, and automatic fixed-rate physics updates. See [TRG-GAME-GUIDE.md](TRG-GAME-GUIDE.md).
+The `game` library enables this UI model together with physics, drag-launch players, invisible edge walls, and automatic fixed-rate physics updates. See [Axolotl-GAME-GUIDE.md](Axolotl-GAME-GUIDE.md).

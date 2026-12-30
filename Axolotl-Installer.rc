@@ -10,7 +10,7 @@
 #define IDR_CHECKER 209
 
 IDI_AXOLOTL ICON "axolotl.ico"
-IDR_EDITOR RCDATA "TRG-build.exe"
+IDR_EDITOR RCDATA "Axolotl-build.exe"
 IDR_EXAMPLE RCDATA "Axolotl-Example.axo"
 IDR_README RCDATA "README.md"
 IDR_ICON RCDATA "axolotl.ico"
@@ -23,4 +23,4 @@ IDR_CHECKER RCDATA "Checker.exe"
 #define IDR_CHECKER_RULES 210
 #define IDR_CONNECT 211
 IDR_CHECKER_RULES RCDATA "checker.txt"
-IDR_CONNECT RCDATA "TRG-Connect.exe"
+IDR_CONNECT RCDATA "Axolotl-Connect.exe"

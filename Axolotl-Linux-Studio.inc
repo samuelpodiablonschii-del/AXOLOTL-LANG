@@ -1,7 +1,7 @@
-// Native Linux Bolt Studio editor. Included by TRG.cpp after the SDL2 runtime.
+// Native Linux Bolt Studio editor. Included by Axolotl.cpp after the SDL2 runtime.
 #ifdef __linux__
 
-namespace trg_linux_studio {
+namespace axolotl_linux_studio {
 
 struct EditorState {
     std::string source;
@@ -128,10 +128,10 @@ static void runSource(EditorState& e,const std::string& source,const std::string
     auto* old=std::cout.rdbuf(captured.rdbuf());
     try {
         std::istringstream in(source);
-        trgStudioLineHook = [&](std::size_t line, const Vars& variables) {
+        axolotlStudioLineHook = [&](std::size_t line, const Vars& variables) {
             e.currentLine = line;
             e.debugActive = true;
-            const std::size_t depth = trgCallStack.size();
+            const std::size_t depth = axolotlCallStack.size();
             const bool stepPause = e.debugStep == 2 || (e.debugStep == 1 && depth <= e.debugStepDepth) || (e.debugStep == 3 && depth < e.debugStepDepth);
             if (!e.breakpoints.count(line) && !stepPause) return;
             e.debugStep = 0;
@@ -162,8 +162,8 @@ static void runSource(EditorState& e,const std::string& source,const std::string
                         const SDL_Keycode key = debugEvent.key.keysym.sym;
                         const bool shift = (debugEvent.key.keysym.mod & KMOD_SHIFT) != 0;
                         if (key == SDLK_F5) { e.debugStep = 0; paused = false; }
-                        else if (key == SDLK_F10) { e.debugStep = 1; e.debugStepDepth = trgCallStack.size(); paused = false; }
-                        else if (key == SDLK_F11) { e.debugStep = shift ? 3 : 2; e.debugStepDepth = trgCallStack.size(); paused = false; }
+                        else if (key == SDLK_F10) { e.debugStep = 1; e.debugStepDepth = axolotlCallStack.size(); paused = false; }
+                        else if (key == SDLK_F11) { e.debugStep = shift ? 3 : 2; e.debugStepDepth = axolotlCallStack.size(); paused = false; }
                         else if (key == SDLK_ESCAPE) { e.debugStep = 0; paused = false; }
                     }
                 }
@@ -177,19 +177,19 @@ static void runSource(EditorState& e,const std::string& source,const std::string
             e.status = "Resumed — execution line " + std::to_string(line);
         };
         executeProgram(readProgram(in));
-        trgStudioLineHook = {};
+        axolotlStudioLineHook = {};
     } catch(const std::exception& ex) {
-        trgStudioLineHook = {};
+        axolotlStudioLineHook = {};
         captured<<"ERROR: "<<ex.what()<<"\n";
     } catch(...) {
-        trgStudioLineHook = {};
+        axolotlStudioLineHook = {};
         captured<<"ERROR: Unknown runtime exception\n";
     }
     std::cout.rdbuf(old);
     e.output=captured.str();
     if(e.output.empty()) e.output="Program finished with no console output.";
     e.status=labelText+" — close the preview window to return to Studio.";
-    trgStudioLineHook = {};
+    axolotlStudioLineHook = {};
     currentSourcePath=previous;projectRoot=previousRoot;
 }
 static void run(EditorState& e,SDL_Window* window,SDL_Renderer* renderer,TTF_Font* font,TTF_Font* small) {
@@ -213,7 +213,7 @@ static TTF_Font* monoFont(int size) {
     const char* paths[]={"/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
         "/usr/share/fonts/truetype/liberation2/LiberationMono-Regular.ttf"};
     for(const char* p:paths){TTF_Font* f=TTF_OpenFont(p,size);if(f)return f;}
-    return trg_linux_ui::openFont(size,false);
+    return axolotl_linux_ui::openFont(size,false);
 }
 static void fill(SDL_Renderer* r,int x,int y,int w,int h,SDL_Color c) {
     SDL_SetRenderDrawColor(r,c.r,c.g,c.b,c.a);SDL_Rect a{x,y,w,h};SDL_RenderFillRect(r,&a);
@@ -266,7 +266,7 @@ static void drawEditor(SDL_Renderer* r,EditorState& e,int w,int h,TTF_Font* font
     fill(r,172,54,w-172,outputY-54,editorBg);
     fill(r,172,54,w-172,32,panel);
     label(r,small,"SOURCE",190,62,{191,165,238,255});
-    label(r,small,"TRG",w-78,62,{151,132,180,255});
+    label(r,small,"Axolotl",w-78,62,{151,132,180,255});
     const int lineHeight=std::max(17,TTF_FontHeight(font)+5);
     const int gutter=62;
     auto lines=linesOf(e.source);
@@ -407,8 +407,8 @@ static int runStudio(const std::filesystem::path& initial={}) {
     if(!renderer){SDL_DestroyWindow(window);TTF_Quit();SDL_Quit();return 1;}
     EditorState e;
     if(!initial.empty())load(e,initial);
-    if(e.source.empty()&&e.path.empty())e.source="// Welcome to Bolt Studio\n// Open a .trg file or start writing TRG code.\n\nadd (ui)\n\ntext heading \"Hello from TRG\" x 10 y 80 size 5 color #FFFFFF\nbutton name demo label \"Run this program\" x 10 y 60 w 30 h 10 color #7043BE (\n    say \"Bolt Studio is running your code.\"\n)\n";
-    TTF_Font* font=monoFont(16);TTF_Font* small=trg_linux_ui::openFont(14,false);TTF_Font* title=trg_linux_ui::openFont(18,true);
+    if(e.source.empty()&&e.path.empty())e.source="// Welcome to Bolt Studio\n// Open a .trg file or start writing Axolotl code.\n\nadd (ui)\n\ntext heading \"Hello from Axolotl\" x 10 y 80 size 5 color #FFFFFF\nbutton name demo label \"Run this program\" x 10 y 60 w 30 h 10 color #7043BE (\n    say \"Bolt Studio is running your code.\"\n)\n";
+    TTF_Font* font=monoFont(16);TTF_Font* small=axolotl_linux_ui::openFont(14,false);TTF_Font* title=axolotl_linux_ui::openFont(18,true);
     if(!font)font=title;
     if(!small)small=title;
     SDL_StartTextInput();
@@ -432,7 +432,7 @@ static int runStudio(const std::filesystem::path& initial={}) {
             else if(ev.type==SDL_MOUSEBUTTONDOWN && ev.button.button==SDL_BUTTON_LEFT){
                 int w=1,h=1;SDL_GetWindowSize(window,&w,&h);const int x=ev.button.x,y=ev.button.y;
                 if(e.pathPrompt)continue;
-                if(hit(x,y,w-420,10,80,34))runSource(e,trg_builtin::editor2D,"2D editor closed",window,renderer,font,small);
+                if(hit(x,y,w-420,10,80,34))runSource(e,axolotl_builtin::editor2D,"2D editor closed",window,renderer,font,small);
                 else if(hit(x,y,w-330,10,78,34))openPrompt(e,false);
                 else if(hit(x,y,w-244,10,78,34))save(e);
                 else if(hit(x,y,w-158,10,78,34))run(e);
@@ -469,10 +469,10 @@ static int runStudio(const std::filesystem::path& initial={}) {
     return 0;
 }
 
-} // namespace trg_linux_studio
+} // namespace axolotl_linux_studio
 
 int runLinuxStudio(const std::filesystem::path& initial) {
-    return trg_linux_studio::runStudio(initial);
+    return axolotl_linux_studio::runStudio(initial);
 }
 
 #endif

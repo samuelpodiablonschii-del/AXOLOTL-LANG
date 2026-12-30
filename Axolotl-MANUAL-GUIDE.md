@@ -1,15 +1,15 @@
-# TRG Manual Library — assembly-style virtual CPU
+# Axolotl Manual Library — assembly-style virtual CPU
 
 The Manual library is the low-level counterpart to Memory. Memory provides C++-style data structures and ownership helpers. Manual provides registers, flags, a stack, byte-addressed memory, and assembly-like instructions.
 
 ## Native C++ API
 
-Include `TRG-Manual.h` and use `trg::manual::Machine`. It is a portable virtual CPU, not unrestricted inline assembly and not a promise to execute host CPU opcodes.
+Include `Axolotl-Manual.h` and use `axolotl::manual::Machine`. It is a portable virtual CPU, not unrestricted inline assembly and not a promise to execute host CPU opcodes.
 
 ```cpp
-#include "TRG-Manual.h"
+#include "Axolotl-Manual.h"
 
-trg::manual::Machine cpu;
+axolotl::manual::Machine cpu;
 cpu.run(R"(
     mov r0, 10
     mov r1, 20
@@ -43,4 +43,4 @@ Registers are `r0`–`r15`. The virtual machine has 1 MiB of RAM, a 4096-entry s
 
 ## Important backend status
 
-This header provides a working C++ virtual-machine API. It does not yet add an `asm` block or instruction parser to ordinary `.trg` files, nor does it emit native x86-64/ARM64 machine code. TRG interpreter/VM integration and architecture-specific native code generation are separate compiler tasks. This avoids presenting a C++-only API as if TRG source already supported it.
+This header provides a working C++ virtual-machine API. It does not yet add an `asm` block or instruction parser to ordinary `.trg` files, nor does it emit native x86-64/ARM64 machine code. Axolotl interpreter/VM integration and architecture-specific native code generation are separate compiler tasks. This avoids presenting a C++-only API as if Axolotl source already supported it.

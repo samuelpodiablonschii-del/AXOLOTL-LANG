@@ -1,8 +1,8 @@
-// Linux SDL2 renderer for TRG's shared UI model.
-// This file is included by TRG.cpp after executeBlock has been defined.
+// Linux SDL2 renderer for Axolotl's shared UI model.
+// This file is included by Axolotl.cpp after executeBlock has been defined.
 #ifdef __linux__
 
-namespace trg_linux_ui {
+namespace axolotl_linux_ui {
 
 struct Color { Uint8 r=255, g=255, b=255, a=255; };
 
@@ -77,7 +77,7 @@ static TTF_Font* openFont(int pixelSize, bool bold=false) {
         "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
         "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"
     };
-    if(const char* custom=std::getenv("TRG_FONT")) {
+    if(const char* custom=std::getenv("AXOLOTL_FONT")) {
         TTF_Font* f=TTF_OpenFont(custom,std::max(8,pixelSize));
         if(f) { if(bold) TTF_SetFontStyle(f,TTF_STYLE_BOLD); return f; }
     }
@@ -206,10 +206,10 @@ static void render(SDL_Renderer* renderer,int width,int height,TTF_Font* fallbac
     render3DScene(renderer,width,height);
 
     const double elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-uiStart).count();
-    const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
+    const axolotl::ui::WidgetTree sharedUi = buildSharedUiTree();
     std::vector<const UiBlock*> ordered;
-    for(const trg::ui::Widget* widget : sharedUi.drawOrder()) {
-        if(widget->type != trg::ui::WidgetType::Container) continue;
+    for(const axolotl::ui::Widget* widget : sharedUi.drawOrder()) {
+        if(widget->type != axolotl::ui::WidgetType::Container) continue;
         auto found=std::find_if(uiBlocks.begin(),uiBlocks.end(),
             [&](const UiBlock& item){return item.name==widget->name;});
         if(found!=uiBlocks.end()) ordered.push_back(&*found);
@@ -341,9 +341,9 @@ static bool click(double px,double py,int width,int height) {
     uiVariables["pointer_y"]=y;
     uiVariables["pointer_down"]="press";
     uiTypes["pointer_x"]="num"; uiTypes["pointer_y"]="num"; uiTypes["pointer_down"]="word";
-    const trg::ui::WidgetTree sharedUi = buildSharedUiTree();
-    const trg::ui::Widget* hit = sharedUi.hitTest(x, y);
-    if(hit && hit->type==trg::ui::WidgetType::TextField) {
+    const axolotl::ui::WidgetTree sharedUi = buildSharedUiTree();
+    const axolotl::ui::Widget* hit = sharedUi.hitTest(x, y);
+    if(hit && hit->type==axolotl::ui::WidgetType::TextField) {
         auto input=std::find_if(uiTexts.begin(),uiTexts.end(),
             [&](const UiText& item){return item.name==hit->name && item.isInput;});
         if(input!=uiTexts.end()) {
@@ -354,20 +354,20 @@ static bool click(double px,double py,int width,int height) {
                 uiTypes[input->name]="word";
                 uiVariables[input->name+"_value"]=answer;
                 uiTypes[input->name+"_value"]="word";
-                dispatchSharedUiEvent(input->name,trg::ui::EventType::Change,answer);
+                dispatchSharedUiEvent(input->name,axolotl::ui::EventType::Change,answer);
             }
             uiVariables["pointer_down"]="released";
             refreshCollisionWatches(uiVariables,uiTypes);
             return true;
         }
     }
-    if(hit && hit->type==trg::ui::WidgetType::Button) {
+    if(hit && hit->type==axolotl::ui::WidgetType::Button) {
         auto button=std::find_if(uiButtons.begin(),uiButtons.end(),
             [&](const UiButton& item){return item.name==hit->name;});
         if(button!=uiButtons.end()) {
             uiVariables["focused_widget"]=button->name;
             uiTypes["focused_widget"]="word";
-            dispatchSharedUiEvent(button->name,trg::ui::EventType::Click);
+            dispatchSharedUiEvent(button->name,axolotl::ui::EventType::Click);
             appendOutput("--- "+button->label+" ---\n");
             Flow flow;
             executeBlock(button->body,0,button->body.size(),uiVariables,uiTypes,uiDefaults,
@@ -381,7 +381,7 @@ static bool click(double px,double py,int width,int height) {
     return false;
 }
 
-} // namespace trg_linux_ui
+} // namespace axolotl_linux_ui
 
 int runLinuxUi() {
     const bool ownSDL = (SDL_WasInit(SDL_INIT_VIDEO|SDL_INIT_EVENTS)==0);
@@ -395,22 +395,22 @@ int runLinuxUi() {
         if(ownSDL) SDL_Quit();
         return 1;
     }
-    SDL_Window* window=SDL_CreateWindow("TRG Application",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
-        std::max(640,trgScreenWidth),std::max(480,trgScreenHeight),SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
+    SDL_Window* window=SDL_CreateWindow("Axolotl Application",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
+        std::max(640,axolotlScreenWidth),std::max(480,axolotlScreenHeight),SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
     if(!window) {
-        appendOutput(std::string("ERROR: Could not create the TRG window: ")+SDL_GetError()+"\n");
+        appendOutput(std::string("ERROR: Could not create the Axolotl window: ")+SDL_GetError()+"\n");
         if(ownTTF) TTF_Quit(); if(ownSDL) SDL_Quit(); return 1;
     }
     SDL_SetWindowMinimumSize(window,420,300);
     SDL_Renderer* renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
     if(!renderer) renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
     if(!renderer) {
-        appendOutput(std::string("ERROR: Could not create the TRG renderer: ")+SDL_GetError()+"\n");
+        appendOutput(std::string("ERROR: Could not create the Axolotl renderer: ")+SDL_GetError()+"\n");
         SDL_DestroyWindow(window); if(ownTTF) TTF_Quit(); if(ownSDL) SDL_Quit(); return 1;
     }
-    TTF_Font* fallback=trg_linux_ui::openFont(16,true);
+    TTF_Font* fallback=axolotl_linux_ui::openFont(16,true);
     if(!fallback) appendOutput("WARNING: No system font found; install fonts-dejavu-core for readable UI text.\n");
-    SDL_SetWindowTitle(window,currentSourcePath.empty()?"TRG Application":("TRG - "+currentSourcePath.filename().u8string()).c_str());
+    SDL_SetWindowTitle(window,currentSourcePath.empty()?"Axolotl Application":("Axolotl - "+currentSourcePath.filename().u8string()).c_str());
     bool running=true;
     auto lastFrame=std::chrono::steady_clock::now();
     while(running) {
@@ -419,10 +419,10 @@ int runLinuxUi() {
             if(event.type==SDL_QUIT) running=false;
             else if(event.type==SDL_KEYDOWN && event.key.keysym.sym==SDLK_ESCAPE) running=false;
             else if(event.type==SDL_KEYDOWN && event.key.keysym.sym==SDLK_TAB) {
-                const trg::ui::WidgetTree sharedUi=buildSharedUiTree();
+                const axolotl::ui::WidgetTree sharedUi=buildSharedUiTree();
                 const std::string current=valueFor("focused_widget",uiVariables);
                 const bool backwards=(event.key.keysym.mod & KMOD_SHIFT)!=0;
-                const trg::ui::Widget* next=sharedUi.nextFocusable(current,backwards);
+                const axolotl::ui::Widget* next=sharedUi.nextFocusable(current,backwards);
                 if(next) {
                     uiVariables["focused_widget"]=next->name;
                     uiTypes["focused_widget"]="word";
@@ -431,14 +431,14 @@ int runLinuxUi() {
             else if(event.type==SDL_KEYDOWN &&
                     (event.key.keysym.sym==SDLK_RETURN || event.key.keysym.sym==SDLK_KP_ENTER ||
                      event.key.keysym.sym==SDLK_SPACE)) {
-                const trg::ui::WidgetTree sharedUi=buildSharedUiTree();
+                const axolotl::ui::WidgetTree sharedUi=buildSharedUiTree();
                 const std::string current=valueFor("focused_widget",uiVariables);
-                const trg::ui::Widget* focused=sharedUi.find(current);
-                if(focused && focused->type==trg::ui::WidgetType::Button) {
+                const axolotl::ui::Widget* focused=sharedUi.find(current);
+                if(focused && focused->type==axolotl::ui::WidgetType::Button) {
                     int w=1,h=1; SDL_GetWindowSize(window,&w,&h);
                     const double px=(focused->x+focused->width*0.5-viewportX)*w/100.0;
                     const double py=(focused->y+focused->height*0.5-viewportY)*h/100.0;
-                    trg_linux_ui::click(px,py,w,h);
+                    axolotl_linux_ui::click(px,py,w,h);
                 }
             }
             else if(event.type==SDL_MOUSEMOTION) {
@@ -449,7 +449,7 @@ int runLinuxUi() {
             }
             else if(event.type==SDL_MOUSEBUTTONUP && event.button.button==SDL_BUTTON_LEFT) {
                 int w=1,h=1; SDL_GetWindowSize(window,&w,&h);
-                trg_linux_ui::click(event.button.x,event.button.y,w,h);
+                axolotl_linux_ui::click(event.button.x,event.button.y,w,h);
             }
         }
         const auto now=std::chrono::steady_clock::now();
@@ -483,8 +483,8 @@ int runLinuxUi() {
         int width=1,height=1;
         SDL_GetWindowSize(window,&width,&height);
         SDL_RenderSetLogicalSize(renderer,width,height);
-        trgScreenWidth=width; trgScreenHeight=height;
-        trg_linux_ui::render(renderer,width,height,fallback);
+        axolotlScreenWidth=width; axolotlScreenHeight=height;
+        axolotl_linux_ui::render(renderer,width,height,fallback);
         SDL_Delay(1);
     }
     if(fallback) TTF_CloseFont(fallback);

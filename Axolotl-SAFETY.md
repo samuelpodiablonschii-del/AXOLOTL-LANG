@@ -1,16 +1,16 @@
-# TRG Memory and Type Safety
+# Axolotl Memory and Type Safety
 
-Status: design and implementation contract. This document does not claim that TRG currently has Rust-equivalent guarantees. The production C++ interpreter and the experimental C VM still permit dynamic values and do not yet implement ownership or borrow checking.
+Status: design and implementation contract. This document does not claim that Axolotl currently has Rust-equivalent guarantees. The production C++ interpreter and the experimental C VM still permit dynamic values and do not yet implement ownership or borrow checking.
 
 ## Goal
 
-Add a safe-by-default language profile that catches memory and data-race errors before execution, while preserving the existing TRG syntax and compatibility mode. The target is Rust-inspired safety, not a claim of formal equivalence to Rust.
+Add a safe-by-default language profile that catches memory and data-race errors before execution, while preserving the existing Axolotl syntax and compatibility mode. The target is Rust-inspired safety, not a claim of formal equivalence to Rust.
 
 ## Proposed safe profile
 
 Enable with:
 
-```trg
+```axolotl
 safety strict
 ```
 
@@ -59,12 +59,12 @@ A project may also set `safety strict` in its project configuration. Strict mode
 
 ## Syntax direction
 
-Keep TRG's no-braces style. These are proposed examples, not currently supported syntax:
+Keep Axolotl's no-braces style. These are proposed examples, not currently supported syntax:
 
-```trg
+```axolotl
 safety strict
 
-word title = "TRG"
+word title = "Axolotl"
 list<num> scores = [10, 20, 30]
 
 borrow title as view

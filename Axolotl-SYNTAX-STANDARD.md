@@ -1,9 +1,9 @@
-# TRG Syntax Standard v2
+# Axolotl Syntax Standard v2
 Status: canonical design and migration contract
-Scope: every TRG library, interpreter, VM, compiler, Studio editor, and documentation.
+Scope: every Axolotl library, interpreter, VM, compiler, Studio editor, and documentation.
 
 ## The rule
-TRG should be predictable: a learner learns one way to name things, assign values, set properties, call actions, and group statements. Libraries add vocabulary, never a new grammar.
+Axolotl should be predictable: a learner learns one way to name things, assign values, set properties, call actions, and group statements. Libraries add vocabulary, never a new grammar.
 
 ## 1. Canonical spelling
 - Keywords, command names, library names, and properties are lowercase.
@@ -13,7 +13,7 @@ TRG should be predictable: a learner learns one way to name things, assign value
 
 ## 2. Values and variables
 Canonical declarations:
-```trg
+```axolotl
 word playerName = "Sam"
 num score = 10
 toggle ready = true
@@ -28,7 +28,7 @@ toggle ready = true
 
 ## 3. Commands
 Use the same order everywhere: command, target (when needed), then named properties or arguments.
-```trg
+```axolotl
 say "Hello", name
 say "Score:", score
 move player x 10 y 20
@@ -43,15 +43,15 @@ size player 50
 
 ## 4. Object creation
 Object declarations use the object name first, then a creation expression, then named properties:
-```trg
+```axolotl
 art player = create circle x 100 y 100 w 50 h 50 color #FF0000
 art ground = create square x 0 y 400 w 800 h 50 color #00FF00
 ```
 UI and art libraries should converge on this object/property model. Existing shorthand remains compatible until an explicit migration is shipped.
 
 ## 5. Blocks and control flow
-All multi-statement blocks use parentheses. Braces are not part of canonical TRG syntax.
-```trg
+All multi-statement blocks use parentheses. Braces are not part of canonical Axolotl syntax.
+```axolotl
 if score > 10 (
     say "Passed"
 )
@@ -79,7 +79,7 @@ at 60fps (
 
 ## 6. Libraries
 Imports always use:
-```trg
+```axolotl
 add (ui)
 add (art)
 add (physics)

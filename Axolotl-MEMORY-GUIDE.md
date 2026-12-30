@@ -1,8 +1,8 @@
-# TRG Memory Library
+# Axolotl Memory Library
 
 Enable once:
 
-```trg
+```axolotl
 add (memory)
 ```
 
@@ -10,7 +10,7 @@ The memory library provides explicit byte allocations and pointer-style handles.
 
 ## Example
 
-```trg
+```axolotl
 add (memory)
 
 alloc 16 -> block
@@ -46,20 +46,20 @@ free block
 | `memory_size HANDLE -> RESULT` | Get bytes remaining from this offset. |
 | `memory_address HANDLE -> RESULT` | Return the current native address as text. |
 
-Supported types: `u1`, `u2`, `u4`, `u8`, `u16`, `u32`, `u64`, `u128`, `u256`, the matching signed types `i1`, `i2`, `i4`, `i8`, `i16`, `i32`, `i64`, `i128`, `i256`, plus `f32` and `f64`. Integer widths are measured in bits; `i1`/`u1`, `i2`/`u2`, and `i4`/`u4` each occupy one byte, with unused high bits zeroed. Multi-byte values use the host machine's native byte order. Integer writes require whole decimal values within the selected type's exact range. Every integer width, including 128-bit and 256-bit values, is read and written as decimal `word` text in TRGVM and never passes through `double`. The C++ API retains exact `std::uint64_t`/`std::int64_t` overloads and provides decimal-string access for all integer widths, including 128-bit and 256-bit values. The byte-array conversion is portable and does not depend on compiler-specific 128-bit integer extensions. Passing a `double` to the `u64`/`i64` API is rejected rather than silently rounding.
+Supported types: `u1`, `u2`, `u4`, `u8`, `u16`, `u32`, `u64`, `u128`, `u256`, the matching signed types `i1`, `i2`, `i4`, `i8`, `i16`, `i32`, `i64`, `i128`, `i256`, plus `f32` and `f64`. Integer widths are measured in bits; `i1`/`u1`, `i2`/`u2`, and `i4`/`u4` each occupy one byte, with unused high bits zeroed. Multi-byte values use the host machine's native byte order. Integer writes require whole decimal values within the selected type's exact range. Every integer width, including 128-bit and 256-bit values, is read and written as decimal `word` text in AXOLOTLVM and never passes through `double`. The C++ API retains exact `std::uint64_t`/`std::int64_t` overloads and provides decimal-string access for all integer widths, including 128-bit and 256-bit values. The byte-array conversion is portable and does not depend on compiler-specific 128-bit integer extensions. Passing a `double` to the `u64`/`i64` API is rejected rather than silently rounding.
 
-Every read, write, offset, and copy is checked against its allocation. Invalid, freed, and out-of-bounds handles produce TRG errors rather than intentionally accessing unrelated process memory. The returned address is informational: it does not grant permission to dereference arbitrary addresses or call native functions. Full raw-pointer FFI and ownership/lifetime analysis are separate future work.
+Every read, write, offset, and copy is checked against its allocation. Invalid, freed, and out-of-bounds handles produce Axolotl errors rather than intentionally accessing unrelated process memory. The returned address is informational: it does not grant permission to dereference arbitrary addresses or call native functions. Full raw-pointer FFI and ownership/lifetime analysis are separate future work.
 
 Remember to call `free` for allocations when they are no longer needed.
 
 
-TRGVM supports this memory command set as of bytecode version 20. The interpreter and TRGVM share the same bounded memory implementation and validation rules.
+AXOLOTLVM supports this memory command set as of bytecode version 20. The interpreter and AXOLOTLVM share the same bounded memory implementation and validation rules.
 
 ## Native scalar declaration types
 
 When the native AOT compiler is used, enabling the memory library also enables these fixed-width scalar declarations:
 
-```trg
+```axolotl
 add (memory)
 
 int score = 100
@@ -77,33 +77,33 @@ The AOT backend maps these to `std::int32_t`, `std::int64_t`, `std::uint64_t`, `
 
 ## Tagged variant values (C++ memory API)
 
-Include `TRG-Memory-Variant.h` after the core memory header to use tagged values in bounded allocations. A variant stores its active type tag and payload together, so reading it returns both the type and the exact value. Supported tags are `word`, `num`, `toggle`, `f32`, `f64`, and every fixed-width signed/unsigned integer type through 256 bits.
+Include `Axolotl-Memory-Variant.h` after the core memory header to use tagged values in bounded allocations. A variant stores its active type tag and payload together, so reading it returns both the type and the exact value. Supported tags are `word`, `num`, `toggle`, `f32`, `f64`, and every fixed-width signed/unsigned integer type through 256 bits.
 
 ```cpp
-#include "TRG-Memory-Variant.h"
+#include "Axolotl-Memory-Variant.h"
 
 std::string error, slot;
-trg::memory::allocate(128, slot, error);
-trg::memory::variantWrite(slot, "word", "hello", error);
+axolotl::memory::allocate(128, slot, error);
+axolotl::memory::variantWrite(slot, "word", "hello", error);
 
-trg::memory::VariantValue value;
-trg::memory::variantRead(slot, value, error);
+axolotl::memory::VariantValue value;
+axolotl::memory::variantRead(slot, value, error);
 // value.type == "word"; value.value == "hello"
 
-trg::memory::variantWrite(slot, "u256",
+axolotl::memory::variantWrite(slot, "u256",
     "115792089237316195423570985008687907853269984665640564039457584007913129639935", error);
-trg::memory::variantRead(slot, value, error);
+axolotl::memory::variantRead(slot, value, error);
 // value.type == "u256"; value.value retains the exact decimal integer.
-trg::memory::release(slot, error);
+axolotl::memory::release(slot, error);
 ```
 
-The variant header uses a compact tag plus a 32-bit payload length and reserved version bytes. All reads and writes are bounds-checked. Invalid tags, malformed values, unsupported types, and out-of-range integers are rejected without converting wide integers through `double`. The C++ variant API and TRG-language `variant_write`, `variant_read`, and `variant_type` commands are implemented. The commands are covered by the VM memory-variant regression fixture and use the same tagged-value validation rules. The separate native AOT backend does not yet lower these commands to native instructions.
+The variant header uses a compact tag plus a 32-bit payload length and reserved version bytes. All reads and writes are bounds-checked. Invalid tags, malformed values, unsupported types, and out-of-range integers are rejected without converting wide integers through `double`. The C++ variant API and Axolotl-language `variant_write`, `variant_read`, and `variant_type` commands are implemented. The commands are covered by the VM memory-variant regression fixture and use the same tagged-value validation rules. The separate native AOT backend does not yet lower these commands to native instructions.
 
-## TRG variant commands
+## Axolotl variant commands
 
 Variants are tagged values stored directly in a bounded memory allocation. The tag is stored with the payload, so the active type travels with the value.
 
-```trg
+```axolotl
 add (memory)
 alloc 128 -> slot
 
