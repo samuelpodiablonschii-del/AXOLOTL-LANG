@@ -1,4 +1,4 @@
-#include "../TRG-Audio.h"
+#include "../Axolotl-Audio.h"
 
 #include <cassert>
 #include <filesystem>
@@ -6,7 +6,7 @@
 #include <string>
 
 int main() {
-    trg::audio::Project audio;
+    axolotl::audio::Project audio;
     assert(audio.setTempo(120.0));
     assert(audio.setWaveform("triangle"));
     assert(audio.setVolume(0.65));
@@ -24,12 +24,12 @@ int main() {
     assert(realtimePcm.size() > 44100u);
     assert(realtimePcm.size() % 2u == 0u);
     assert(std::any_of(realtimePcm.begin(), realtimePcm.end(), [](std::int16_t sample) { return sample != 0; }));
-    trg::audio::Project savedSound = audio;
+    axolotl::audio::Project savedSound = audio;
     assert(savedSound.hasAudio());
     assert(savedSound.voices().size() == audio.voices().size());
     assert(savedSound.tempo() == audio.tempo());
 
-    const auto output = std::filesystem::temp_directory_path() / "trg-audio-library-test.wav";
+    const auto output = std::filesystem::temp_directory_path() / "axolotl-audio-library-test.wav";
     std::string error;
     assert(audio.renderWav(output.string(), error));
     std::ifstream file(output, std::ios::binary);

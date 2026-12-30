@@ -1,9 +1,9 @@
-#include "../TRG-Art.h"
+#include "../Axolotl-Art.h"
 #include <cassert>
 #include <cmath>
 
 int main() {
-    using namespace trg::art;
+    using namespace axolotl::art;
     Scene scene;
     Art group; group.name="hud"; group.kind=Kind::Group;
     Art rocket; rocket.name="rocket"; rocket.kind=Kind::Rocket; rocket.x=10; rocket.y=20;

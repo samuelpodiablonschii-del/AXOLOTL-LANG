@@ -1,179 +1,179 @@
 @echo off
 setlocal EnableExtensions
 pushd "%~dp0\..\.." || exit /b 1
-if not exist "TRGVM.exe" (
-  echo Build the VM first with build-trgvm.bat
+if not exist "AXOLOTLVM.exe" (
+  echo Build the VM first with build-axolotlvm.bat
   popd
   exit /b 1
 )
-if exist ".trgvm-test" rmdir /s /q ".trgvm-test"
-mkdir ".trgvm-test"
-TRGVM.exe compile tests\vm\memory.trg -o .trgvm-test\memory.trgb
+if exist ".axolotlvm-test" rmdir /s /q ".axolotlvm-test"
+mkdir ".axolotlvm-test"
+AXOLOTLVM.exe compile tests\vm\memory.trg -o .axolotlvm-test\memory.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\memory.trgb > .trgvm-test\memory.actual.txt
+AXOLOTLVM.exe run .axolotlvm-test\memory.trgb > .axolotlvm-test\memory.actual.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\memory.expected .trgvm-test\memory.actual.txt
+fc /b tests\vm\memory.expected .axolotlvm-test\memory.actual.txt
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\memory-variants.trg -o .trgvm-test\memory-variants.trgb
+AXOLOTLVM.exe compile tests\vm\memory-variants.trg -o .axolotlvm-test\memory-variants.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\memory-variants.trgb > .trgvm-test\memory-variants.actual.txt
+AXOLOTLVM.exe run .axolotlvm-test\memory-variants.trgb > .axolotlvm-test\memory-variants.actual.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\memory-variants.expected .trgvm-test\memory-variants.actual.txt
+fc /b tests\vm\memory-variants.expected .axolotlvm-test\memory-variants.actual.txt
 if errorlevel 1 goto :failed
-g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests\memory_library_smoke.cpp -o .trgvm-test\memory-library-smoke.exe
+g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests\memory_library_smoke.cpp -o .axolotlvm-test\memory-library-smoke.exe
 if errorlevel 1 goto :failed
-g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests\memory_variant_smoke.cpp -o .trgvm-test\memory-variant-smoke.exe
+g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests\memory_variant_smoke.cpp -o .axolotlvm-test\memory-variant-smoke.exe
 if errorlevel 1 goto :failed
-.trgvm-test\memory-variant-smoke.exe
+.axolotlvm-test\memory-variant-smoke.exe
 if errorlevel 1 goto :failed
-.trgvm-test\memory-library-smoke.exe
+.axolotlvm-test\memory-library-smoke.exe
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\core.trg -o .trgvm-test\core.trgb
+AXOLOTLVM.exe compile tests\vm\core.trg -o .axolotlvm-test\core.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\core.trgb > .trgvm-test\actual.txt
+AXOLOTLVM.exe run .axolotlvm-test\core.trgb > .axolotlvm-test\actual.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\core.expected .trgvm-test\actual.txt
+fc /b tests\vm\core.expected .axolotlvm-test\actual.txt
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\unknown-identifiers.trg -o .trgvm-test\unknown-identifiers.trgb > .trgvm-test\unknown-identifiers.compile.out 2> .trgvm-test\unknown-identifiers.compile.err
+AXOLOTLVM.exe compile tests\vm\unknown-identifiers.trg -o .axolotlvm-test\unknown-identifiers.trgb > .axolotlvm-test\unknown-identifiers.compile.out 2> .axolotlvm-test\unknown-identifiers.compile.err
 if errorlevel 1 goto :failed
-findstr /c:wsup .trgvm-test\unknown-identifiers.compile.err >nul
+findstr /c:wsup .axolotlvm-test\unknown-identifiers.compile.err >nul
 if errorlevel 1 goto :failed
-findstr /c:"did you mean" .trgvm-test\unknown-identifiers.compile.err >nul
+findstr /c:"did you mean" .axolotlvm-test\unknown-identifiers.compile.err >nul
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\unknown-identifiers.trgb > .trgvm-test\unknown-identifiers.actual.txt
+AXOLOTLVM.exe run .axolotlvm-test\unknown-identifiers.trgb > .axolotlvm-test\unknown-identifiers.actual.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\unknown-identifiers.expected .trgvm-test\unknown-identifiers.actual.txt
+fc /b tests\vm\unknown-identifiers.expected .axolotlvm-test\unknown-identifiers.actual.txt
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\stack-trace.trg -o .trgvm-test\stack-trace.trgb
+AXOLOTLVM.exe compile tests\vm\stack-trace.trg -o .axolotlvm-test\stack-trace.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\stack-trace.trgb > .trgvm-test\stack-trace.out 2> .trgvm-test\stack-trace.err
+AXOLOTLVM.exe run .axolotlvm-test\stack-trace.trgb > .axolotlvm-test\stack-trace.out 2> .axolotlvm-test\stack-trace.err
 if not errorlevel 1 goto :failed
-findstr /c:"at inner_task" .trgvm-test\stack-trace.err >nul
+findstr /c:"at inner_task" .axolotlvm-test\stack-trace.err >nul
 if errorlevel 1 goto :failed
-findstr /c:"at outer_task" .trgvm-test\stack-trace.err >nul
+findstr /c:"at outer_task" .axolotlvm-test\stack-trace.err >nul
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\recursion-guard.trg -o .trgvm-test\recursion-guard.trgb
+AXOLOTLVM.exe compile tests\vm\recursion-guard.trg -o .axolotlvm-test\recursion-guard.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\recursion-guard.trgb > .trgvm-test\recursion-guard.out 2> .trgvm-test\recursion-guard.err
+AXOLOTLVM.exe run .axolotlvm-test\recursion-guard.trgb > .axolotlvm-test\recursion-guard.out 2> .axolotlvm-test\recursion-guard.err
 if not errorlevel 1 goto :failed
-findstr /c:"maximum function call depth exceeded" .trgvm-test\recursion-guard.err >nul
+findstr /c:"maximum function call depth exceeded" .axolotlvm-test\recursion-guard.err >nul
 if errorlevel 1 goto :failed
 del /q tests\vm\high-scores-output.csv 2>nul
-TRGVM.exe compile tests\vm\dataframe.trg -o .trgvm-test\dataframe.trgb
+AXOLOTLVM.exe compile tests\vm\dataframe.trg -o .axolotlvm-test\dataframe.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\dataframe.trgb > .trgvm-test\dataframe.actual.txt
+AXOLOTLVM.exe run .axolotlvm-test\dataframe.trgb > .axolotlvm-test\dataframe.actual.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\dataframe.expected .trgvm-test\dataframe.actual.txt
+fc /b tests\vm\dataframe.expected .axolotlvm-test\dataframe.actual.txt
 if errorlevel 1 goto :failed
 fc /b tests\vm\dataframe-saved.expected.csv tests\vm\high-scores-output.csv
 if errorlevel 1 goto :failed
 del /q tests\vm\high-scores-output.csv tests\vm\multiline-output.csv 2>nul
-TRGVM.exe compile tests\vm\multiline-csv.trg -o .trgvm-test\multiline-csv.trgb
+AXOLOTLVM.exe compile tests\vm\multiline-csv.trg -o .axolotlvm-test\multiline-csv.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\multiline-csv.trgb > .trgvm-test\multiline-csv.actual.txt
+AXOLOTLVM.exe run .axolotlvm-test\multiline-csv.trgb > .axolotlvm-test\multiline-csv.actual.txt
 if errorlevel 1 goto :failed
-findstr /c:"CSV_MULTILINE_PASSED" .trgvm-test\multiline-csv.actual.txt >nul
+findstr /c:"CSV_MULTILINE_PASSED" .axolotlvm-test\multiline-csv.actual.txt >nul
 if errorlevel 1 goto :failed
-findstr /c:"second line" .trgvm-test\multiline-csv.actual.txt >nul
+findstr /c:"second line" .axolotlvm-test\multiline-csv.actual.txt >nul
 if errorlevel 1 goto :failed
-findstr /c:"quoted" .trgvm-test\multiline-csv.actual.txt >nul
+findstr /c:"quoted" .axolotlvm-test\multiline-csv.actual.txt >nul
 if errorlevel 1 goto :failed
-findstr /c:"comma, inside" .trgvm-test\multiline-csv.actual.txt >nul
+findstr /c:"comma, inside" .axolotlvm-test\multiline-csv.actual.txt >nul
 if errorlevel 1 goto :failed
 fc /b tests\vm\multiline.csv tests\vm\multiline-output.csv
 if errorlevel 1 goto :failed
 del /q tests\vm\multiline-output.csv 2>nul
-TRGVM.exe compile tests\vm\modules.trg -o .trgvm-test\modules.trgb
+AXOLOTLVM.exe compile tests\vm\modules.trg -o .axolotlvm-test\modules.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\modules.trgb > .trgvm-test\modules.actual.txt
+AXOLOTLVM.exe run .axolotlvm-test\modules.trgb > .axolotlvm-test\modules.actual.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\modules.expected .trgvm-test\modules.actual.txt
+fc /b tests\vm\modules.expected .axolotlvm-test\modules.actual.txt
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\math-plain-english.trg -o .trgvm-test\math-plain-english.trgb
+AXOLOTLVM.exe compile tests\vm\math-plain-english.trg -o .axolotlvm-test\math-plain-english.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\math-plain-english.trgb > .trgvm-test\math-plain-english.actual.txt
+AXOLOTLVM.exe run .axolotlvm-test\math-plain-english.trgb > .axolotlvm-test\math-plain-english.actual.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\math-plain-english.expected .trgvm-test\math-plain-english.actual.txt
+fc /b tests\vm\math-plain-english.expected .axolotlvm-test\math-plain-english.actual.txt
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\error-count.trg -o .trgvm-test\error-count.trgb
+AXOLOTLVM.exe compile tests\vm\error-count.trg -o .axolotlvm-test\error-count.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\error-count.trgb > .trgvm-test\error-count.actual.txt 2> .trgvm-test\error-count.err
+AXOLOTLVM.exe run .axolotlvm-test\error-count.trgb > .axolotlvm-test\error-count.actual.txt 2> .axolotlvm-test\error-count.err
 if errorlevel 1 goto :failed
-fc /b tests\vm\error-count.expected .trgvm-test\error-count.actual.txt
+fc /b tests\vm\error-count.expected .axolotlvm-test\error-count.actual.txt
 if errorlevel 1 goto :failed
-findstr /c:"unknown command: missing_command" .trgvm-test\error-count.err >nul
+findstr /c:"unknown command: missing_command" .axolotlvm-test\error-count.err >nul
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\exceptions.trg -o .trgvm-test\exceptions.trgb
+AXOLOTLVM.exe compile tests\vm\exceptions.trg -o .axolotlvm-test\exceptions.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\exceptions.trgb > .trgvm-test\exceptions.actual.txt
+AXOLOTLVM.exe run .axolotlvm-test\exceptions.trgb > .axolotlvm-test\exceptions.actual.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\exceptions.expected .trgvm-test\exceptions.actual.txt
+fc /b tests\vm\exceptions.expected .axolotlvm-test\exceptions.actual.txt
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\dictionaries-sets.trg -o .trgvm-test\dictionaries-sets.trgb
+AXOLOTLVM.exe compile tests\vm\dictionaries-sets.trg -o .axolotlvm-test\dictionaries-sets.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\dictionaries-sets.trgb > .trgvm-test\dictionaries-sets.actual.txt
+AXOLOTLVM.exe run .axolotlvm-test\dictionaries-sets.trgb > .axolotlvm-test\dictionaries-sets.actual.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\dictionaries-sets.expected .trgvm-test\dictionaries-sets.actual.txt
+fc /b tests\vm\dictionaries-sets.expected .axolotlvm-test\dictionaries-sets.actual.txt
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\strings.trg -o .trgvm-test\strings.trgb
+AXOLOTLVM.exe compile tests\vm\strings.trg -o .axolotlvm-test\strings.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\strings.trgb > .trgvm-test\strings.actual.txt
+AXOLOTLVM.exe run .axolotlvm-test\strings.trgb > .axolotlvm-test\strings.actual.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\strings.expected .trgvm-test\strings.actual.txt
+fc /b tests\vm\strings.expected .axolotlvm-test\strings.actual.txt
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\lists.trg -o .trgvm-test\lists.trgb
+AXOLOTLVM.exe compile tests\vm\lists.trg -o .axolotlvm-test\lists.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\lists.trgb > .trgvm-test\lists.actual.txt
+AXOLOTLVM.exe run .axolotlvm-test\lists.trgb > .axolotlvm-test\lists.actual.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\lists.expected .trgvm-test\lists.actual.txt
+fc /b tests\vm\lists.expected .axolotlvm-test\lists.actual.txt
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\function-calls.trg -o .trgvm-test\functions.trgb
+AXOLOTLVM.exe compile tests\vm\function-calls.trg -o .axolotlvm-test\functions.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\functions.trgb > .trgvm-test\functions.actual.txt
+AXOLOTLVM.exe run .axolotlvm-test\functions.trgb > .axolotlvm-test\functions.actual.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\function-calls.expected .trgvm-test\functions.actual.txt
+fc /b tests\vm\function-calls.expected .axolotlvm-test\functions.actual.txt
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\flow-input.trg -o .trgvm-test\flow-input.trgb
+AXOLOTLVM.exe compile tests\vm\flow-input.trg -o .axolotlvm-test\flow-input.trgb
 if errorlevel 1 goto :failed
-(echo Ada) | TRGVM.exe run .trgvm-test\flow-input.trgb > .trgvm-test\flow-input.actual.txt
+(echo Ada) | AXOLOTLVM.exe run .axolotlvm-test\flow-input.trgb > .axolotlvm-test\flow-input.actual.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\flow-input.expected .trgvm-test\flow-input.actual.txt
+fc /b tests\vm\flow-input.expected .axolotlvm-test\flow-input.actual.txt
 if errorlevel 1 goto :failed
-gcc -std=c11 -Wall -Wextra -Wpedantic -c tests\vm\c-api-header.c -o .trgvm-test\c-api-header.o
+gcc -std=c11 -Wall -Wextra -Wpedantic -c tests\vm\c-api-header.c -o .axolotlvm-test\c-api-header.o
 if errorlevel 1 goto :failed
-g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests\vm\embed-api.cpp -o .trgvm-test\embed-api.exe
+g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests\vm\embed-api.cpp -o .axolotlvm-test\embed-api.exe
 if errorlevel 1 goto :failed
-.trgvm-test\embed-api.exe tests\vm\core.trg .trgvm-test\api.trgb > .trgvm-test\api.txt
+.axolotlvm-test\embed-api.exe tests\vm\core.trg .axolotlvm-test\api.trgb > .axolotlvm-test\api.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\core.expected .trgvm-test\api.txt
+fc /b tests\vm\core.expected .axolotlvm-test\api.txt
 if errorlevel 1 goto :failed
-.trgvm-test\embed-api.exe tests\vm\core.trg .trgvm-test\output-callback.trgb --output > .trgvm-test\output-callback.txt
+.axolotlvm-test\embed-api.exe tests\vm\core.trg .axolotlvm-test\output-callback.trgb --output > .axolotlvm-test\output-callback.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\core.expected .trgvm-test\output-callback.txt
+fc /b tests\vm\core.expected .axolotlvm-test\output-callback.txt
 if errorlevel 1 goto :failed
-.trgvm-test\embed-api.exe tests\vm\flow-input.trg .trgvm-test\flow-api.trgb --input > .trgvm-test\flow-api.actual.txt
+.axolotlvm-test\embed-api.exe tests\vm\flow-input.trg .axolotlvm-test\flow-api.trgb --input > .axolotlvm-test\flow-api.actual.txt
 if errorlevel 1 goto :failed
-fc /b tests\vm\flow-input.expected .trgvm-test\flow-api.actual.txt
+fc /b tests\vm\flow-input.expected .axolotlvm-test\flow-api.actual.txt
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\nonfinite-number.trg -o .trgvm-test\nonfinite.trgb
+AXOLOTLVM.exe compile tests\vm\nonfinite-number.trg -o .axolotlvm-test\nonfinite.trgb
 if errorlevel 1 goto :failed
-TRGVM.exe run .trgvm-test\nonfinite.trgb > .trgvm-test\nonfinite.log 2>&1
+AXOLOTLVM.exe run .axolotlvm-test\nonfinite.trgb > .axolotlvm-test\nonfinite.log 2>&1
 if not errorlevel 1 goto :failed
-findstr /c:"numeric value must be finite" .trgvm-test\nonfinite.log >nul
+findstr /c:"numeric value must be finite" .axolotlvm-test\nonfinite.log >nul
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\unsupported.trg -o .trgvm-test\unsupported.trgb > .trgvm-test\unsupported.log 2>&1
+AXOLOTLVM.exe compile tests\vm\unsupported.trg -o .axolotlvm-test\unsupported.trgb > .axolotlvm-test\unsupported.log 2>&1
 if not errorlevel 1 goto :failed
-findstr /c:"not supported by TRGVM yet" .trgvm-test\unsupported.log >nul
+findstr /c:"not supported by AXOLOTLVM yet" .axolotlvm-test\unsupported.log >nul
 if errorlevel 1 goto :failed
-TRGVM.exe compile tests\vm\undeclared-set.trg -o .trgvm-test\undeclared-set.trgb > .trgvm-test\undeclared-set.log 2>&1
+AXOLOTLVM.exe compile tests\vm\undeclared-set.trg -o .axolotlvm-test\undeclared-set.trgb > .axolotlvm-test\undeclared-set.log 2>&1
 if not errorlevel 1 goto :failed
-findstr /c:"must be declared before assignment" .trgvm-test\undeclared-set.log >nul
+findstr /c:"must be declared before assignment" .axolotlvm-test\undeclared-set.log >nul
 if errorlevel 1 goto :failed
-rmdir /s /q ".trgvm-test"
-echo TRGVM core, memory, lists, dictionaries/sets, exceptions, error_count, dataframes, modules, math, plain-English commands, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
+rmdir /s /q ".axolotlvm-test"
+echo AXOLOTLVM core, memory, lists, dictionaries/sets, exceptions, error_count, dataframes, modules, math, plain-English commands, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
 popd
 exit /b 0
 :failed
-echo TRGVM test failed.
+echo AXOLOTLVM test failed.
 popd
 exit /b 1

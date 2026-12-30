@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
-BIN="./trgvm"
+BIN="./axolotlvm"
 if [[ ! -x "$BIN" ]]; then
-  echo "Build the VM first with ./build-trgvm.sh" >&2
+  echo "Build the VM first with ./build-axolotlvm.sh" >&2
   exit 1
 fi
 TMP="$(mktemp -d)"
@@ -102,10 +102,10 @@ if "$BIN" compile tests/vm/unsupported.trg -o "$TMP/unsupported.trgb" > "$TMP/un
   echo "ERROR: an unsupported command was accepted by the bytecode compiler" >&2
   exit 1
 fi
-grep -q "not supported by TRGVM yet" "$TMP/unsupported.log"
+grep -q "not supported by AXOLOTLVM yet" "$TMP/unsupported.log"
 if "$BIN" compile tests/vm/undeclared-set.trg -o "$TMP/undeclared-set.trgb" > "$TMP/undeclared-set.log" 2>&1; then
   echo "ERROR: assignment to an undeclared variable was accepted" >&2
   exit 1
 fi
 grep -q "must be declared before assignment" "$TMP/undeclared-set.log"
-echo "TRGVM core, memory, lists, dictionaries/sets, exceptions, error_count, dataframes, modules, math, plain-English commands, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed."
+echo "AXOLOTLVM core, memory, lists, dictionaries/sets, exceptions, error_count, dataframes, modules, math, plain-English commands, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed."
