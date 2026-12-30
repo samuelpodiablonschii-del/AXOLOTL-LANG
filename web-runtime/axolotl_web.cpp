@@ -83,7 +83,7 @@ static void axolotl_web_remove_completion_message() {
     }
 }
 
-class TrgBrowserInputBuffer final : public std::streambuf {
+class AxolotlBrowserInputBuffer final : public std::streambuf {
 public:
     int_type underflow() override {
         if (gptr() && gptr() < egptr()) {
@@ -258,7 +258,7 @@ EMSCRIPTEN_KEEPALIVE const char* axolotl_web_get_ui_snapshot() {
 
 EMSCRIPTEN_KEEPALIVE void axolotl_web_run(const char* source) {
     std::ostringstream capturedOutput;
-    TrgBrowserInputBuffer browserInput;
+    AxolotlBrowserInputBuffer browserInput;
     axolotlActiveCapturedOutput = &capturedOutput;
     axolotlEmittedOutputSize = 0;
     std::streambuf* previousOutput = std::cout.rdbuf(capturedOutput.rdbuf());
