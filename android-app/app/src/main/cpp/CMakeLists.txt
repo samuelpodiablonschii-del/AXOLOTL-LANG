@@ -1,15 +1,15 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(trg_android LANGUAGES CXX)
+project(axolotl_android LANGUAGES CXX)
 
-add_library(trg SHARED native_bridge.cpp ../../../../../TRG-VM.cpp)
-target_compile_features(trg PRIVATE cxx_std_17)
-target_compile_definitions(trg PRIVATE TRGVM_EMBEDDED=1)
+add_library(axolotl SHARED native_bridge.cpp ../../../../../Axolotl-VM.cpp)
+target_compile_features(axolotl PRIVATE cxx_std_17)
+target_compile_definitions(axolotl PRIVATE AXOLOTLVM_EMBEDDED=1)
 
-# TRG.cpp is a large interpreter translation unit included by native_bridge.cpp.
+# Axolotl.cpp is a large interpreter translation unit included by native_bridge.cpp.
 # Keep Debug builds fast: no optimizer, no debug symbols, and no link-time optimization.
 # Release builds retain size optimization and stripping, but skip LTO because its
 # extra whole-program pass makes Android builds unnecessarily slow.
-target_compile_options(trg PRIVATE
+target_compile_options(axolotl PRIVATE
     -Wall
     -Wextra
     -Wno-unused-parameter
@@ -20,9 +20,9 @@ target_compile_options(trg PRIVATE
     -fdata-sections
 )
 
-target_link_options(trg PRIVATE
+target_link_options(axolotl PRIVATE
     -Wl,--gc-sections
     "$<$<NOT:$<CONFIG:Debug>>:-Wl,--strip-all>"
 )
 
-target_link_libraries(trg PRIVATE log)
+target_link_libraries(axolotl PRIVATE log)

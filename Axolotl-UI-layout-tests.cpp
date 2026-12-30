@@ -1,9 +1,9 @@
-#include "TRG-UI.h"
+#include "Axolotl-UI.h"
 #include <cassert>
 #include <cmath>
 #include <iostream>
 
-using namespace trg::ui;
+using namespace axolotl::ui;
 
 static Widget make(const char* name, const char* parent, double w=10, double h=5) {
     Widget widget;
@@ -149,6 +149,6 @@ int main() {
     assert(releasedStick && !releasedStick->joystickActive);
     assert(releasedStick->joystickX==0 && releasedStick->joystickY==0);
 
-    std::cout << "TRG UI layout tests passed\n";
+    std::cout << "Axolotl UI layout tests passed\n";
     return 0;
 }

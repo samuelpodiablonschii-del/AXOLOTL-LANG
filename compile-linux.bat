@@ -3,16 +3,16 @@ setlocal EnableExtensions
 pushd "%~dp0" >nul 2>nul
 if errorlevel 1 goto :failed
 
-title TRG - Linux Builder
+title Axolotl - Linux Builder
 set "ROOT=%~dp0"
 set "WSL_ROOT="
 
 echo ========================================
-echo          TRG - LINUX BUILD
+echo          Axolotl - LINUX BUILD
 echo ========================================
 echo.
 echo This build uses WSL and the Linux g++ compiler.
-echo Linux TRG Studio is built as a native SDL2 editor.
+echo Linux Axolotl Studio is built as a native SDL2 editor.
 echo.
 
 where wsl.exe >nul 2>nul
@@ -27,24 +27,24 @@ if not defined WSL_ROOT (
     goto :failed
 )
 
-if not exist "%ROOT%trg-linux-launcher.cpp" (
-    echo ERROR: trg-linux-launcher.cpp is missing.
+if not exist "%ROOT%axolotl-linux-launcher.cpp" (
+    echo ERROR: axolotl-linux-launcher.cpp is missing.
     goto :failed
 )
-if not exist "%ROOT%TRG.cpp" (
-    echo ERROR: TRG.cpp is missing.
+if not exist "%ROOT%Axolotl.cpp" (
+    echo ERROR: Axolotl.cpp is missing.
     goto :failed
 )
 if not exist "%ROOT%EditorSources.h" (
     echo ERROR: EditorSources.h is missing.
     goto :failed
 )
-if not exist "%ROOT%TRG-Linux-UI.inc" (
-    echo ERROR: TRG-Linux-UI.inc is missing.
+if not exist "%ROOT%Axolotl-Linux-UI.inc" (
+    echo ERROR: Axolotl-Linux-UI.inc is missing.
     goto :failed
 )
-if not exist "%ROOT%TRG-Linux-Studio.inc" (
-    echo ERROR: TRG-Linux-Studio.inc is missing.
+if not exist "%ROOT%Axolotl-Linux-Studio.inc" (
+    echo ERROR: Axolotl-Linux-Studio.inc is missing.
     goto :failed
 )
 
@@ -58,13 +58,13 @@ if errorlevel 1 (
 )
 
 echo.
-echo [1/2] Building libtrg.so...
-wsl.exe bash -lc "cd '%WSL_ROOT%' && g++ -std=c++17 -O2 -pipe -fPIC -shared -pthread -DTRG_BUILD_SHARED TRG.cpp -o libtrg.so $(pkg-config --cflags --libs sdl2 SDL2_ttf)"
+echo [1/2] Building libaxolotl.so...
+wsl.exe bash -lc "cd '%WSL_ROOT%' && g++ -std=c++17 -O2 -pipe -fPIC -shared -pthread -DAXOLOTL_BUILD_SHARED Axolotl.cpp -o libaxolotl.so $(pkg-config --cflags --libs sdl2 SDL2_ttf)"
 if errorlevel 1 goto :failed
 
 echo.
 echo [2/2] Building the Linux command-line launcher...
-wsl.exe bash -lc "cd '%WSL_ROOT%' && g++ -std=c++17 -O2 -pipe -pthread trg-linux-launcher.cpp -L. -ltrg -Wl,-rpath,'$ORIGIN' -o trg-linux && chmod +x trg-linux"
+wsl.exe bash -lc "cd '%WSL_ROOT%' && g++ -std=c++17 -O2 -pipe -pthread axolotl-linux-launcher.cpp -L. -laxolotl -Wl,-rpath,'$ORIGIN' -o axolotl-linux && chmod +x axolotl-linux"
 if errorlevel 1 goto :failed
 
 echo.
@@ -72,14 +72,14 @@ echo ========================================
 echo           LINUX BUILD SUCCESSFUL
 echo ========================================
 echo Created:
-echo   libtrg.so
-echo   trg-linux
+echo   libaxolotl.so
+echo   axolotl-linux
 echo   install-linux.sh  (registers .axo and legacy .trg file associations)
 echo.
 echo Run from WSL/Linux:
-echo   ./trg-linux                  (open TRG Studio)\necho   ./trg-linux edit file.axo    (edit a file)\necho   ./trg-linux your-program.axo
+echo   ./axolotl-linux                  (open Axolotl Studio)\necho   ./axolotl-linux edit file.axo    (edit a file)\necho   ./axolotl-linux your-program.axo
 echo.
-echo Keep libtrg.so beside trg-linux.
+echo Keep libaxolotl.so beside axolotl-linux.
 goto :success
 
 :failed
@@ -89,12 +89,12 @@ echo             LINUX BUILD FAILED
 echo ========================================
 echo Check the WSL/compiler error above.
 popd
-if not defined CI if not defined TRG_NO_PAUSE pause
+if not defined CI if not defined AXOLOTL_NO_PAUSE pause
 endlocal
 exit /b 1
 
 :success
 popd
-if not defined CI if not defined TRG_NO_PAUSE pause
+if not defined CI if not defined AXOLOTL_NO_PAUSE pause
 endlocal
 exit /b 0

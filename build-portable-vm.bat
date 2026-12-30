@@ -13,14 +13,14 @@ if errorlevel 1 (
     popd
     exit /b 1
 )
-echo Building dependency-free TRGVM console runtime...
-g++.exe -std=c++17 -O2 -Wall -Wextra -Wpedantic TRG-VM.cpp -o TRGVM.exe
+echo Building dependency-free AXOLOTLVM console runtime...
+g++.exe -std=c++17 -O2 -Wall -Wextra -Wpedantic Axolotl-VM.cpp -o AXOLOTLVM.exe
 if errorlevel 1 (
     echo BUILD FAILED
     popd
     exit /b 1
 )
-echo Running TRGVM regression tests...
+echo Running AXOLOTLVM regression tests...
 if not exist tests\vm\run-tests.bat (
     echo ERROR: tests\vm\run-tests.bat is missing.
     popd
@@ -32,9 +32,9 @@ if errorlevel 1 (
     popd
     exit /b 1
 )
-echo Portable TRGVM build and tests passed.
-echo Usage: TRGVM.exe compile program.trg -o program.trgb
-echo        TRGVM.exe run program.trgb
+echo Portable AXOLOTLVM build and tests passed.
+echo Usage: AXOLOTLVM.exe compile program.trg -o program.trgb
+echo        AXOLOTLVM.exe run program.trgb
 popd
 endlocal
 exit /b 0

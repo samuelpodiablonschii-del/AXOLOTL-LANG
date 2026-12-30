@@ -10,17 +10,17 @@ if errorlevel 1 (
     endlocal
     exit /b 1
 )
-echo Building portable TRG bytecode compiler and VM...
-g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -Wall -Wextra -pedantic TRG-VM.cpp -o TRGVM.exe
+echo Building portable Axolotl bytecode compiler and VM...
+g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -Wall -Wextra -pedantic Axolotl-VM.cpp -o AXOLOTLVM.exe
 if errorlevel 1 (
     echo BUILD FAILED
     popd
     endlocal
     exit /b 1
 )
-echo Built TRGVM.exe
-echo Compile: TRGVM.exe compile program.trg
-echo Run:     TRGVM.exe run program.trgb
+echo Built AXOLOTLVM.exe
+echo Compile: AXOLOTLVM.exe compile program.trg
+echo Run:     AXOLOTLVM.exe run program.trgb
 popd
 endlocal
 exit /b 0

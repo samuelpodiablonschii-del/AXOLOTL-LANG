@@ -5,7 +5,7 @@ set -Eeuo pipefail
 
 REPO_URL="https://github.com/samuelpodiablonschii-del/AXOLOTL-LANG.git"
 BRANCH="main"
-OUTPUT="${AXOLOTL_OUTPUT_DIR:-${HOME}/storage/shared/Download/TRG-code}"
+OUTPUT="${AXOLOTL_OUTPUT_DIR:-${HOME}/storage/shared/Download/Axolotl-code}"
 SOURCE="${AXOLOTL_SOURCE_DIR:-}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -21,14 +21,14 @@ need java
 need studio
 
 # Prefer the repository containing this script. This also supports running a
-# copied build script from Download/TRG-code with a separate source checkout.
+# copied build script from Download/Axolotl-code with a separate source checkout.
 if [[ -z "$SOURCE" ]]; then
     if [[ -d "$SCRIPT_DIR/.git" && -d "$SCRIPT_DIR/android-app" ]]; then
         SOURCE="$SCRIPT_DIR"
     elif [[ -d "${HOME}/AXOLOTL-LANG/.git" ]]; then
         SOURCE="${HOME}/AXOLOTL-LANG"
-    elif [[ -d "${HOME}/TRG-code-source/TRG-code/.git" ]]; then
-        SOURCE="${HOME}/TRG-code-source/TRG-code"
+    elif [[ -d "${HOME}/Axolotl-code-source/Axolotl-code/.git" ]]; then
+        SOURCE="${HOME}/Axolotl-code-source/Axolotl-code"
     else
         SOURCE="${HOME}/AXOLOTL-LANG"
     fi
@@ -50,7 +50,7 @@ fi
 STUDIO_PROJECT="${SOURCE}/android-app"
 [[ -d "$STUDIO_PROJECT/app" ]] || fail "Android app module not found: $STUDIO_PROJECT/app"
 [[ -f "$STUDIO_PROJECT/settings.gradle" ]] || fail "Android settings.gradle missing."
-[[ -f "$SOURCE/TRG.cpp" ]] || fail "TRG.cpp missing from the source checkout."
+[[ -f "$SOURCE/Axolotl.cpp" ]] || fail "Axolotl.cpp missing from the source checkout."
 [[ -s "$SOURCE/manual.txt" ]] || fail "manual.txt is missing or empty."
 [[ -s "$SOURCE/dictionary.txt" ]] || fail "dictionary.txt is missing or empty."
 
@@ -137,14 +137,14 @@ cp -f "$CODE_TMP" "$OUTPUT/code.txt"
 cp -f "$CODE_TMP" "$OUTPUT/Info/code.txt"
 
 # Export the canonical docs and project overview to both the download root
-# and Info/, preserving the familiar files in the user's Download/TRG-code folder.
+# and Info/, preserving the familiar files in the user's Download/Axolotl-code folder.
 cp -f "$SOURCE/manual.txt" "$OUTPUT/manual.txt"
 cp -f "$SOURCE/dictionary.txt" "$OUTPUT/dictionary.txt"
 cp -f "$SOURCE/manual.txt" "$OUTPUT/Info/manual.txt"
 cp -f "$SOURCE/dictionary.txt" "$OUTPUT/Info/dictionary.txt"
 [[ -s "$SOURCE/README.md" ]] && cp -f "$SOURCE/README.md" "$OUTPUT/README.md" && cp -f "$SOURCE/README.md" "$OUTPUT/Info/README.md"
 
-for doc in TRG-SAFETY.md TRG-PLATFORM-ROADMAP.md CHANGELOG.md; do
+for doc in Axolotl-SAFETY.md Axolotl-PLATFORM-ROADMAP.md CHANGELOG.md; do
     [[ -s "$SOURCE/$doc" ]] && cp -f "$SOURCE/$doc" "$OUTPUT/Info/$doc"
 done
 

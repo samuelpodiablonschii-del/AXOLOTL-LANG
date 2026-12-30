@@ -10,23 +10,23 @@ if errorlevel 1 (
     endlocal
     exit /b 1
 )
-echo Building standalone TRG interpreter (no IDE source assets)...
-g++ -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mconsole -ffunction-sections -fdata-sections TRG-interpreter.cpp -Wl,--gc-sections -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinmm -ladvapi32 -loleacc -luuid -lole32 -loleaut32 -o TRG-interpreter.exe
+echo Building standalone Axolotl interpreter (no IDE source assets)...
+g++ -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mconsole -ffunction-sections -fdata-sections Axolotl-interpreter.cpp -Wl,--gc-sections -lcomdlg32 -lshell32 -lgdiplus -lgdi32 -luser32 -lwinhttp -lwinmm -ladvapi32 -loleacc -luuid -lole32 -loleaut32 -o Axolotl-interpreter.exe
 if errorlevel 1 (
     echo BUILD FAILED
     popd
     endlocal
     exit /b 1
 )
-echo Building standalone TRGVM bytecode runtime...
-g++ -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -Wall -Wextra -pedantic TRG-VM.cpp -o TRGVM.exe
+echo Building standalone AXOLOTLVM bytecode runtime...
+g++ -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -Wall -Wextra -pedantic Axolotl-VM.cpp -o AXOLOTLVM.exe
 if errorlevel 1 (
-    echo TRGVM BUILD FAILED
+    echo AXOLOTLVM BUILD FAILED
     popd
     endlocal
     exit /b 1
 )
-echo Built TRG-interpreter.exe and TRGVM.exe
+echo Built Axolotl-interpreter.exe and AXOLOTLVM.exe
 popd
 endlocal
 exit /b 0
