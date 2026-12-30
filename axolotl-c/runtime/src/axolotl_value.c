@@ -1,50 +1,50 @@
-#include "trg_runtime.h"
+#include "axolotl_runtime.h"
 
 #include <string.h>
 
-trg_value trg_value_nil(void) {
-    trg_value value;
+axolotl_value axolotl_value_nil(void) {
+    axolotl_value value;
     memset(&value, 0, sizeof(value));
-    value.type = TRG_VALUE_NIL;
+    value.type = AXOLOTL_VALUE_NIL;
     return value;
 }
 
-trg_value trg_value_boolean(bool input) {
-    trg_value value = trg_value_nil();
-    value.type = TRG_VALUE_BOOLEAN;
+axolotl_value axolotl_value_boolean(bool input) {
+    axolotl_value value = axolotl_value_nil();
+    value.type = AXOLOTL_VALUE_BOOLEAN;
     value.as.boolean = input;
     return value;
 }
 
-trg_value trg_value_number(double input) {
-    trg_value value = trg_value_nil();
-    value.type = TRG_VALUE_NUMBER;
+axolotl_value axolotl_value_number(double input) {
+    axolotl_value value = axolotl_value_nil();
+    value.type = AXOLOTL_VALUE_NUMBER;
     value.as.number = input;
     return value;
 }
 
-trg_value trg_value_color(uint32_t rgba) {
-    trg_value value = trg_value_nil();
-    value.type = TRG_VALUE_COLOR;
+axolotl_value axolotl_value_color(uint32_t rgba) {
+    axolotl_value value = axolotl_value_nil();
+    value.type = AXOLOTL_VALUE_COLOR;
     value.as.color = rgba;
     return value;
 }
 
-bool trg_value_make_string(trg_value *value, const char *text,
-                           const trg_allocator *allocator) {
+bool axolotl_value_make_string(axolotl_value *value, const char *text,
+                           const axolotl_allocator *allocator) {
     if (value == NULL || text == NULL) return false;
-    *value = trg_value_nil();
-    if (!trg_string_from_cstr(&value->as.string, text, allocator)) return false;
-    value->type = TRG_VALUE_STRING;
+    *value = axolotl_value_nil();
+    if (!axolotl_string_from_cstr(&value->as.string, text, allocator)) return false;
+    value->type = AXOLOTL_VALUE_STRING;
     return true;
 }
 
-bool trg_value_copy(trg_value *destination, const trg_value *source) {
+bool axolotl_value_copy(axolotl_value *destination, const axolotl_value *source) {
     if (destination == NULL || source == NULL) return false;
     if (destination == source) return true;
-    *destination = trg_value_nil();
-    if (source->type == TRG_VALUE_STRING) {
-        if (!trg_string_clone(&destination->as.string, &source->as.string))
+    *destination = axolotl_value_nil();
+    if (source->type == AXOLOTL_VALUE_STRING) {
+        if (!axolotl_string_clone(&destination->as.string, &source->as.string))
             return false;
     } else {
         destination->as = source->as;
@@ -53,20 +53,20 @@ bool trg_value_copy(trg_value *destination, const trg_value *source) {
     return true;
 }
 
-void trg_value_destroy(trg_value *value) {
+void axolotl_value_destroy(axolotl_value *value) {
     if (value == NULL) return;
-    if (value->type == TRG_VALUE_STRING)
-        trg_string_destroy(&value->as.string);
-    *value = trg_value_nil();
+    if (value->type == AXOLOTL_VALUE_STRING)
+        axolotl_string_destroy(&value->as.string);
+    *value = axolotl_value_nil();
 }
 
-const char *trg_value_type_name(trg_value_type type) {
+const char *axolotl_value_type_name(axolotl_value_type type) {
     switch (type) {
-        case TRG_VALUE_NIL: return "nil";
-        case TRG_VALUE_BOOLEAN: return "boolean";
-        case TRG_VALUE_NUMBER: return "number";
-        case TRG_VALUE_STRING: return "word";
-        case TRG_VALUE_COLOR: return "color";
+        case AXOLOTL_VALUE_NIL: return "nil";
+        case AXOLOTL_VALUE_BOOLEAN: return "boolean";
+        case AXOLOTL_VALUE_NUMBER: return "number";
+        case AXOLOTL_VALUE_STRING: return "word";
+        case AXOLOTL_VALUE_COLOR: return "color";
         default: return "invalid";
     }
 }

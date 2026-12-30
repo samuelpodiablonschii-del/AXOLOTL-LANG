@@ -1,5 +1,5 @@
-#include "TRG-VM.h"
-#include "trg_vm.h"
+#include "Axolotl-VM.h"
+#include "axolotl_vm.h"
 
 #include <cstdio>
 #include <fstream>
@@ -15,7 +15,7 @@ static void capture_output(void *context, const char *text, size_t length) {
 }
 
 static int fail(const char *message) {
-    std::cerr << "TRG differential test failed: " << message << '\n';
+    std::cerr << "Axolotl differential test failed: " << message << '\n';
     return 1;
 }
 
@@ -32,21 +32,21 @@ int main(int argc, char **argv) {
 
     char reference_error[2048] = {};
     char reference_output[16384] = {};
-    if (trgvm_compile_file(source_path, bytecode_path,
+    if (axolotlvm_compile_file(source_path, bytecode_path,
                            reference_error, sizeof(reference_error)) != 0) {
         std::cerr << "Legacy C++ compile failed: " << reference_error << '\n';
         return 1;
     }
-    if (trgvm_run_file(bytecode_path, reference_output, sizeof(reference_output),
+    if (axolotlvm_run_file(bytecode_path, reference_output, sizeof(reference_output),
                        reference_error, sizeof(reference_error)) != 0) {
         std::cerr << "Legacy C++ run failed: " << reference_error << '\n';
         std::remove(bytecode_path);
         return 1;
     }
 
-    trg_diagnostic diagnostic = {};
-    trg_vm_program *program = nullptr;
-    if (!trg_vm_compile(source.data(), source.size(), source_path,
+    axolotl_diagnostic diagnostic = {};
+    axolotl_vm_program *program = nullptr;
+    if (!axolotl_vm_compile(source.data(), source.size(), source_path,
                         &program, &diagnostic)) {
         std::cerr << "C VM compile failed at " << diagnostic.source << ':'
                   << diagnostic.line << ':' << diagnostic.column << ": "
@@ -56,11 +56,11 @@ int main(int argc, char **argv) {
     }
 
     OutputCapture capture;
-    trg_vm_io io = {};
+    axolotl_vm_io io = {};
     io.output = capture_output;
     io.context = &capture;
-    const bool ran = trg_vm_run(program, &io, &diagnostic);
-    trg_vm_program_destroy(program);
+    const bool ran = axolotl_vm_run(program, &io, &diagnostic);
+    axolotl_vm_program_destroy(program);
     std::remove(bytecode_path);
     if (!ran) {
         std::cerr << "C VM run failed at " << diagnostic.source << ':'

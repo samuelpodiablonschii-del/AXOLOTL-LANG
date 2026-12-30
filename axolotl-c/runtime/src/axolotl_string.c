@@ -1,21 +1,21 @@
-#include "trg_runtime.h"
+#include "axolotl_runtime.h"
 #include <stdint.h>
 #include <string.h>
 
-static bool copy_allocator(trg_allocator *destination, const trg_allocator *source) {
-    if (source == NULL) source = trg_default_allocator();
+static bool copy_allocator(axolotl_allocator *destination, const axolotl_allocator *source) {
+    if (source == NULL) source = axolotl_default_allocator();
     if (source->allocate == NULL || source->deallocate == NULL) return false;
     *destination = *source;
     return true;
 }
 
-bool trg_string_init(trg_string *string, const trg_allocator *allocator) {
+bool axolotl_string_init(axolotl_string *string, const axolotl_allocator *allocator) {
     if (string == NULL) return false;
     memset(string, 0, sizeof(*string));
     return copy_allocator(&string->allocator, allocator);
 }
 
-bool trg_string_reserve(trg_string *string, size_t capacity) {
+bool axolotl_string_reserve(axolotl_string *string, size_t capacity) {
     if (string == NULL) return false;
     if (capacity <= string->capacity) return true;
 
@@ -28,7 +28,7 @@ bool trg_string_reserve(trg_string *string, size_t capacity) {
         }
         grown *= 2;
     }
-    if (!trg_size_add(grown, 1, &allocation_size)) return false;
+    if (!axolotl_size_add(grown, 1, &allocation_size)) return false;
 
     char *replacement;
     if (string->data != NULL && string->allocator.reallocate != NULL) {
@@ -52,7 +52,7 @@ bool trg_string_reserve(trg_string *string, size_t capacity) {
     return true;
 }
 
-bool trg_string_append_n(trg_string *string, const char *text, size_t length) {
+bool axolotl_string_append_n(axolotl_string *string, const char *text, size_t length) {
     if (string == NULL || (text == NULL && length != 0)) return false;
 
     /* Preserve self-appends across a realloc or allocate-copy-free growth. */
@@ -70,8 +70,8 @@ bool trg_string_append_n(trg_string *string, const char *text, size_t length) {
     }
 
     size_t new_length;
-    if (!trg_size_add(string->length, length, &new_length)) return false;
-    if (!trg_string_reserve(string, new_length)) return false;
+    if (!axolotl_size_add(string->length, length, &new_length)) return false;
+    if (!axolotl_string_reserve(string, new_length)) return false;
     if (aliases_string) text = string->data + source_offset;
     if (length != 0) memmove(string->data + string->length, text, length);
     string->length = new_length;
@@ -79,7 +79,7 @@ bool trg_string_append_n(trg_string *string, const char *text, size_t length) {
     return true;
 }
 
-bool trg_string_append(trg_string *string, const char *text) {
+bool axolotl_string_append(axolotl_string *string, const char *text) {
     if (string == NULL || text == NULL) return false;
     size_t length;
     if (string->data != NULL) {
@@ -88,46 +88,46 @@ bool trg_string_append(trg_string *string, const char *text) {
         if (source_address >= data_address &&
             source_address - data_address <= string->length) {
             length = string->length - (size_t)(source_address - data_address);
-            return trg_string_append_n(string, text, length);
+            return axolotl_string_append_n(string, text, length);
         }
     }
-    return trg_string_append_n(string, text, strlen(text));
+    return axolotl_string_append_n(string, text, strlen(text));
 }
 
-bool trg_string_from_cstr(trg_string *string, const char *text,
-                          const trg_allocator *allocator) {
-    if (text == NULL || !trg_string_init(string, allocator)) return false;
-    if (!trg_string_append_n(string, text, strlen(text))) {
-        trg_string_destroy(string);
+bool axolotl_string_from_cstr(axolotl_string *string, const char *text,
+                          const axolotl_allocator *allocator) {
+    if (text == NULL || !axolotl_string_init(string, allocator)) return false;
+    if (!axolotl_string_append_n(string, text, strlen(text))) {
+        axolotl_string_destroy(string);
         return false;
     }
     return true;
 }
 
-bool trg_string_clone(trg_string *destination, const trg_string *source) {
+bool axolotl_string_clone(axolotl_string *destination, const axolotl_string *source) {
     if (destination == NULL || source == NULL) return false;
-    if (!trg_string_init(destination, &source->allocator)) return false;
-    if (!trg_string_append_n(destination, source->data != NULL ? source->data : "",
+    if (!axolotl_string_init(destination, &source->allocator)) return false;
+    if (!axolotl_string_append_n(destination, source->data != NULL ? source->data : "",
                              source->length)) {
-        trg_string_destroy(destination);
+        axolotl_string_destroy(destination);
         return false;
     }
     return true;
 }
 
-void trg_string_clear(trg_string *string) {
+void axolotl_string_clear(axolotl_string *string) {
     if (string == NULL) return;
     string->length = 0;
     if (string->data != NULL) string->data[0] = '\0';
 }
 
-void trg_string_destroy(trg_string *string) {
+void axolotl_string_destroy(axolotl_string *string) {
     if (string == NULL) return;
-    trg_free(&string->allocator, string->data);
+    axolotl_free(&string->allocator, string->data);
     memset(string, 0, sizeof(*string));
 }
 
-bool trg_string_equals_cstr(const trg_string *string, const char *text) {
+bool axolotl_string_equals_cstr(const axolotl_string *string, const char *text) {
     if (string == NULL || text == NULL) return false;
     size_t length = strlen(text);
     return string->length == length &&
