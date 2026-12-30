@@ -1,5 +1,5 @@
 #include <cctype>
-// TRG Native Compiler: emits a standalone x86-64 Linux ELF executable directly.
+// Axolotl Native Compiler: emits a standalone x86-64 Linux ELF executable directly.
 // This backend deliberately accepts only compile-time constant programs. It does
 // not invoke a C/C++ compiler, assembler, linker, VM, or interpreter for output.
 #include <algorithm>
@@ -309,7 +309,7 @@ public:
 }
 int main(int argc,char** argv) {
     bool arm64=false; int first=1; OptLevel level=OptLevel::O2;
-    auto usage=[] { std::cerr << "Usage: trg-native [-O0|-O1|-O2|-O3] [--target x86_64-linux|arm64-android] <input.trg> <output.elf>\\n"; };
+    auto usage=[] { std::cerr << "Usage: axolotl-native [-O0|-O1|-O2|-O3] [--target x86_64-linux|arm64-android] <input.trg> <output.elf>\\n"; };
     while(first<argc) {
         const std::string arg=argv[first];
         if(arg=="-O0"||arg=="-O1"||arg=="-O2"||arg=="-O3") {
@@ -331,5 +331,5 @@ int main(int argc,char** argv) {
         const char* opt=level==OptLevel::O0?"-O0":level==OptLevel::O1?"-O1":level==OptLevel::O2?"-O2":"-O3";
         std::cout<<(arm64?"Native Android ARM64 ELF generated: ":"Native x86-64 ELF generated: ")<<argv[first+1]<<" ("<<opt<<")\\n";
         return 0;
-    } catch(const std::exception& e){std::cerr<<"TRG native compiler: "<<e.what()<<"\\n";return 1;}
+    } catch(const std::exception& e){std::cerr<<"Axolotl native compiler: "<<e.what()<<"\\n";return 1;}
 }

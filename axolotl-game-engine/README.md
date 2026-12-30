@@ -1,6 +1,6 @@
-# TRG Game Engine native foundation
+# Axolotl Game Engine native foundation
 
-This directory adds a C++17 engine library that can be embedded by the TRG interpreter, TRGVM host, desktop applications, or Android JNI. It is separate from the legacy 2D physics and primitive 3D editor so existing TRG programs keep their current behavior.
+This directory adds a C++17 engine library that can be embedded by the Axolotl interpreter, AXOLOTLVM host, desktop applications, or Android JNI. It is separate from the legacy 2D physics and primitive 3D editor so existing Axolotl programs keep their current behavior.
 
 ## Backends
 
@@ -17,29 +17,29 @@ From the repository root, run `build-game-engine.bat` on Windows or `bash build-
 Math/runtime tests only:
 
 ```sh
-cmake -S trg-game-engine -B build/trg-game-engine
-cmake --build build/trg-game-engine --config Release
-ctest --test-dir build/trg-game-engine --output-on-failure
+cmake -S axolotl-game-engine -B build/axolotl-game-engine
+cmake --build build/axolotl-game-engine --config Release
+ctest --test-dir build/axolotl-game-engine --output-on-failure
 ```
 
 Enable both native backends:
 
 ```sh
-cmake -S trg-game-engine -B build/trg-game-engine-full \
-  -DTRG_GAME_ENGINE_WITH_JOLT=ON \
-  -DTRG_GAME_ENGINE_WITH_RAYLIB=ON
-cmake --build build/trg-game-engine-full --config Release
-ctest --test-dir build/trg-game-engine-full --output-on-failure
+cmake -S axolotl-game-engine -B build/axolotl-game-engine-full \
+  -DAXOLOTL_GAME_ENGINE_WITH_JOLT=ON \
+  -DAXOLOTL_GAME_ENGINE_WITH_RAYLIB=ON
+cmake --build build/axolotl-game-engine-full --config Release
+ctest --test-dir build/axolotl-game-engine-full --output-on-failure
 ```
 
-For offline/system-package builds, set TRG_GAME_ENGINE_FETCH_DEPS=OFF and provide Jolt and raylib CMake packages.
+For offline/system-package builds, set AXOLOTL_GAME_ENGINE_FETCH_DEPS=OFF and provide Jolt and raylib CMake packages.
 
 ## Public API
 
-The C-compatible include/trg_game_engine.h exposes vec2/vec3/vec4, quaternions, column-major matrices, vector/quaternion/matrix operations (including translation, scale, quaternion rotation, perspective and look-at matrices), a bounded fixed-step clock with interpolation alpha, opaque engine creation, Jolt box/sphere bodies, velocity and position access, and raylib window/camera/model drawing functions. raylib 5.x handles glTF/GLB model loading.
+The C-compatible include/axolotl_game_engine.h exposes vec2/vec3/vec4, quaternions, column-major matrices, vector/quaternion/matrix operations (including translation, scale, quaternion rotation, perspective and look-at matrices), a bounded fixed-step clock with interpolation alpha, opaque engine creation, Jolt box/sphere bodies, velocity and position access, and raylib window/camera/model drawing functions. raylib 5.x handles glTF/GLB model loading.
 
 Backend-disabled builds return 0 for unavailable backend operations. They never pretend that a physics body or rendered model was created.
 
 ## Integration boundary
 
-This initial native layer does not replace the interpreter's existing 2D physics or lightweight primitive 3D scene/editor. It provides a stable C ABI for the next host integration step. TRG source commands, Studio autocomplete, and the bytecode VM host-library dispatcher are not connected yet. The bytecode VM's actual language coverage and remaining host-library work are documented in ../TRG-VM.md; this native library does not claim that every interpreter library has migrated into bytecode.
+This initial native layer does not replace the interpreter's existing 2D physics or lightweight primitive 3D scene/editor. It provides a stable C ABI for the next host integration step. Axolotl source commands, Studio autocomplete, and the bytecode VM host-library dispatcher are not connected yet. The bytecode VM's actual language coverage and remaining host-library work are documented in ../Axolotl-VM.md; this native library does not claim that every interpreter library has migrated into bytecode.
