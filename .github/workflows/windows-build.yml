@@ -1,19 +1,19 @@
-name: TRG Windows desktop build
+name: Axolotl Windows desktop build
 
 on:
   push:
     branches: [main]
     paths:
-      - "TRG.cpp"
+      - "Axolotl.cpp"
       - "Checker.cpp"
-      - "TRG-Connect-Windows.cpp"
+      - "Axolotl-Connect-Windows.cpp"
       - "build.bat"
       - "build-installer.bat"
       - "EditorSources.h"
-      - "TRG.rc"
-      - "TRG-Installer.cpp"
-      - "TRG-Installer.rc"
-      - "TRG-Example.trg"
+      - "Axolotl.rc"
+      - "Axolotl-Installer.cpp"
+      - "Axolotl-Installer.rc"
+      - "Axolotl-Example.trg"
       - "2DEditor.trg"
       - "3DEditor.trg"
       - "resource.h"
@@ -32,56 +32,56 @@ jobs:
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Build TRG Studio
+      - name: Build Axolotl Studio
         shell: cmd
         run: |
           cl.exe /nologo /std:c++17 /EHsc /O2 tools\generate-studio-icon.cpp /Fe:generate-studio-icon.exe
           if errorlevel 1 exit /b 1
           generate-studio-icon.exe android-app\app\src\main\assets\axolotl-icon.svg axolotl.ico
           if errorlevel 1 exit /b 1
-          rc.exe /nologo /fo trg-resource.res TRG.rc
+          rc.exe /nologo /fo axolotl-resource.res Axolotl.rc
           if errorlevel 1 exit /b 1
-          cl.exe /nologo /bigobj /std:c++17 /EHsc /O2 /MT TRG.cpp trg-resource.res /link /SUBSYSTEM:WINDOWS comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winmm.lib /OUT:TRG-build.exe
+          cl.exe /nologo /bigobj /std:c++17 /EHsc /O2 /MT Axolotl.cpp axolotl-resource.res /link /SUBSYSTEM:WINDOWS comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winmm.lib /OUT:Axolotl-build.exe
           if errorlevel 1 exit /b 1
-          copy /Y TRG-build.exe TRG.exe
+          copy /Y Axolotl-build.exe Axolotl.exe
           if errorlevel 1 exit /b 1
 
       - name: Build the UI application
         shell: cmd
         run: |
-          cl.exe /nologo /bigobj /std:c++17 /EHsc /O2 /MT /DTRG_FORCE_UI_APP TRG.cpp trg-resource.res /link /SUBSYSTEM:WINDOWS comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winmm.lib /OUT:UI-app.exe
+          cl.exe /nologo /bigobj /std:c++17 /EHsc /O2 /MT /DAXOLOTL_FORCE_UI_APP Axolotl.cpp axolotl-resource.res /link /SUBSYSTEM:WINDOWS comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winmm.lib /OUT:UI-app.exe
           if errorlevel 1 exit /b 1
 
       - name: Build the console application
         shell: cmd
         run: |
-          cl.exe /nologo /bigobj /std:c++17 /EHsc /O2 /MT /DTRG_FORCE_CONSOLE_APP TRG.cpp trg-resource.res /link /SUBSYSTEM:WINDOWS comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winmm.lib /OUT:Console-app.exe
+          cl.exe /nologo /bigobj /std:c++17 /EHsc /O2 /MT /DAXOLOTL_FORCE_CONSOLE_APP Axolotl.cpp axolotl-resource.res /link /SUBSYSTEM:WINDOWS comdlg32.lib shell32.lib gdiplus.lib user32.lib gdi32.lib winhttp.lib winmm.lib /OUT:Console-app.exe
           if errorlevel 1 exit /b 1
 
       - name: Build Checker
         shell: cmd
         run: |
-          cl.exe /nologo /std:c++17 /EHsc /O2 /MT Checker.cpp trg-resource.res /link /SUBSYSTEM:WINDOWS shell32.lib user32.lib /OUT:Checker.exe
+          cl.exe /nologo /std:c++17 /EHsc /O2 /MT Checker.cpp axolotl-resource.res /link /SUBSYSTEM:WINDOWS shell32.lib user32.lib /OUT:Checker.exe
           if errorlevel 1 exit /b 1
 
-      - name: Build TRG Connect
+      - name: Build Axolotl Connect
         shell: cmd
         run: |
-          cl.exe /nologo /std:c++17 /EHsc /O2 /MT /DUNICODE /D_UNICODE TRG-Connect-Windows.cpp trg-resource.res /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib shell32.lib user32.lib gdi32.lib /OUT:TRG-Connect.exe
+          cl.exe /nologo /std:c++17 /EHsc /O2 /MT /DUNICODE /D_UNICODE Axolotl-Connect-Windows.cpp axolotl-resource.res /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib shell32.lib user32.lib gdi32.lib /OUT:Axolotl-Connect.exe
           if errorlevel 1 exit /b 1
 
-      - name: Build TRG installer
+      - name: Build Axolotl installer
         shell: cmd
         run: |
-          rc.exe /nologo /fo trg-installer-resource.res TRG-Installer.rc
+          rc.exe /nologo /fo axolotl-installer-resource.res Axolotl-Installer.rc
           if errorlevel 1 exit /b 1
-          cl.exe /nologo /std:c++17 /EHsc /O2 /MT TRG-Installer.cpp trg-installer-resource.res /link /SUBSYSTEM:WINDOWS comctl32.lib shell32.lib advapi32.lib ole32.lib uuid.lib user32.lib gdi32.lib /OUT:TRG-Installer.exe
+          cl.exe /nologo /std:c++17 /EHsc /O2 /MT Axolotl-Installer.cpp axolotl-installer-resource.res /link /SUBSYSTEM:WINDOWS comctl32.lib shell32.lib advapi32.lib ole32.lib uuid.lib user32.lib gdi32.lib /OUT:Axolotl-Installer.exe
           if errorlevel 1 exit /b 1
 
       - name: Verify generated executables
         shell: pwsh
         run: |
-          foreach ($file in @("TRG-build.exe", "TRG.exe", "UI-app.exe", "Console-app.exe", "Checker.exe", "TRG-Connect.exe", "TRG-Installer.exe")) {
+          foreach ($file in @("Axolotl-build.exe", "Axolotl.exe", "UI-app.exe", "Console-app.exe", "Checker.exe", "Axolotl-Connect.exe", "Axolotl-Installer.exe")) {
             if (!(Test-Path $file) -or (Get-Item $file).Length -eq 0) { throw "$file is missing or empty." }
           }
       - name: Smoke-test Axolotl UI app launch and visibility
@@ -114,7 +114,7 @@ jobs:
       - name: Smoke-test Axolotl Connect startup and shutdown
         shell: pwsh
         run: |
-          $process = Start-Process -FilePath ".\TRG-Connect.exe" -PassThru
+          $process = Start-Process -FilePath ".\Axolotl-Connect.exe" -PassThru
           try {
             if (!$process.WaitForInputIdle(10000)) { throw "Axolotl Connect did not become ready within 10 seconds." }
             Start-Sleep -Milliseconds 500

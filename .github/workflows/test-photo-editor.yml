@@ -1,4 +1,4 @@
-name: Test TRG creative applications
+name: Test Axolotl creative applications
 
 on:
   push:
@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: trg-creative-apps-${{ github.ref }}
+  group: axolotl-creative-apps-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure photo editor core
-        run: cmake -S apps/photo-editor -B build/photo-editor -DCMAKE_BUILD_TYPE=Release -DTRG_PHOTO_EDITOR_BUILD_UI=OFF
+        run: cmake -S apps/photo-editor -B build/photo-editor -DCMAKE_BUILD_TYPE=Release -DAXOLOTL_PHOTO_EDITOR_BUILD_UI=OFF
       - name: Build photo editor core
         run: cmake --build build/photo-editor --parallel
       - name: Test photo editor operations
@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure font maker core
-        run: cmake -S apps/font-maker -B build/font-maker -DCMAKE_BUILD_TYPE=Release -DTRG_FONT_MAKER_BUILD_UI=OFF
+        run: cmake -S apps/font-maker -B build/font-maker -DCMAKE_BUILD_TYPE=Release -DAXOLOTL_FONT_MAKER_BUILD_UI=OFF
       - name: Build font maker core
         run: cmake --build build/font-maker --parallel
       - name: Test TrueType export
@@ -53,10 +53,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y qt6-base-dev libfreetype-dev
       - name: Configure Photo Editor
-        run: cmake -S apps/photo-editor -B build/photo-editor-qt -DCMAKE_BUILD_TYPE=Release -DTRG_PHOTO_EDITOR_BUILD_UI=ON
+        run: cmake -S apps/photo-editor -B build/photo-editor-qt -DCMAKE_BUILD_TYPE=Release -DAXOLOTL_PHOTO_EDITOR_BUILD_UI=ON
       - name: Build Photo Editor
         run: cmake --build build/photo-editor-qt --parallel
       - name: Configure Font Maker
-        run: cmake -S apps/font-maker -B build/font-maker-qt -DCMAKE_BUILD_TYPE=Release -DTRG_FONT_MAKER_BUILD_UI=ON
+        run: cmake -S apps/font-maker -B build/font-maker-qt -DCMAKE_BUILD_TYPE=Release -DAXOLOTL_FONT_MAKER_BUILD_UI=ON
       - name: Build Font Maker
         run: cmake --build build/font-maker-qt --parallel

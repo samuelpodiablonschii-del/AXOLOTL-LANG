@@ -1,4 +1,4 @@
-name: TRG Studio APK updates
+name: Axolotl Studio APK updates
 
 on:
   workflow_dispatch:
@@ -23,12 +23,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: trg-studio-apk-${{ github.ref }}
+  group: axolotl-studio-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   android:
-    name: Build TRG Studio APK
+    name: Build Axolotl Studio APK
     runs-on: windows-latest
     timeout-minutes: 75
     steps:
@@ -59,34 +59,34 @@ jobs:
         id: signing
         shell: pwsh
         env:
-          TRG_DEBUG_KEYSTORE_BASE64: ${{ secrets.TRG_DEBUG_KEYSTORE_BASE64 }}
-          TRG_DEBUG_STORE_PASSWORD: ${{ secrets.TRG_DEBUG_STORE_PASSWORD }}
-          TRG_DEBUG_KEY_ALIAS: ${{ secrets.TRG_DEBUG_KEY_ALIAS }}
-          TRG_DEBUG_KEY_PASSWORD: ${{ secrets.TRG_DEBUG_KEY_PASSWORD }}
+          AXOLOTL_DEBUG_KEYSTORE_BASE64: ${{ secrets.AXOLOTL_DEBUG_KEYSTORE_BASE64 }}
+          AXOLOTL_DEBUG_STORE_PASSWORD: ${{ secrets.AXOLOTL_DEBUG_STORE_PASSWORD }}
+          AXOLOTL_DEBUG_KEY_ALIAS: ${{ secrets.AXOLOTL_DEBUG_KEY_ALIAS }}
+          AXOLOTL_DEBUG_KEY_PASSWORD: ${{ secrets.AXOLOTL_DEBUG_KEY_PASSWORD }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:TRG_DEBUG_KEYSTORE_BASE64) -or
-              [string]::IsNullOrWhiteSpace($env:TRG_DEBUG_STORE_PASSWORD) -or
-              [string]::IsNullOrWhiteSpace($env:TRG_DEBUG_KEY_ALIAS) -or
-              [string]::IsNullOrWhiteSpace($env:TRG_DEBUG_KEY_PASSWORD)) {
+          if ([string]::IsNullOrWhiteSpace($env:AXOLOTL_DEBUG_KEYSTORE_BASE64) -or
+              [string]::IsNullOrWhiteSpace($env:AXOLOTL_DEBUG_STORE_PASSWORD) -or
+              [string]::IsNullOrWhiteSpace($env:AXOLOTL_DEBUG_KEY_ALIAS) -or
+              [string]::IsNullOrWhiteSpace($env:AXOLOTL_DEBUG_KEY_PASSWORD)) {
             "ready=false" >> $env:GITHUB_OUTPUT
-            Write-Warning "APK will be uploaded as an artifact only. Add the four TRG_DEBUG_* repository secrets to enable in-app updates."
+            Write-Warning "APK will be uploaded as an artifact only. Add the four AXOLOTL_DEBUG_* repository secrets to enable in-app updates."
             exit 0
           }
-          $keyPath = Join-Path $env:RUNNER_TEMP "trg-studio-debug.keystore"
-          [IO.File]::WriteAllBytes($keyPath, [Convert]::FromBase64String($env:TRG_DEBUG_KEYSTORE_BASE64))
+          $keyPath = Join-Path $env:RUNNER_TEMP "axolotl-studio-debug.keystore"
+          [IO.File]::WriteAllBytes($keyPath, [Convert]::FromBase64String($env:AXOLOTL_DEBUG_KEYSTORE_BASE64))
           if (!(Test-Path $keyPath) -or (Get-Item $keyPath).Length -eq 0) { throw "Signing keystore could not be decoded." }
-          "TRG_UPDATE_KEYSTORE=$keyPath" >> $env:GITHUB_ENV
-          "TRG_UPDATE_STORE_PASSWORD=$env:TRG_DEBUG_STORE_PASSWORD" >> $env:GITHUB_ENV
-          "TRG_UPDATE_KEY_ALIAS=$env:TRG_DEBUG_KEY_ALIAS" >> $env:GITHUB_ENV
-          "TRG_UPDATE_KEY_PASSWORD=$env:TRG_DEBUG_KEY_PASSWORD" >> $env:GITHUB_ENV
+          "AXOLOTL_UPDATE_KEYSTORE=$keyPath" >> $env:GITHUB_ENV
+          "AXOLOTL_UPDATE_STORE_PASSWORD=$env:AXOLOTL_DEBUG_STORE_PASSWORD" >> $env:GITHUB_ENV
+          "AXOLOTL_UPDATE_KEY_ALIAS=$env:AXOLOTL_DEBUG_KEY_ALIAS" >> $env:GITHUB_ENV
+          "AXOLOTL_UPDATE_KEY_PASSWORD=$env:AXOLOTL_DEBUG_KEY_PASSWORD" >> $env:GITHUB_ENV
           "ready=true" >> $env:GITHUB_OUTPUT
 
-      - name: Build TRG Studio APK
+      - name: Build Axolotl Studio APK
         shell: pwsh
         working-directory: android-app
         run: |
-          .\gradlew.bat --no-daemon --stacktrace :app:assembleDebug "-PTRG_VERSION_CODE=${{ github.run_number }}" "-PTRG_VERSION_NAME=1.0.${{ github.run_number }}"
-          if ($LASTEXITCODE -ne 0) { throw "TRG Studio APK build failed." }
+          .\gradlew.bat --no-daemon --stacktrace :app:assembleDebug "-PAXOLOTL_VERSION_CODE=${{ github.run_number }}" "-PAXOLOTL_VERSION_NAME=1.0.${{ github.run_number }}"
+          if ($LASTEXITCODE -ne 0) { throw "Axolotl Studio APK build failed." }
         env:
           CI: "true"
 
@@ -94,18 +94,18 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item android-app/app/build/outputs/apk/debug/app-debug.apk dist/TRG-Studio.apk -Force
-          $hash = (Get-FileHash dist/TRG-Studio.apk -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  TRG-Studio.apk" | Set-Content dist/TRG-Studio.apk.sha256
-          if ((Get-Item dist/TRG-Studio.apk).Length -le 0) { throw "The generated APK is empty." }
+          Copy-Item android-app/app/build/outputs/apk/debug/app-debug.apk dist/Axolotl-Studio.apk -Force
+          $hash = (Get-FileHash dist/Axolotl-Studio.apk -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Axolotl-Studio.apk" | Set-Content dist/Axolotl-Studio.apk.sha256
+          if ((Get-Item dist/Axolotl-Studio.apk).Length -le 0) { throw "The generated APK is empty." }
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TRG-Studio-APK
+          name: Axolotl-Studio-APK
           path: |
-            dist/TRG-Studio.apk
-            dist/TRG-Studio.apk.sha256
+            dist/Axolotl-Studio.apk
+            dist/Axolotl-Studio.apk.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -113,14 +113,14 @@ jobs:
         if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing.outputs.ready == 'true' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: trg-studio-ci-${{ github.run_number }}
-          name: TRG Studio update ${{ github.run_number }}
+          tag_name: axolotl-studio-ci-${{ github.run_number }}
+          name: Axolotl Studio update ${{ github.run_number }}
           body: |
-            Automatically built TRG Studio APK from commit ${{ github.sha }}.
+            Automatically built Axolotl Studio APK from commit ${{ github.sha }}.
 
-            Install through TRG Studio's **Check for interpreter updates** action.
+            Install through Axolotl Studio's **Check for interpreter updates** action.
           files: |
-            dist/TRG-Studio.apk
-            dist/TRG-Studio.apk.sha256
+            dist/Axolotl-Studio.apk
+            dist/Axolotl-Studio.apk.sha256
           make_latest: true
           fail_on_unmatched_files: true
