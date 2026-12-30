@@ -385,7 +385,7 @@ bool axolotlStudioDebugEnabled = false;
 // Used by the shared UI helpers before its interpreter implementation below.
 std::string valueFor(const std::string& word, const Vars& variables);
 
-struct TrgFunctionClosure {
+struct AxolotlFunctionClosure {
     Vars values;
     Types types;
 };
@@ -397,41 +397,41 @@ struct Flow {
     bool returned = false;
     VariableValue returnValue;
 };
-struct TrgCallFrame {
+struct AxolotlCallFrame {
     std::string functionName;
     std::size_t callLine = 0;
     std::size_t definitionLine = 0;
 };
-std::vector<TrgCallFrame> axolotlCallStack;
+std::vector<AxolotlCallFrame> axolotlCallStack;
 constexpr std::size_t MaximumFunctionCallDepth = 128;
 
-struct TrgCallStackGuard {
-    explicit TrgCallStackGuard(TrgCallFrame frame) {
+struct AxolotlCallStackGuard {
+    explicit AxolotlCallStackGuard(AxolotlCallFrame frame) {
         axolotlCallStack.push_back(std::move(frame));
     }
-    ~TrgCallStackGuard() {
+    ~AxolotlCallStackGuard() {
         if (!axolotlCallStack.empty()) axolotlCallStack.pop_back();
     }
-    TrgCallStackGuard(const TrgCallStackGuard&) = delete;
-    TrgCallStackGuard& operator=(const TrgCallStackGuard&) = delete;
+    AxolotlCallStackGuard(const AxolotlCallStackGuard&) = delete;
+    AxolotlCallStackGuard& operator=(const AxolotlCallStackGuard&) = delete;
 };
 
-struct TrgFunctionScopeFrame {
+struct AxolotlFunctionScopeFrame {
     std::unordered_set<std::string> localNames;
     Vars outerValues;
     Types outerTypes;
 };
-std::vector<TrgFunctionScopeFrame> axolotlFunctionScopes;
+std::vector<AxolotlFunctionScopeFrame> axolotlFunctionScopes;
 
-struct TrgFunctionScopeGuard {
-    explicit TrgFunctionScopeGuard(TrgFunctionScopeFrame frame) {
+struct AxolotlFunctionScopeGuard {
+    explicit AxolotlFunctionScopeGuard(AxolotlFunctionScopeFrame frame) {
         axolotlFunctionScopes.push_back(std::move(frame));
     }
-    ~TrgFunctionScopeGuard() {
+    ~AxolotlFunctionScopeGuard() {
         if (!axolotlFunctionScopes.empty()) axolotlFunctionScopes.pop_back();
     }
-    TrgFunctionScopeGuard(const TrgFunctionScopeGuard&) = delete;
-    TrgFunctionScopeGuard& operator=(const TrgFunctionScopeGuard&) = delete;
+    AxolotlFunctionScopeGuard(const AxolotlFunctionScopeGuard&) = delete;
+    AxolotlFunctionScopeGuard& operator=(const AxolotlFunctionScopeGuard&) = delete;
 };
 
 
@@ -448,14 +448,14 @@ struct EveryTask {
 // While a scheduled sync group is being stepped, every nested loop is
 // cooperative: it gets one pass per scheduler tick rather than blocking the UI.
 thread_local bool axolotlSyncTickMode = false;
-struct TrgSyncTickGuard {
+struct AxolotlSyncTickGuard {
     bool previous;
-    explicit TrgSyncTickGuard(bool enabled = true) : previous(axolotlSyncTickMode) {
+    explicit AxolotlSyncTickGuard(bool enabled = true) : previous(axolotlSyncTickMode) {
         axolotlSyncTickMode = enabled;
     }
-    ~TrgSyncTickGuard() { axolotlSyncTickMode = previous; }
-    TrgSyncTickGuard(const TrgSyncTickGuard&) = delete;
-    TrgSyncTickGuard& operator=(const TrgSyncTickGuard&) = delete;
+    ~AxolotlSyncTickGuard() { axolotlSyncTickMode = previous; }
+    AxolotlSyncTickGuard(const AxolotlSyncTickGuard&) = delete;
+    AxolotlSyncTickGuard& operator=(const AxolotlSyncTickGuard&) = delete;
 };
 
 struct CollisionWatch { std::string first; std::string second; std::string result; };
@@ -706,7 +706,7 @@ struct UserFunction {
     std::size_t sourceLine = 0;
     std::shared_ptr<ProgramBlockIndex> blockIndex;
     std::unordered_set<std::string> declaredLocals;
-    std::shared_ptr<TrgFunctionClosure> closure;
+    std::shared_ptr<AxolotlFunctionClosure> closure;
     std::string modulePrefix;
 };
 
@@ -932,11 +932,11 @@ struct UiGroup { std::string name; bool visible = true; std::string parent = "de
 
 using Defaults = std::unordered_map<std::string, std::string>;
 
-struct TrgModuleExportState {
+struct AxolotlModuleExportState {
     std::unordered_set<std::string> values;
     std::unordered_set<std::string> functions;
 };
-thread_local TrgModuleExportState* activeModuleExportState = nullptr;
+thread_local AxolotlModuleExportState* activeModuleExportState = nullptr;
 thread_local std::unordered_set<std::string> activeModulePaths;
 std::unordered_map<std::string, std::unordered_set<std::string>> axolotlModuleFunctionExports;
 
@@ -975,15 +975,15 @@ std::filesystem::path projectRoot = std::filesystem::current_path();
 bool filesEnabled = false;
 std::unordered_set<std::string> extendedLibrariesEnabled;
 bool jsonEnabled = false;
-struct TrgDatabaseTable { std::vector<std::string> columns; std::vector<std::string> columnTypes; std::vector<std::vector<std::string>> rows; };
-struct TrgDataFrame { std::vector<std::string> columns; std::vector<std::vector<std::string>> rows; };
-std::unordered_map<std::string, TrgDataFrame> axolotlDataFrames;
-std::unordered_map<std::string, TrgDatabaseTable> axolotlDatabaseTables;
+struct AxolotlDatabaseTable { std::vector<std::string> columns; std::vector<std::string> columnTypes; std::vector<std::vector<std::string>> rows; };
+struct AxolotlDataFrame { std::vector<std::string> columns; std::vector<std::vector<std::string>> rows; };
+std::unordered_map<std::string, AxolotlDataFrame> axolotlDataFrames;
+std::unordered_map<std::string, AxolotlDatabaseTable> axolotlDatabaseTables;
 std::unordered_map<std::string, std::unordered_map<std::string, std::vector<std::size_t>>> axolotlDatabaseIndexes;
 std::filesystem::path axolotlDatabasePath;
 bool databaseEnabled = false;
 bool axolotlDatabaseTransactionActive = false;
-std::unordered_map<std::string, TrgDatabaseTable> axolotlDatabaseTransactionSnapshot;
+std::unordered_map<std::string, AxolotlDatabaseTable> axolotlDatabaseTransactionSnapshot;
 std::filesystem::path axolotlDatabaseTransactionPathSnapshot;
 std::vector<std::string> groupStack;
 std::vector<std::unordered_set<std::string>> groupSnapshots;
@@ -1073,28 +1073,28 @@ bool playTrgAudioProject(const axolotl::audio::Project& project, std::string& er
     if (!axolotlStudioAudioAndroid(pcm)) { error = "Android AudioTrack playback failed"; return false; }
     return true;
 #elif defined(_WIN32)
-    struct TrgWaveFormatEx {
+    struct AxolotlWaveFormatEx {
         WORD formatTag; WORD channels; DWORD samplesPerSecond; DWORD averageBytesPerSecond;
         WORD blockAlign; WORD bitsPerSample; WORD extraSize;
     };
-    struct TrgWaveHeader {
+    struct AxolotlWaveHeader {
         LPSTR data; DWORD bufferLength; DWORD bytesRecorded; DWORD_PTR user;
-        DWORD flags; DWORD loops; TrgWaveHeader* next; DWORD_PTR reserved;
+        DWORD flags; DWORD loops; AxolotlWaveHeader* next; DWORD_PTR reserved;
     };
-    using TrgWaveOutOpen = UINT (WINAPI*)(HANDLE*, UINT, const TrgWaveFormatEx*, DWORD_PTR, DWORD_PTR, DWORD);
-    using TrgWaveOutHeader = UINT (WINAPI*)(HANDLE, TrgWaveHeader*, UINT);
-    using TrgWaveOutClose = UINT (WINAPI*)(HANDLE);
+    using AxolotlWaveOutOpen = UINT (WINAPI*)(HANDLE*, UINT, const AxolotlWaveFormatEx*, DWORD_PTR, DWORD_PTR, DWORD);
+    using AxolotlWaveOutHeader = UINT (WINAPI*)(HANDLE, AxolotlWaveHeader*, UINT);
+    using AxolotlWaveOutClose = UINT (WINAPI*)(HANDLE);
     HMODULE winmm = LoadLibraryW(L"winmm.dll");
     if (!winmm) { error = "Windows audio service is unavailable"; return false; }
-    const auto openOutput = reinterpret_cast<TrgWaveOutOpen>(GetProcAddress(winmm, "waveOutOpen"));
-    const auto prepare = reinterpret_cast<TrgWaveOutHeader>(GetProcAddress(winmm, "waveOutPrepareHeader"));
-    const auto write = reinterpret_cast<TrgWaveOutHeader>(GetProcAddress(winmm, "waveOutWrite"));
-    const auto unprepare = reinterpret_cast<TrgWaveOutHeader>(GetProcAddress(winmm, "waveOutUnprepareHeader"));
-    const auto closeOutput = reinterpret_cast<TrgWaveOutClose>(GetProcAddress(winmm, "waveOutClose"));
+    const auto openOutput = reinterpret_cast<AxolotlWaveOutOpen>(GetProcAddress(winmm, "waveOutOpen"));
+    const auto prepare = reinterpret_cast<AxolotlWaveOutHeader>(GetProcAddress(winmm, "waveOutPrepareHeader"));
+    const auto write = reinterpret_cast<AxolotlWaveOutHeader>(GetProcAddress(winmm, "waveOutWrite"));
+    const auto unprepare = reinterpret_cast<AxolotlWaveOutHeader>(GetProcAddress(winmm, "waveOutUnprepareHeader"));
+    const auto closeOutput = reinterpret_cast<AxolotlWaveOutClose>(GetProcAddress(winmm, "waveOutClose"));
     if (!openOutput || !prepare || !write || !unprepare || !closeOutput) {
         FreeLibrary(winmm); error = "Windows real-time audio functions are unavailable"; return false;
     }
-    TrgWaveFormatEx format{};
+    AxolotlWaveFormatEx format{};
     format.formatTag = 1; format.channels = 2;
     format.samplesPerSecond = axolotl::audio::Project::sampleRate;
     format.bitsPerSample = 16; format.blockAlign = 4;
@@ -1103,7 +1103,7 @@ bool playTrgAudioProject(const axolotl::audio::Project& project, std::string& er
     if (openOutput(&device, static_cast<UINT>(-1), &format, 0, 0, 0) != 0) {
         FreeLibrary(winmm); error = "could not open Windows audio output"; return false;
     }
-    TrgWaveHeader header{};
+    AxolotlWaveHeader header{};
     header.data = reinterpret_cast<LPSTR>(pcm.data());
     header.bufferLength = static_cast<DWORD>(pcm.size() * sizeof(std::int16_t));
     if (prepare(device, &header, sizeof(header)) != 0) {
@@ -1155,23 +1155,23 @@ std::string webPageHtml;
 bool webRowOpen = false;
 std::vector<std::string> readProgram(std::istream& source);
 std::size_t errorCount = 0;
-struct TrgTestRunnerState {
+struct AxolotlTestRunnerState {
     std::size_t passed = 0;
     std::size_t failed = 0;
     std::string suite;
     bool active = false;
 };
-TrgTestRunnerState axolotlTestRunner;
+AxolotlTestRunnerState axolotlTestRunner;
 thread_local unsigned axolotlTryDepth = 0;
-class TrgScriptException : public std::runtime_error {
+class AxolotlScriptException : public std::runtime_error {
 public:
-    explicit TrgScriptException(const std::string& message) : std::runtime_error(message) {}
+    explicit AxolotlScriptException(const std::string& message) : std::runtime_error(message) {}
 };
-struct TrgTryDepthGuard {
-    TrgTryDepthGuard() { ++axolotlTryDepth; }
-    ~TrgTryDepthGuard() { if (axolotlTryDepth) --axolotlTryDepth; }
-    TrgTryDepthGuard(const TrgTryDepthGuard&) = delete;
-    TrgTryDepthGuard& operator=(const TrgTryDepthGuard&) = delete;
+struct AxolotlTryDepthGuard {
+    AxolotlTryDepthGuard() { ++axolotlTryDepth; }
+    ~AxolotlTryDepthGuard() { if (axolotlTryDepth) --axolotlTryDepth; }
+    AxolotlTryDepthGuard(const AxolotlTryDepthGuard&) = delete;
+    AxolotlTryDepthGuard& operator=(const AxolotlTryDepthGuard&) = delete;
 };
 std::chrono::steady_clock::time_point uiStart;
 std::atomic<double> axolotlCurrentFps{0.0};
@@ -2511,7 +2511,7 @@ std::string lower(std::string s) {
 
 
 
-class TrgLexer {
+class AxolotlLexer {
 public:
     // One lexical path handles comments for every interpreter subsystem.
     static std::string stripComments(const std::string& source);
@@ -2592,7 +2592,7 @@ void reportError(std::size_t lineNumber, const std::string& reason, const std::s
     for (auto frame = axolotlCallStack.rbegin(); frame != axolotlCallStack.rend(); ++frame)
         msg += "\n  at " + frame->functionName + " (called from line " + std::to_string(frame->callLine) + ")";
     ++errorCount;
-    if (axolotlTryDepth > 0) throw TrgScriptException(msg);
+    if (axolotlTryDepth > 0) throw AxolotlScriptException(msg);
     appendOutput("ERROR " + msg + "\r\n");
 }
 
@@ -2634,7 +2634,7 @@ public:
                     continue;
                 }
                 if(ch=='"' || ch=='\'') { quote=ch; continue; }
-                if (column + 1 < line.size() && TrgLexer::stripComments(line).size() == column) break;
+                if (column + 1 < line.size() && AxolotlLexer::stripComments(line).size() == column) break;
                 if(ch=='(' || ch=='{') stack.push_back({ch=='('?')':'}',lineNumber,column});
                 else if((ch==')' || ch=='}') && !stack.empty() && ch==stack.back().closer) {
                     const Opening opening=stack.back();
@@ -2741,7 +2741,7 @@ bool findBlock(const std::vector<std::string>& program,std::size_t start,
                 continue;
             }
             if(ch=='"' || ch=='\'') { quote=ch; continue; }
-            if (i + 1 < line.size() && TrgLexer::stripComments(line).size() == i) break;
+            if (i + 1 < line.size() && AxolotlLexer::stripComments(line).size() == i) break;
             if(ch=='(' || ch=='{') {
                 if(!opened) { open=close; opened=true; }
                 expectedClosers.push_back(ch=='('?')':'}');
@@ -2759,7 +2759,7 @@ Defaults standardDefaults() {
 }
 
 
-std::string TrgLexer::stripComments(const std::string& source) {
+std::string AxolotlLexer::stripComments(const std::string& source) {
     char quote = '\0';
     for (std::size_t i = 0; i + 1 < source.size(); ++i) {
         const char c = source[i];
@@ -2774,7 +2774,7 @@ std::string TrgLexer::stripComments(const std::string& source) {
     return source;
 }
 
-std::vector<std::string> TrgLexer::tokenize(const std::string& source) {
+std::vector<std::string> AxolotlLexer::tokenize(const std::string& source) {
     const std::string text = stripComments(source);
     std::vector<std::string> result;
     result.reserve(text.size() / 2 + 1);
@@ -2797,7 +2797,7 @@ std::vector<std::string> TrgLexer::tokenize(const std::string& source) {
 }
 
 std::vector<std::string> tokenize(const std::string& source) {
-    return TrgLexer::tokenize(source);
+    return AxolotlLexer::tokenize(source);
 }
 
 std::string interpolateTemplate(const std::string& source, const Vars& variables) {
@@ -3026,13 +3026,13 @@ static const std::vector<std::string>& cachedExpressionTokens(const std::string&
     return cache.emplace(expression, std::move(tokens)).first->second;
 }
 
-enum class TrgExpressionOp : std::uint8_t {
+enum class AxolotlExpressionOp : std::uint8_t {
     PushNumber, LoadVariable, Add, Subtract, Multiply, Divide, Modulo,
     Power, Negate, SquareRoot, Precision, Round
 };
 
-struct TrgExpressionInstruction {
-    TrgExpressionOp op = TrgExpressionOp::PushNumber;
+struct AxolotlExpressionInstruction {
+    AxolotlExpressionOp op = AxolotlExpressionOp::PushNumber;
     double number = 0.0;
     std::string variable;
 };
@@ -3040,7 +3040,7 @@ struct TrgExpressionInstruction {
 // Fast fixed-point decimal used by the expression evaluator. Basic arithmetic
 // stays in signed integer space; conversion to double happens only at the API
 // boundary where the rest of the interpreter currently expects a double.
-struct TrgDecimal {
+struct AxolotlDecimal {
     std::int64_t coefficient = 0;
     std::uint8_t scale = 0;
 };
@@ -3071,7 +3071,7 @@ static bool axolotlCheckedMul(std::int64_t a, std::int64_t b, std::int64_t& out)
     return true;
 }
 
-static bool axolotlParseDecimal(const std::string& raw, TrgDecimal& out) {
+static bool axolotlParseDecimal(const std::string& raw, AxolotlDecimal& out) {
     if (raw.empty()) return false;
     std::string mantissa = raw;
     int exponent = 0;
@@ -3138,7 +3138,7 @@ static bool axolotlParseDecimal(const std::string& raw, TrgDecimal& out) {
     return true;
 }
 
-static bool axolotlAlignDecimals(TrgDecimal& a, TrgDecimal& b) {
+static bool axolotlAlignDecimals(AxolotlDecimal& a, AxolotlDecimal& b) {
     const unsigned scale = std::max<unsigned>(a.scale, b.scale);
     const std::int64_t am = axolotlPow10(scale - a.scale), bm = axolotlPow10(scale - b.scale);
     std::int64_t ac = 0, bc = 0;
@@ -3148,15 +3148,15 @@ static bool axolotlAlignDecimals(TrgDecimal& a, TrgDecimal& b) {
     return true;
 }
 
-static bool axolotlDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal right, TrgDecimal& out) {
-    if (op == TrgExpressionOp::Add || op == TrgExpressionOp::Subtract ||
-        op == TrgExpressionOp::Modulo) {
+static bool axolotlDecimalBinary(AxolotlExpressionOp op, AxolotlDecimal left, AxolotlDecimal right, AxolotlDecimal& out) {
+    if (op == AxolotlExpressionOp::Add || op == AxolotlExpressionOp::Subtract ||
+        op == AxolotlExpressionOp::Modulo) {
         if (!axolotlAlignDecimals(left, right)) return false;
-        if (op == TrgExpressionOp::Add) {
+        if (op == AxolotlExpressionOp::Add) {
             if ((right.coefficient > 0 && left.coefficient > std::numeric_limits<std::int64_t>::max() - right.coefficient) ||
                 (right.coefficient < 0 && left.coefficient < std::numeric_limits<std::int64_t>::min() - right.coefficient)) return false;
             out.coefficient = left.coefficient + right.coefficient;
-        } else if (op == TrgExpressionOp::Subtract) {
+        } else if (op == AxolotlExpressionOp::Subtract) {
             if ((right.coefficient < 0 && left.coefficient > std::numeric_limits<std::int64_t>::max() + right.coefficient) ||
                 (right.coefficient > 0 && left.coefficient < std::numeric_limits<std::int64_t>::min() + right.coefficient)) return false;
             out.coefficient = left.coefficient - right.coefficient;
@@ -3167,7 +3167,7 @@ static bool axolotlDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal
         out.scale = left.scale;
         return true;
     }
-    if (op == TrgExpressionOp::Multiply) {
+    if (op == AxolotlExpressionOp::Multiply) {
         if (!axolotlCheckedMul(left.coefficient, right.coefficient, out.coefficient)) return false;
         unsigned scale = left.scale + right.scale;
         while (scale > 18 && out.coefficient % 10 == 0) { out.coefficient /= 10; --scale; }
@@ -3175,7 +3175,7 @@ static bool axolotlDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal
         out.scale = static_cast<std::uint8_t>(scale);
         return true;
     }
-    if (op == TrgExpressionOp::Divide) {
+    if (op == AxolotlExpressionOp::Divide) {
         if (right.coefficient == 0) return false;
         std::int64_t numerator = left.coefficient;
         std::int64_t denominator = right.coefficient;
@@ -3215,21 +3215,21 @@ static bool axolotlDecimalBinary(TrgExpressionOp op, TrgDecimal left, TrgDecimal
     return false;
 }
 
-static double axolotlDecimalToDouble(const TrgDecimal& value) {
+static double axolotlDecimalToDouble(const AxolotlDecimal& value) {
     return static_cast<double>(value.coefficient) / static_cast<double>(axolotlPow10(value.scale));
 }
 
-struct TrgExpressionProgram {
-    std::vector<TrgExpressionInstruction> code;
+struct AxolotlExpressionProgram {
+    std::vector<AxolotlExpressionInstruction> code;
     bool valid = false;
 };
 
-class TrgExpressionCompiler {
+class AxolotlExpressionCompiler {
     const std::vector<std::string>& tokens;
     std::size_t position = 0;
-    std::vector<TrgExpressionInstruction> code;
+    std::vector<AxolotlExpressionInstruction> code;
 
-    void emit(TrgExpressionOp op, double number = 0.0, std::string variable = {}) {
+    void emit(AxolotlExpressionOp op, double number = 0.0, std::string variable = {}) {
         code.push_back({op, number, std::move(variable)});
     }
 
@@ -3246,12 +3246,12 @@ class TrgExpressionCompiler {
                 ++position;
                 if (!parseSum() || position >= tokens.size() || tokens[position++] != ")") return false;
             } else if (!parseUnary()) return false;
-            emit(TrgExpressionOp::SquareRoot);
+            emit(AxolotlExpressionOp::SquareRoot);
             return true;
         }
         double literal = 0.0;
-        if (parseNumber(token, literal)) emit(TrgExpressionOp::PushNumber, literal, token);
-        else emit(TrgExpressionOp::LoadVariable, 0.0, token);
+        if (parseNumber(token, literal)) emit(AxolotlExpressionOp::PushNumber, literal, token);
+        else emit(AxolotlExpressionOp::LoadVariable, 0.0, token);
         return true;
     }
 
@@ -3260,7 +3260,7 @@ class TrgExpressionCompiler {
         if (position < tokens.size() && tokens[position] == "^") {
             ++position;
             if (!parseUnary()) return false;
-            emit(TrgExpressionOp::Power);
+            emit(AxolotlExpressionOp::Power);
         }
         return true;
     }
@@ -3269,7 +3269,7 @@ class TrgExpressionCompiler {
         if (position < tokens.size() && (tokens[position] == "+" || tokens[position] == "-")) {
             const bool negative = tokens[position++] == "-";
             if (!parseUnary()) return false;
-            if (negative) emit(TrgExpressionOp::Negate);
+            if (negative) emit(AxolotlExpressionOp::Negate);
             return true;
         }
         return parsePower();
@@ -3281,8 +3281,8 @@ class TrgExpressionCompiler {
                (tokens[position] == "*" || tokens[position] == "/" || tokens[position] == "%")) {
             const std::string op = tokens[position++];
             if (!parseUnary()) return false;
-            emit(op == "*" ? TrgExpressionOp::Multiply :
-                 op == "/" ? TrgExpressionOp::Divide : TrgExpressionOp::Modulo);
+            emit(op == "*" ? AxolotlExpressionOp::Multiply :
+                 op == "/" ? AxolotlExpressionOp::Divide : AxolotlExpressionOp::Modulo);
         }
         return true;
     }
@@ -3292,16 +3292,16 @@ class TrgExpressionCompiler {
         while (position < tokens.size() && (tokens[position] == "+" || tokens[position] == "-")) {
             const bool addition = tokens[position++] == "+";
             if (!parseProduct()) return false;
-            emit(addition ? TrgExpressionOp::Add : TrgExpressionOp::Subtract);
+            emit(addition ? AxolotlExpressionOp::Add : AxolotlExpressionOp::Subtract);
         }
         return true;
     }
 
 public:
-    explicit TrgExpressionCompiler(const std::vector<std::string>& input) : tokens(input) {}
+    explicit AxolotlExpressionCompiler(const std::vector<std::string>& input) : tokens(input) {}
 
-    TrgExpressionProgram compile() {
-        TrgExpressionProgram program;
+    AxolotlExpressionProgram compile() {
+        AxolotlExpressionProgram program;
         if (!tokens.empty() && parseSum()) {
             // p truncates to a decimal step; r rounds to the nearest step.
             if (position < tokens.size() && tokens[position].size() > 1 &&
@@ -3309,9 +3309,9 @@ public:
                  tokens[position][0] == 'r' || tokens[position][0] == 'R')) {
                 const char mode = static_cast<char>(std::tolower(static_cast<unsigned char>(tokens[position][0])));
                 const std::string precision = tokens[position].substr(1);
-                TrgDecimal step;
+                AxolotlDecimal step;
                 if (!axolotlParseDecimal(precision, step) || step.coefficient <= 0) return program;
-                emit(mode == 'p' ? TrgExpressionOp::Precision : TrgExpressionOp::Round, 0.0, precision);
+                emit(mode == 'p' ? AxolotlExpressionOp::Precision : AxolotlExpressionOp::Round, 0.0, precision);
                 ++position;
             }
             if (position == tokens.size()) {
@@ -3323,54 +3323,54 @@ public:
     }
 };
 
-static const TrgExpressionProgram& cachedExpressionProgram(const std::string& expression) {
+static const AxolotlExpressionProgram& cachedExpressionProgram(const std::string& expression) {
     // Compile each distinct expression once per thread. Loops then execute a
     // compact stack program rather than tokenizing and reparsing source text.
-    thread_local std::unordered_map<std::string, TrgExpressionProgram> cache;
+    thread_local std::unordered_map<std::string, AxolotlExpressionProgram> cache;
     const auto found = cache.find(expression);
     if (found != cache.end()) return found->second;
     if (cache.size() >= 4096) cache.clear();
     const auto& tokens = cachedExpressionTokens(expression);
-    TrgExpressionCompiler compiler(tokens);
+    AxolotlExpressionCompiler compiler(tokens);
     return cache.emplace(expression, compiler.compile()).first->second;
 }
 
-static bool executeExpressionProgram(const TrgExpressionProgram& program,
+static bool executeExpressionProgram(const AxolotlExpressionProgram& program,
                                      const Vars& variables, double& result) {
     if (!program.valid) return false;
-    thread_local std::vector<TrgDecimal> stack;
+    thread_local std::vector<AxolotlDecimal> stack;
     stack.clear();
     if (stack.capacity() < program.code.size()) stack.reserve(program.code.size());
-    const auto pop = [](TrgDecimal& value) {
+    const auto pop = [](AxolotlDecimal& value) {
         if (stack.empty()) return false;
         value = stack.back();
         stack.pop_back();
         return true;
     };
     for (const auto& instruction : program.code) {
-        if (instruction.op == TrgExpressionOp::PushNumber) {
-            TrgDecimal value;
+        if (instruction.op == AxolotlExpressionOp::PushNumber) {
+            AxolotlDecimal value;
             if (!axolotlParseDecimal(instruction.variable, value)) return false;
             stack.push_back(value);
             continue;
         }
-        if (instruction.op == TrgExpressionOp::LoadVariable) {
+        if (instruction.op == AxolotlExpressionOp::LoadVariable) {
             const auto variable = variables.find(instruction.variable);
             if (variable == variables.end()) return false;
-            TrgDecimal value;
+            AxolotlDecimal value;
             if (!axolotlParseDecimal(static_cast<std::string>(variable->second), value)) return false;
             stack.push_back(value);
             continue;
         }
-        if (instruction.op == TrgExpressionOp::Negate) {
-            TrgDecimal value;
+        if (instruction.op == AxolotlExpressionOp::Negate) {
+            AxolotlDecimal value;
             if (!pop(value) || value.coefficient == std::numeric_limits<std::int64_t>::min()) return false;
             value.coefficient = -value.coefficient;
             stack.push_back(value);
             continue;
         }
-        if (instruction.op == TrgExpressionOp::Precision) {
-            TrgDecimal value, step;
+        if (instruction.op == AxolotlExpressionOp::Precision) {
+            AxolotlDecimal value, step;
             if (!pop(value) || !axolotlParseDecimal(instruction.variable, step) || step.coefficient <= 0 ||
                 !axolotlAlignDecimals(value, step)) return false;
             std::int64_t quotient = value.coefficient / step.coefficient;
@@ -3380,7 +3380,7 @@ static bool executeExpressionProgram(const TrgExpressionProgram& program,
                 ? static_cast<std::uint64_t>(-(remainder + 1)) + 1ULL
                 : static_cast<std::uint64_t>(remainder);
             const std::uint64_t absStep = static_cast<std::uint64_t>(step.coefficient);
-            if (instruction.op == TrgExpressionOp::Round && absRemainder * 2ULL >= absStep) {
+            if (instruction.op == AxolotlExpressionOp::Round && absRemainder * 2ULL >= absStep) {
                 if ((value.coefficient < 0 && quotient == std::numeric_limits<std::int64_t>::min()) ||
                     (value.coefficient >= 0 && quotient == std::numeric_limits<std::int64_t>::max())) return false;
                 quotient += value.coefficient < 0 ? -1 : 1;
@@ -3390,38 +3390,38 @@ static bool executeExpressionProgram(const TrgExpressionProgram& program,
             stack.push_back(value);
             continue;
         }
-        if (instruction.op == TrgExpressionOp::SquareRoot) {
-            TrgDecimal value;
+        if (instruction.op == AxolotlExpressionOp::SquareRoot) {
+            AxolotlDecimal value;
             if (!pop(value) || value.coefficient < 0) return false;
             const double root = std::sqrt(axolotlDecimalToDouble(value));
             if (!std::isfinite(root) || !axolotlParseDecimal(numberString(root), value)) return false;
             stack.push_back(value);
             continue;
         }
-        TrgDecimal right, left, calculated;
+        AxolotlDecimal right, left, calculated;
         if (!pop(right) || !pop(left)) return false;
-        if (instruction.op == TrgExpressionOp::Power && right.scale == 0) {
+        if (instruction.op == AxolotlExpressionOp::Power && right.scale == 0) {
             // Integer powers stay fixed-point too; exponentiation by squaring
             // keeps this fast even for moderately large exponents.
             if (right.coefficient == std::numeric_limits<std::int64_t>::min()) return false;
             const bool reciprocal = right.coefficient < 0;
             std::uint64_t remaining = static_cast<std::uint64_t>(
                 reciprocal ? -right.coefficient : right.coefficient);
-            TrgDecimal accumulator{1, 0};
-            TrgDecimal factor = left;
+            AxolotlDecimal accumulator{1, 0};
+            AxolotlDecimal factor = left;
             while (remaining) {
                 if (remaining & 1ULL) {
-                    if (!axolotlDecimalBinary(TrgExpressionOp::Multiply, accumulator, factor, accumulator)) return false;
+                    if (!axolotlDecimalBinary(AxolotlExpressionOp::Multiply, accumulator, factor, accumulator)) return false;
                 }
                 remaining >>= 1;
                 if (remaining &&
-                    !axolotlDecimalBinary(TrgExpressionOp::Multiply, factor, factor, factor)) return false;
+                    !axolotlDecimalBinary(AxolotlExpressionOp::Multiply, factor, factor, factor)) return false;
             }
             if (reciprocal) {
-                const TrgDecimal one{1, 0};
-                if (!axolotlDecimalBinary(TrgExpressionOp::Divide, one, accumulator, calculated)) return false;
+                const AxolotlDecimal one{1, 0};
+                if (!axolotlDecimalBinary(AxolotlExpressionOp::Divide, one, accumulator, calculated)) return false;
             } else calculated = accumulator;
-        } else if (instruction.op == TrgExpressionOp::Power) {
+        } else if (instruction.op == AxolotlExpressionOp::Power) {
             const double powered = std::pow(axolotlDecimalToDouble(left), axolotlDecimalToDouble(right));
             if (!std::isfinite(powered) || !axolotlParseDecimal(numberString(powered), calculated)) return false;
         } else if (!axolotlDecimalBinary(instruction.op, left, right, calculated)) {
@@ -3581,50 +3581,50 @@ bool findTopLevelConditionOperator(const std::string& expression,
     return found;
 }
 
-struct TrgConditionOperand {
+struct AxolotlConditionOperand {
     enum class Kind { RawText, SingleToken, QuotedLiteral };
     Kind kind = Kind::RawText;
     std::string text;
 };
 
-struct TrgConditionNode {
+struct AxolotlConditionNode {
     enum class Kind { Value, Not, And, Or, Compare };
     Kind kind = Kind::Value;
     std::string value;
     std::string operation;
     std::string leftText;
     std::string rightText;
-    TrgConditionOperand leftOperand;
-    TrgConditionOperand rightOperand;
-    std::shared_ptr<const TrgConditionNode> left;
-    std::shared_ptr<const TrgConditionNode> right;
+    AxolotlConditionOperand leftOperand;
+    AxolotlConditionOperand rightOperand;
+    std::shared_ptr<const AxolotlConditionNode> left;
+    std::shared_ptr<const AxolotlConditionNode> right;
 };
 
-static TrgConditionOperand compileConditionOperand(const std::string& source) {
-    TrgConditionOperand operand;
+static AxolotlConditionOperand compileConditionOperand(const std::string& source) {
+    AxolotlConditionOperand operand;
     const std::string raw = trim(source);
     const bool quoted = raw.size() >= 2 &&
         ((raw.front() == '"' && raw.back() == '"') ||
          (raw.front() == '\'' && raw.back() == '\''));
     const std::vector<std::string> parts = tokenize(raw);
     if (quoted) {
-        operand.kind = TrgConditionOperand::Kind::QuotedLiteral;
+        operand.kind = AxolotlConditionOperand::Kind::QuotedLiteral;
         operand.text = parts.empty() ? std::string() : parts.front();
     } else if (parts.size() == 1) {
-        operand.kind = TrgConditionOperand::Kind::SingleToken;
+        operand.kind = AxolotlConditionOperand::Kind::SingleToken;
         operand.text = parts.front();
     } else {
-        operand.kind = TrgConditionOperand::Kind::RawText;
+        operand.kind = AxolotlConditionOperand::Kind::RawText;
         operand.text = raw;
     }
     return operand;
 }
 
-static std::shared_ptr<const TrgConditionNode> compileConditionNode(const std::string& source) {
+static std::shared_ptr<const AxolotlConditionNode> compileConditionNode(const std::string& source) {
     const std::string expression = stripOuterConditionParentheses(source);
     if (expression.empty()) {
-        auto node = std::make_shared<TrgConditionNode>();
-        node->kind = TrgConditionNode::Kind::Value;
+        auto node = std::make_shared<AxolotlConditionNode>();
+        node->kind = AxolotlConditionNode::Kind::Value;
         return node;
     }
 
@@ -3632,34 +3632,34 @@ static std::shared_ptr<const TrgConditionNode> compileConditionNode(const std::s
     std::string operation;
     if (findTopLevelConditionOperator(expression, {"||", "or"}, true,
                                       operatorPosition, operation)) {
-        auto node = std::make_shared<TrgConditionNode>();
-        node->kind = TrgConditionNode::Kind::Or;
+        auto node = std::make_shared<AxolotlConditionNode>();
+        node->kind = AxolotlConditionNode::Kind::Or;
         node->left = compileConditionNode(expression.substr(0, operatorPosition));
         node->right = compileConditionNode(expression.substr(operatorPosition + operation.size()));
-        return node->left && node->right ? node : std::shared_ptr<const TrgConditionNode>{};
+        return node->left && node->right ? node : std::shared_ptr<const AxolotlConditionNode>{};
     }
     if (findTopLevelConditionOperator(expression, {"&&", "and"}, true,
                                       operatorPosition, operation)) {
-        auto node = std::make_shared<TrgConditionNode>();
-        node->kind = TrgConditionNode::Kind::And;
+        auto node = std::make_shared<AxolotlConditionNode>();
+        node->kind = AxolotlConditionNode::Kind::And;
         node->left = compileConditionNode(expression.substr(0, operatorPosition));
         node->right = compileConditionNode(expression.substr(operatorPosition + operation.size()));
-        return node->left && node->right ? node : std::shared_ptr<const TrgConditionNode>{};
+        return node->left && node->right ? node : std::shared_ptr<const AxolotlConditionNode>{};
     }
 
     const std::string lowered = lower(expression);
     if (lowered.size() > 4 && lowered.compare(0, 3, "not") == 0 &&
         !isConditionWordCharacter(static_cast<unsigned char>(expression[3]))) {
-        auto node = std::make_shared<TrgConditionNode>();
-        node->kind = TrgConditionNode::Kind::Not;
+        auto node = std::make_shared<AxolotlConditionNode>();
+        node->kind = AxolotlConditionNode::Kind::Not;
         node->left = compileConditionNode(expression.substr(4));
-        return node->left ? node : std::shared_ptr<const TrgConditionNode>{};
+        return node->left ? node : std::shared_ptr<const AxolotlConditionNode>{};
     }
     if (expression.size() > 1 && expression.front() == '!' && expression[1] != '=') {
-        auto node = std::make_shared<TrgConditionNode>();
-        node->kind = TrgConditionNode::Kind::Not;
+        auto node = std::make_shared<AxolotlConditionNode>();
+        node->kind = AxolotlConditionNode::Kind::Not;
         node->left = compileConditionNode(expression.substr(1));
-        return node->left ? node : std::shared_ptr<const TrgConditionNode>{};
+        return node->left ? node : std::shared_ptr<const AxolotlConditionNode>{};
     }
 
     if (findTopLevelConditionOperator(expression,
@@ -3668,12 +3668,12 @@ static std::shared_ptr<const TrgConditionNode> compileConditionNode(const std::s
         const std::string left = trim(expression.substr(0, operatorPosition));
         const std::string right = trim(expression.substr(operatorPosition + operation.size()));
         if (left.empty() || right.empty()) {
-            auto invalid = std::make_shared<TrgConditionNode>();
-            invalid->kind = TrgConditionNode::Kind::Value;
+            auto invalid = std::make_shared<AxolotlConditionNode>();
+            invalid->kind = AxolotlConditionNode::Kind::Value;
             return invalid;
         }
-        auto node = std::make_shared<TrgConditionNode>();
-        node->kind = TrgConditionNode::Kind::Compare;
+        auto node = std::make_shared<AxolotlConditionNode>();
+        node->kind = AxolotlConditionNode::Kind::Compare;
         node->operation = operation;
         node->leftText = left;
         node->rightText = right;
@@ -3682,23 +3682,23 @@ static std::shared_ptr<const TrgConditionNode> compileConditionNode(const std::s
         return node;
     }
 
-    auto node = std::make_shared<TrgConditionNode>();
-    node->kind = TrgConditionNode::Kind::Value;
+    auto node = std::make_shared<AxolotlConditionNode>();
+    node->kind = AxolotlConditionNode::Kind::Value;
     node->value = expression;
     return node;
 }
 
-static const std::shared_ptr<const TrgConditionNode>& cachedConditionProgram(const std::string& condition) {
-    thread_local std::unordered_map<std::string, std::shared_ptr<const TrgConditionNode>> cache;
+static const std::shared_ptr<const AxolotlConditionNode>& cachedConditionProgram(const std::string& condition) {
+    thread_local std::unordered_map<std::string, std::shared_ptr<const AxolotlConditionNode>> cache;
     const auto found = cache.find(condition);
     if (found != cache.end()) return found->second;
     if (cache.size() >= 4096) cache.clear();
     return cache.emplace(condition, compileConditionNode(condition)).first->second;
 }
 
-static std::string resolveConditionOperand(const TrgConditionOperand& operand, const Vars& variables) {
-    if (operand.kind == TrgConditionOperand::Kind::QuotedLiteral) return operand.text;
-    if (operand.kind == TrgConditionOperand::Kind::SingleToken) return valueFor(operand.text, variables);
+static std::string resolveConditionOperand(const AxolotlConditionOperand& operand, const Vars& variables) {
+    if (operand.kind == AxolotlConditionOperand::Kind::QuotedLiteral) return operand.text;
+    if (operand.kind == AxolotlConditionOperand::Kind::SingleToken) return valueFor(operand.text, variables);
     return operand.text;
 }
 
@@ -3735,19 +3735,19 @@ static bool evaluateConditionNumber(const std::string& expression, Vars& variabl
     return evaluateExpression(numeric, variables, result);
 }
 
-static bool evaluateConditionNode(const std::shared_ptr<const TrgConditionNode>& node,
+static bool evaluateConditionNode(const std::shared_ptr<const AxolotlConditionNode>& node,
                                   Vars& variables, const Types* types = nullptr) {
     if (!node) return false;
     switch (node->kind) {
-        case TrgConditionNode::Kind::And:
+        case AxolotlConditionNode::Kind::And:
             return evaluateConditionNode(node->left, variables, types) &&
                    evaluateConditionNode(node->right, variables, types);
-        case TrgConditionNode::Kind::Or:
+        case AxolotlConditionNode::Kind::Or:
             return evaluateConditionNode(node->left, variables, types) ||
                    evaluateConditionNode(node->right, variables, types);
-        case TrgConditionNode::Kind::Not:
+        case AxolotlConditionNode::Kind::Not:
             return !evaluateConditionNode(node->left, variables, types);
-        case TrgConditionNode::Kind::Compare: {
+        case AxolotlConditionNode::Kind::Compare: {
             double leftNumber = 0.0, rightNumber = 0.0;
             if ((evaluateCodeVariableNumber(node->leftText, variables, types, leftNumber) || evaluateConditionNumber(node->leftText, variables, leftNumber)) &&
                 (evaluateCodeVariableNumber(node->rightText, variables, types, rightNumber) || evaluateConditionNumber(node->rightText, variables, rightNumber))) {
@@ -3764,7 +3764,7 @@ static bool evaluateConditionNode(const std::shared_ptr<const TrgConditionNode>&
             const std::string right = resolveConditionOperand(node->rightOperand, variables);
             return node->operation == "!=" ? left != right : left == right;
         }
-        case TrgConditionNode::Kind::Value: {
+        case AxolotlConditionNode::Kind::Value: {
             std::string expression = node->value;
             const auto variable = variables.find(expression);
             if (variable != variables.end()) {
@@ -4962,7 +4962,7 @@ bool fileContainsProjectDirectives(const std::filesystem::path& path) {
 
     std::string rawLine;
     while (std::getline(input, rawLine)) {
-        const std::string line = trim(TrgLexer::stripComments(rawLine));
+        const std::string line = trim(AxolotlLexer::stripComments(rawLine));
         if (line.empty()) continue;
 
         if (line.size() < 3 || lower(line.substr(0, 3)) != "add") continue;
@@ -5167,7 +5167,7 @@ bool databaseDecode(const std::string& encoded, std::string& value) {
     if (encoded == "-") { value.clear(); return true; }
     return hexDecode(encoded, value);
 }
-std::size_t databaseColumnIndex(const TrgDatabaseTable& table, const std::string& name) {
+std::size_t databaseColumnIndex(const AxolotlDatabaseTable& table, const std::string& name) {
     const auto found = std::find(table.columns.begin(), table.columns.end(), name);
     return found == table.columns.end() ? table.columns.size() : static_cast<std::size_t>(found - table.columns.begin());
 }
@@ -5210,7 +5210,7 @@ bool loadTrgDatabase(const std::filesystem::path& path, std::string& error) {
     std::string line;
     if (!std::getline(in, line) || (line != "AxolotlDB1" && line != "AxolotlDB2")) { error = "not a supported Axolotl database file"; return false; }
     const bool typedFormat = line == "AxolotlDB2";
-    std::unordered_map<std::string, TrgDatabaseTable> loaded;
+    std::unordered_map<std::string, AxolotlDatabaseTable> loaded;
     while (std::getline(in, line)) {
         if (line.empty()) continue;
         std::vector<std::string> parts;
@@ -5224,7 +5224,7 @@ bool loadTrgDatabase(const std::filesystem::path& path, std::string& error) {
         try { columns = static_cast<std::size_t>(std::stoull(parts[2])); rows = static_cast<std::size_t>(std::stoull(parts[3])); }
         catch (...) { error = "corrupt database dimensions"; return false; }
         if (columns > 1024 || rows > 1000000) { error = "database dimensions exceed safety limits"; return false; }
-        TrgDatabaseTable table;
+        AxolotlDatabaseTable table;
         for (std::size_t c = 0; c < columns; ++c) {
             if (!std::getline(in, line) || line.rfind("C\t", 0) != 0) { error = "corrupt database column"; return false; }
             std::string value;
@@ -5319,7 +5319,7 @@ std::string axolotlHmacSha256(const std::string& key, const std::string& message
     return axolotlSha256(outer);
 }
 
-struct TrgProcessResult { int exitCode=-1; std::string output; std::string error; };
+struct AxolotlProcessResult { int exitCode=-1; std::string output; std::string error; };
 #ifdef _WIN32
 std::wstring axolotlWide(const std::string& value) {
     if(value.empty())return {};
@@ -5334,8 +5334,8 @@ std::wstring axolotlQuoteWindowsArgument(const std::wstring& value) {
     out.append(slashes*2,L'\\');out+=L'"';return out;
 }
 #endif
-TrgProcessResult runTrgProcess(const std::vector<std::string>& args,const std::filesystem::path& cwd){
-    TrgProcessResult r;if(args.empty()||args.front().empty()){r.error="no executable was supplied";return r;}
+AxolotlProcessResult runTrgProcess(const std::vector<std::string>& args,const std::filesystem::path& cwd){
+    AxolotlProcessResult r;if(args.empty()||args.front().empty()){r.error="no executable was supplied";return r;}
 #ifdef _WIN32
     SECURITY_ATTRIBUTES sa{};sa.nLength=sizeof(sa);sa.bInheritHandle=TRUE;HANDLE rd=nullptr,wr=nullptr;
     if(!CreatePipe(&rd,&wr,&sa,0)){r.error="could not create process output pipe";return r;}SetHandleInformation(rd,HANDLE_FLAG_INHERIT,0);
@@ -5397,8 +5397,8 @@ bool psResolveProjectPath(const std::string& raw, std::filesystem::path& resolve
     }
     return true;
 }
-TrgProcessResult runPowerShellReadOnly(const std::string& action, const std::string& argument) {
-    TrgProcessResult failure;
+AxolotlProcessResult runPowerShellReadOnly(const std::string& action, const std::string& argument) {
+    AxolotlProcessResult failure;
     if (argument.size() > 4096) { failure.error = "PowerShell query argument exceeds the 4096-byte limit"; return failure; }
     const std::string argument64 = psBase64Encode(argument);
     const std::string script =
@@ -5434,26 +5434,26 @@ TrgProcessResult runPowerShellReadOnly(const std::string& action, const std::str
 
 thread_local std::size_t axolotlExecutionBlockDepth = 0;
 constexpr std::size_t MaximumExecutionBlockDepth = 64;
-struct TrgExecutionBlockGuard {
+struct AxolotlExecutionBlockGuard {
     bool entered = false;
-    TrgExecutionBlockGuard() {
+    AxolotlExecutionBlockGuard() {
         if (axolotlExecutionBlockDepth < MaximumExecutionBlockDepth) {
             ++axolotlExecutionBlockDepth;
             entered = true;
         }
     }
-    ~TrgExecutionBlockGuard() {
+    ~AxolotlExecutionBlockGuard() {
         if (entered && axolotlExecutionBlockDepth) --axolotlExecutionBlockDepth;
     }
-    TrgExecutionBlockGuard(const TrgExecutionBlockGuard&) = delete;
-    TrgExecutionBlockGuard& operator=(const TrgExecutionBlockGuard&) = delete;
+    AxolotlExecutionBlockGuard(const AxolotlExecutionBlockGuard&) = delete;
+    AxolotlExecutionBlockGuard& operator=(const AxolotlExecutionBlockGuard&) = delete;
 };
 
 void executeBlock(const std::vector<std::string>& program, std::size_t begin, std::size_t end,
                   Vars& variables, Types& types, Defaults& defaults, Flow& flow,
                   bool manualMode = false, bool uiMode = false,
                   const ProgramBlockIndex* blockIndex = nullptr) {
-    TrgExecutionBlockGuard executionGuard;
+    AxolotlExecutionBlockGuard executionGuard;
     if (!executionGuard.entered) {
         reportError(begin + 1, "maximum nested execution depth exceeded (limit 256)");
         flow.stopped = true;
@@ -9113,7 +9113,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             for (std::size_t row = open + 1; row < close; ++row) {
                 std::string memberLine = trim(program[row]);
                 if (memberLine.empty()) continue;
-                memberLine = trim(TrgLexer::stripComments(memberLine));
+                memberLine = trim(AxolotlLexer::stripComments(memberLine));
                 if (memberLine.empty()) continue;
                 if (!memberLine.empty() && memberLine.back() == ',')
                     memberLine = trim(memberLine.substr(0, memberLine.size() - 1));
@@ -9714,7 +9714,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 for (const auto& item : uf.closure->types) lexicalTypes[item.first] = item.second;
             }
 
-            TrgFunctionScopeFrame functionScope;
+            AxolotlFunctionScopeFrame functionScope;
             functionScope.localNames = declaredLocals;
             for (const std::string& localName : declaredLocals) {
                 const auto outerValue = lexicalVariables.find(localName);
@@ -9761,8 +9761,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const std::size_t callSiteLine = i + 1 +
                 (axolotlCallStack.empty() ? 0 : axolotlCallStack.back().definitionLine);
             {
-                TrgFunctionScopeGuard scopeGuard(std::move(functionScope));
-                TrgCallStackGuard callFrame({uf.name, callSiteLine, uf.sourceLine});
+                AxolotlFunctionScopeGuard scopeGuard(std::move(functionScope));
+                AxolotlCallStackGuard callFrame({uf.name, callSiteLine, uf.sourceLine});
                 executeBlock(uf.body, 0, uf.body.size(), localVariables, localTypes, localDefaults,
                              inner, manualMode, uiMode, uf.blockIndex.get());
 
@@ -9776,7 +9776,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                         return;
                     }
                     for (std::size_t scopeIndex = axolotlFunctionScopes.size(); scopeIndex > 1; --scopeIndex) {
-                        TrgFunctionScopeFrame& parentScope = axolotlFunctionScopes[scopeIndex - 2];
+                        AxolotlFunctionScopeFrame& parentScope = axolotlFunctionScopes[scopeIndex - 2];
                         if (!parentScope.localNames.count(name)) continue;
                         const auto hiddenValue = parentScope.outerValues.find(name);
                         if (hiddenValue != parentScope.outerValues.end()) {
@@ -9791,7 +9791,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     else types.erase(name);
                 };
 
-                const TrgFunctionScopeFrame& activeScope = axolotlFunctionScopes.back();
+                const AxolotlFunctionScopeFrame& activeScope = axolotlFunctionScopes.back();
                 for (const auto& item : localVariables) {
                     if (activeScope.localNames.count(item.first)) continue;
                     const auto valueType = localTypes.find(item.first);
@@ -9837,7 +9837,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             UserFunction alias = original->second;
             alias.name = tokens[1];
             if (!alias.closure) {
-                alias.closure = std::make_shared<TrgFunctionClosure>();
+                alias.closure = std::make_shared<AxolotlFunctionClosure>();
                 alias.closure->values = variables;
                 alias.closure->types = types;
             }
@@ -9884,7 +9884,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             }
             UserFunction callable = created->second;
             callable.name = tokens[1];
-            callable.closure = std::make_shared<TrgFunctionClosure>();
+            callable.closure = std::make_shared<AxolotlFunctionClosure>();
             callable.closure->values = variables;
             callable.closure->types = types;
             userFunctions[functionName] = std::move(callable);
@@ -10208,7 +10208,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     continue;
                 }
             }
-            TrgProcessResult result = runPowerShellReadOnly(action, argument);
+            AxolotlProcessResult result = runPowerShellReadOnly(action, argument);
             if (!result.error.empty()) { reportError(i + 1, "PowerShell could not run: " + result.error); continue; }
             if (result.exitCode != 0) {
                 const std::string detail = trim(result.output);
@@ -10869,8 +10869,8 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
 
             auto savedFunctions = std::move(userFunctions);
             userFunctions.clear();
-            TrgModuleExportState moduleExports;
-            TrgModuleExportState* previousExportState = activeModuleExportState;
+            AxolotlModuleExportState moduleExports;
+            AxolotlModuleExportState* previousExportState = activeModuleExportState;
             activeModuleExportState = &moduleExports;
             activeModulePaths.insert(moduleKey);
             Vars moduleVariables;
@@ -10931,7 +10931,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 continue;
             }
 
-            auto moduleClosure = std::make_shared<TrgFunctionClosure>();
+            auto moduleClosure = std::make_shared<AxolotlFunctionClosure>();
             moduleClosure->values = moduleVariables;
             moduleClosure->types = moduleTypes;
             auto exportedDictionary = std::make_shared<DictionaryData>();
@@ -11141,7 +11141,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 continue;
             }
-            auto databaseMatches = [&](const TrgDatabaseTable& table, std::size_t rowIndex,
+            auto databaseMatches = [&](const AxolotlDatabaseTable& table, std::size_t rowIndex,
                                        const std::string& field, const std::string& op,
                                        const std::string& wanted) {
                 const std::size_t col = databaseColumnIndex(table, field);
@@ -11157,7 +11157,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 if (action == "create" && tokens.size() >= 4) {
                     const std::string name = valueFor(tokens[2], variables);
                     if (!validName(name) || axolotlDatabaseTables.count(name)) { reportError(i + 1, "table name is invalid or already exists", name); continue; }
-                    TrgDatabaseTable table; bool valid = true;
+                    AxolotlDatabaseTable table; bool valid = true;
                     for (std::size_t n = 3; n < tokens.size(); ++n) {
                         const std::string column = valueFor(tokens[n], variables);
                         if (!validName(column) || std::find(table.columns.begin(), table.columns.end(), column) != table.columns.end()) { valid = false; break; }
@@ -11171,7 +11171,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 } else if (tokens.size() >= 3 && validName(valueFor(tokens[1], variables))) {
                     const std::string name = valueFor(tokens[1], variables);
                     if (axolotlDatabaseTables.count(name)) { reportError(i + 1, "table already exists", name); continue; }
-                    TrgDatabaseTable table; bool valid = true;
+                    AxolotlDatabaseTable table; bool valid = true;
                     for (std::size_t n = 2; n < tokens.size(); ++n) {
                         const std::string spec = valueFor(tokens[n], variables);
                         const std::size_t colon = spec.find(':');
@@ -11619,7 +11619,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 std::ifstream input(path, std::ios::binary);
                 if (!input) { reportError(i + 1, "could not open CSV file", tokens[2]); continue; }
-                TrgDataFrame frame;
+                AxolotlDataFrame frame;
                 if (!csvReadRecord(input, frame.columns)) { reportError(i + 1, "CSV file is empty", tokens[2]); continue; }
                 if (!frame.columns.empty() && frame.columns[0].size() >= 3 &&
                     static_cast<unsigned char>(frame.columns[0][0]) == 0xEF &&
@@ -11694,7 +11694,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 }
                 const std::size_t leftIndex = static_cast<std::size_t>(leftColumn - left.columns.begin());
                 const std::size_t rightIndex = static_cast<std::size_t>(rightColumn - right.columns.begin());
-                TrgDataFrame joined;
+                AxolotlDataFrame joined;
                 joined.columns = left.columns;
                 for (std::size_t c = 0; c < right.columns.size(); ++c) {
                     if (c == rightIndex) continue;
@@ -11730,7 +11730,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
             const std::string datasetName = valueFor(tokens[2], variables);
             auto found = axolotlDataFrames.find(datasetName);
             if (found == axolotlDataFrames.end()) { reportError(i + 1, "unknown dataset", datasetName); continue; }
-            TrgDataFrame& frame = found->second;
+            AxolotlDataFrame& frame = found->second;
             if (action == "rows" || action == "count") {
                 if (tokens.size() != 4 || !validName(tokens[3])) { reportError(i + 1, "use data rows DATASET RESULT"); continue; }
                 variables[tokens[3]] = static_cast<double>(frame.rows.size()); types[tokens[3]] = "num";
@@ -11779,7 +11779,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 std::map<std::string, std::size_t> counts;
                 for (const auto& row : frame.rows)
                     if (index < row.size()) ++counts[row[index]];
-                TrgDataFrame grouped;
+                AxolotlDataFrame grouped;
                 grouped.columns = {frame.columns[index], "count"};
                 for (const auto& item : counts)
                     grouped.rows.push_back({item.first, std::to_string(item.second)});
@@ -11861,7 +11861,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                     op == ">=" || op == "<" || op == "<=" || op == "contains";
                 if (!validOperator) { reportError(i + 1, "filter operator must be ==, !=, >, >=, <, <=, or contains", op); continue; }
                 const std::size_t index = static_cast<std::size_t>(column - frame.columns.begin());
-                TrgDataFrame filtered; filtered.columns = frame.columns;
+                AxolotlDataFrame filtered; filtered.columns = frame.columns;
                 double expectedNumber = 0; const bool expectedNumeric = parseNumber(expectedText, expectedNumber);
                 const bool numericComparison = op == ">" || op == ">=" || op == "<" || op == "<=";
                 if (numericComparison && !expectedNumeric) {
@@ -16049,7 +16049,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 bool threw = false;
                 std::string errorMessage;
                 try {
-                    TrgTryDepthGuard tryGuard;
+                    AxolotlTryDepthGuard tryGuard;
                     executeBlock(program, open + 1, close, variables, types, defaults,
                                  tryFlow, manualMode, uiMode, blockIndex);
                 } catch (const std::exception& error) {
@@ -16058,7 +16058,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 }
 
                 if (threw) {
-                    if (!hasCatch) throw TrgScriptException(errorMessage);
+                    if (!hasCatch) throw AxolotlScriptException(errorMessage);
                     const std::string errorName = catchTokens.size() >= 2 && validName(catchTokens[1])
                         ? catchTokens[1] : "error";
                     const auto previousValue = variables.find(errorName);
@@ -16361,7 +16361,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             std::string message = messageStart == std::string::npos
                 ? "Axolotl exception" : trim(line.substr(messageStart + 1));
             if (message.empty()) message = "Axolotl exception";
-            if (axolotlTryDepth > 0) throw TrgScriptException(message);
+            if (axolotlTryDepth > 0) throw AxolotlScriptException(message);
             reportError(i + 1, message, "throw");
             continue;
         }
@@ -21457,7 +21457,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             refreshCollisionWatches(uiVariables, uiTypes);
             Flow taskFlow;
             {
-                TrgSyncTickGuard syncTickGuard;
+                AxolotlSyncTickGuard syncTickGuard;
                 executeBlock(task.body, 0, task.body.size(), uiVariables, uiTypes,
                              uiDefaults, taskFlow, task.manualMode, task.uiMode, task.blockIndex.get());
             }
@@ -22523,7 +22523,7 @@ std::vector<std::string> readProgram(std::istream& source) {
             static_cast<unsigned char>(line[2]) == 0xBF)
             line.erase(0, 3);
         firstLine = false;
-        rawLines.push_back(TrgLexer::stripComments(line));
+        rawLines.push_back(AxolotlLexer::stripComments(line));
     }
 
     // Preserve source exactly as written. Axolotl never rewrites command names.
@@ -23374,7 +23374,7 @@ int runApplication(int argc, char** argv) {
         Defaults defaults = standardDefaults();
         Flow flow;
         while (std::getline(std::cin, line)) {
-            line = TrgLexer::stripComments(line);
+            line = AxolotlLexer::stripComments(line);
             if (trim(line).empty()) continue;
             std::vector<std::string> interactiveProgram = {line};
             registerFunctions(interactiveProgram);
