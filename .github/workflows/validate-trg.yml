@@ -1,32 +1,32 @@
-name: TRG Mobile APK build
+name: Axolotl Mobile APK build
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - "TRG.cpp"
+      - "Axolotl.cpp"
       - "android-app/**"
       - "build-apk.bat"
-      - ".github/workflows/validate-trg.yml"
+      - ".github/workflows/validate-axolotl.yml"
   pull_request:
     branches: [main]
     paths:
-      - "TRG.cpp"
+      - "Axolotl.cpp"
       - "android-app/**"
       - "build-apk.bat"
-      - ".github/workflows/validate-trg.yml"
+      - ".github/workflows/validate-axolotl.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: trg-mobile-apk-${{ github.ref }}
+  group: axolotl-mobile-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   android:
-    name: Compile TRG Studio for Android
+    name: Compile Axolotl Studio for Android
     runs-on: windows-latest
     timeout-minutes: 60
 
@@ -57,7 +57,7 @@ jobs:
         shell: pwsh
         env:
           CI: "true"
-          TRG_NO_PAUSE: "1"
+          AXOLOTL_NO_PAUSE: "1"
         run: |
           .\\build-apk.bat
           if ($LASTEXITCODE -ne 0) {
@@ -76,7 +76,7 @@ jobs:
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: TRG-Studio-Android-debug-APK
+          name: Axolotl-Studio-Android-debug-APK
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

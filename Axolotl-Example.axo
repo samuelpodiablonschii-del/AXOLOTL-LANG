@@ -1,4 +1,4 @@
-// TRG interactive command tour. Click a purple button to read the code and run it.
+// Axolotl interactive command tour. Click a purple button to read the code and run it.
 color accent = #7448C8
 num x_pos = 0
 num score
@@ -12,7 +12,7 @@ define greet who (
     say "Hello," who
 )
 
-say "Welcome to TRG!"
+say "Welcome to Axolotl!"
 say "Choose a purple button above to see its explanation, source, and result."
 
 add (ui)
@@ -25,10 +25,10 @@ button name variables label "Variables + say" x 2 y 7 w 22 h 12 (
     say "Variables store typed values. say writes to the output panel."
     say "Code:"
     say "num demo_count = 3"
-    say "word demo_name = TRG"
+    say "word demo_name = Axolotl"
     say "toggle demo_ready = true"
     num demo_count = 3
-    word demo_name = "TRG"
+    word demo_name = "Axolotl"
     toggle demo_ready = true
     say "Count:" demo_count "Name:" demo_name "Ready:" demo_ready
 )
@@ -66,8 +66,8 @@ button name defaults label "Groups + defaults" x 50 y 7 w 22 h 12 (
 
 button name functions label "Functions + loops" x 74 y 7 w 22 h 12 (
     say "define creates a reusable function; loop repeats while its condition is true."
-    say "Code: greet \"TRG learner\""
-    greet "TRG learner"
+    say "Code: greet \"Axolotl learner\""
+    greet "Axolotl learner"
     say "Code: loop loop_index < 3 ( loop_index = loop_index + 1; say loop_index )"
     num loop_index = 0
     loop loop_index < 5 (
@@ -84,7 +84,7 @@ button name functions label "Functions + loops" x 74 y 7 w 22 h 12 (
 )
 
 button name stop label "Stop / exit" x 2 y 43 w 22 h 12 (
-    say "stop and exit end the current script action; the TRG window stays open."
+    say "stop and exit end the current script action; the Axolotl window stays open."
     say "Code: say \"Before stop\"; stop; say \"Not shown\""
     say "Before stop."
     stop

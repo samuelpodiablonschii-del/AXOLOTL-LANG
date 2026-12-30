@@ -1,0 +1,35 @@
+name: Axolotl Compiler and Runtime Tests
+on:
+  push:
+    paths:
+      - 'axolotl-c/aot/**'
+      - 'axolotl-c/runtime/**'
+      - '.github/workflows/axolotl-aot.yml'
+  pull_request:
+    paths:
+      - 'axolotl-c/aot/**'
+      - 'axolotl-c/runtime/**'
+      - '.github/workflows/axolotl-aot.yml'
+  workflow_dispatch:
+jobs:
+  aot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test the portable C runtime
+        run: |
+          cmake -S axolotl-c/runtime -B build/axolotl-c-runtime
+          cmake --build build/axolotl-c-runtime --parallel 2
+          ctest --test-dir build/axolotl-c-runtime --output-on-failure
+      - name: Build AOT compiler
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror axolotl-c/aot/axolotl_aot.cpp -o axolotl-aot
+      - name: Generate native C++
+        run: ./axolotl-aot axolotl-c/aot/tests/control-flow.trg generated.cpp
+      - name: Compile generated C++ directly
+        run: |
+          printf 'int main() { return axolotl_app_main(); }\n' >> generated.cpp
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror generated.cpp -o aot-test
+      - name: Execute native output
+        run: |
+          ./aot-test > output.txt
+          diff -u axolotl-c/aot/tests/control-flow.expected output.txt

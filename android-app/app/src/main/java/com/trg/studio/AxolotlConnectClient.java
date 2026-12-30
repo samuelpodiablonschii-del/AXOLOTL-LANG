@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit;
 import okhttp3.*;
 
 final class TrgConnectClient {
-    static final String BASE = "https://trg-connect-relay.trgconnectstudio.workers.dev";
+    static final String BASE = "https://axolotl-connect-relay.axolotlconnectstudio.workers.dev";
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
             .pingInterval(25, TimeUnit.SECONDS).build();

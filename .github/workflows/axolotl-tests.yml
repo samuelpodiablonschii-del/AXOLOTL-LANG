@@ -1,0 +1,37 @@
+name: Axolotl language regression tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Axolotl.cpp"
+      - "Axolotl-*.cpp"
+      - "Axolotl-*.h"
+      - "Axolotl.h"
+      - "tests/**"
+      - ".github/workflows/axolotl-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "Axolotl.cpp"
+      - "Axolotl-*.cpp"
+      - "Axolotl-*.h"
+      - "Axolotl.h"
+      - "tests/**"
+      - ".github/workflows/axolotl-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: Build interpreter and run Axolotl tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install C++ compiler
+        run: sudo apt-get update && sudo apt-get install -y g++
+      - name: Run regression suite
+        run: g++ -std=c++17 -O2 tests/run-tests.cpp -o axolotl-tests && ./axolotl-tests

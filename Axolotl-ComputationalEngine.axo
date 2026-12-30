@@ -40,7 +40,7 @@ num HarmonicTerm = 0
 num HarmonicLimit = 500
 
 say "===================================="
-say "       TRG COMPUTATIONAL ENGINE"
+say "       Axolotl COMPUTATIONAL ENGINE"
 say "              VERSION 1.0"
 say "===================================="
 
@@ -268,4 +268,4 @@ say "Harmonic sum:"
 say HarmonicSum
 
 say ""
-say "TRG COMPUTATIONAL ENGINE STOPPED."
+say "Axolotl COMPUTATIONAL ENGINE STOPPED."

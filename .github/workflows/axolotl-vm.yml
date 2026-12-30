@@ -1,25 +1,25 @@
-name: TRG portable VM tests
+name: Axolotl portable VM tests
 
 on:
   push:
     branches: [main]
     paths:
-      - "TRG-VM.cpp"
-      - "TRG-VM.h"
-      - "TRG-VM.md"
+      - "Axolotl-VM.cpp"
+      - "Axolotl-VM.h"
+      - "Axolotl-VM.md"
       - "tests/vm/**"
       - "build-portable-vm.sh"
       - "build-linux.sh"
       - "build-steamos.sh"
-      - ".github/workflows/trg-vm.yml"
+      - ".github/workflows/axolotl-vm.yml"
   pull_request:
     branches: [main]
     paths:
-      - "TRG-VM.cpp"
-      - "TRG-VM.h"
+      - "Axolotl-VM.cpp"
+      - "Axolotl-VM.h"
       - "tests/vm/**"
       - "build-portable-vm.sh"
-      - ".github/workflows/trg-vm.yml"
+      - ".github/workflows/axolotl-vm.yml"
   workflow_dispatch:
 
 permissions:
@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   portable-vm:
-    name: Portable TRGVM (Linux)
+    name: Portable AXOLOTLVM (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -35,12 +35,12 @@ jobs:
       - name: Install C and C++ compilers
         run: sudo apt-get update && sudo apt-get install -y gcc g++
       - name: Build and run VM regression tests
-        run: set -o pipefail; bash build-portable-vm.sh 2>&1 | tee /tmp/trgvm-ci.log
+        run: set -o pipefail; bash build-portable-vm.sh 2>&1 | tee /tmp/axolotlvm-ci.log
       - name: Upload VM test log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: trgvm-ci-log
-          path: /tmp/trgvm-ci.log
+          name: axolotlvm-ci-log
+          path: /tmp/axolotlvm-ci.log
       - name: Verify C embedding header
-        run: gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -c tests/vm/c-api-header.c -o /tmp/trgvm-c-api.o
+        run: gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -c tests/vm/c-api-header.c -o /tmp/axolotlvm-c-api.o
