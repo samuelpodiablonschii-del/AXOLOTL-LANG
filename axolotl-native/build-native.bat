@@ -9,13 +9,13 @@ if errorlevel 1 (
   popd
   exit /b 1
 )
-g++ -std=c++17 -O2 -Wall -Wextra -pedantic trg_native.cpp -o trg-native.exe
+g++ -std=c++17 -O2 -Wall -Wextra -pedantic axolotl_native.cpp -o axolotl-native.exe
 if errorlevel 1 (
   echo ERROR: Native compiler build failed.
   popd
   exit /b 1
 )
-echo Built trg-native.exe
-echo Usage: trg-native.exe tests\basic.trg output.elf
+echo Built axolotl-native.exe
+echo Usage: axolotl-native.exe tests\basic.trg output.elf
 popd
 endlocal

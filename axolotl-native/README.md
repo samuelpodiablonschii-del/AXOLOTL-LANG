@@ -1,6 +1,6 @@
-# TRG Native Compiler
+# Axolotl Native Compiler
 
-TRG Native is a direct machine-code backend written in C++. It reads a deliberately supported TRG source subset, evaluates constant expressions, emits native instructions itself, and writes a real ELF64 executable. It does **not** generate C/C++, bytecode, or invoke GCC, Clang, an assembler, a linker, or TRGVM when compiling a TRG program.
+Axolotl Native is a direct machine-code backend written in C++. It reads a deliberately supported Axolotl source subset, evaluates constant expressions, emits native instructions itself, and writes a real ELF64 executable. It does **not** generate C/C++, bytecode, or invoke GCC, Clang, an assembler, a linker, or AXOLOTLVM when compiling a Axolotl program.
 
 ## Targets
 
@@ -9,7 +9,7 @@ TRG Native is a direct machine-code backend written in C++. It reads a deliberat
 
 ## Build the compiler tool
 
-The compiler implementation is C++17. A C++ compiler is needed once to build the compiler tool itself; it is **not** used to compile TRG source programs.
+The compiler implementation is C++17. A C++ compiler is needed once to build the compiler tool itself; it is **not** used to compile Axolotl source programs.
 
 Windows:
 ```bat
@@ -27,25 +27,25 @@ Set `CXX` to choose the host compiler used to build the tool. For Termux, instal
 
 The compiler accepts `-O0`, `-O1`, `-O2`, and `-O3`; the default is `-O2`. Constant expressions are folded by the expression evaluator. `-O1` and above also run backward dead-assignment elimination before compilation. `-O2` and `-O3` enable the function-inlining and loop-optimisation policy switches, but those passes cannot transform code yet: this frontend currently has no function or loop representation and rejects those statements. They are not advertised as implemented optimisations until the corresponding language constructs and IR passes exist.
 
-## Compile TRG
+## Compile Axolotl
 
 Linux x86-64:
 ```sh
-./trg-native -O2 --target x86_64-linux tests/basic.trg program.elf
+./axolotl-native -O2 --target x86_64-linux tests/basic.trg program.elf
 chmod +x program.elf
 ./program.elf
 ```
 
 Android ARM64 (run from Termux's private home directory, not shared storage if it is mounted no-exec):
 ```sh
-./trg-native -O2 --target arm64-android tests/basic.trg program-arm64
+./axolotl-native -O2 --target arm64-android tests/basic.trg program-arm64
 chmod +x program-arm64
 ./program-arm64
 ```
 
 The ARM64 file is AArch64 machine code in an ELF64 executable container. It does not contain a VM or interpreter. Its current output calls Linux-compatible syscalls directly.
 
-## Supported TRG subset
+## Supported Axolotl subset
 
 - `num` declarations with compile-time constant initializers.
 - `word` declarations with quoted text initializers.
@@ -71,6 +71,6 @@ The x86-64 test executes the generated program and compares exact output. The AR
 3. Function ABI, calls, and relocations.
 4. ARM64 Android shared-library output with JNI entry points.
 5. Windows PE/COFF output.
-6. TRG self-hosting: port the compiler frontend/backend to TRG and compile that source to a standalone native compiler.
+6. Axolotl self-hosting: port the compiler frontend/backend to Axolotl and compile that source to a standalone native compiler.
 
-This is an early native backend, not yet a complete or self-hosting TRG compiler.
+This is an early native backend, not yet a complete or self-hosting Axolotl compiler.

@@ -3,7 +3,7 @@ Type=Application
 Name=Axolotl
 GenericName=Axolotl-LANG Program
 Comment=Run an Axolotl-LANG program
-Exec=trg-linux %f
+Exec=axolotl-linux %f
 Terminal=true
 Categories=Development;Education;
 MimeType=text/x-axolotl;
@@ -12,5 +12,5 @@ Actions=Edit;
 
 [Desktop Action Edit]
 Name=Edit in Axolotl Studio
-Exec=trg-linux edit %f
+Exec=axolotl-linux edit %f
 Terminal=false
