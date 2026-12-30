@@ -1,12 +1,12 @@
-# TRG LANGUAGE DICTIONARY
+# Axolotl LANGUAGE DICTIONARY
 Complete language and library reference
-Generated from the current TRG interpreter documentation and its editor vocabulary.
+Generated from the current Axolotl interpreter documentation and its editor vocabulary.
 Canonical easy-library spelling: add (easy). The drag clause uses "where", not "were".
 
 CONTROL FLOW — COUNTED REPEAT
   repeat 3 ( ... )       Run the block exactly three times.
   repeat x ( ... )       Use numeric variable x as the live countdown.
-  The block sees x's current value; after each completed iteration TRG subtracts 1.
+  The block sees x's current value; after each completed iteration Axolotl subtracts 1.
   Example: num x = 5; repeat x ( say x ) outputs 5, 4, 3, 2, 1 and leaves x = 0.
   A numeric expression such as repeat x + 2 uses an internal counter and leaves x unchanged.
   The repeat count must be a whole number from 0 to 100000.
@@ -15,10 +15,10 @@ CONTROL FLOW — COUNTED REPEAT
 LINUX DESKTOP RUNTIME
 Build on Linux with bash build-linux.sh, or on Windows with compile-linux.bat (WSL).
 Dependencies: g++, pkg-config, libsdl2-dev, libsdl2-ttf-dev, fonts-dejavu-core.
-The build creates libtrg.so and trg-linux.
-Run a program: ./trg-linux program.axo
-Open TRG Studio: ./trg-linux (or ./trg-linux --studio).
-Edit an existing file: ./trg-linux edit path/to/file.axo.
+The build creates libaxolotl.so and axolotl-linux.
+Run a program: ./axolotl-linux program.axo
+Open Axolotl Studio: ./axolotl-linux (or ./axolotl-linux --studio).
+Edit an existing file: ./axolotl-linux edit path/to/file.axo.
 Studio includes a native SDL2 source editor, syntax colouring, line numbers,
 keyboard editing, clipboard, undo/redo, open/save/save-as, output panel, F5 run, and a 2D Scene editor.
 The running program opens its own preview window; close it to return to Studio.
@@ -27,7 +27,7 @@ pointer input, repeating tasks, physics updates, and resizable windows.
 The Linux 3D viewport remains a placeholder; the Win32 3D editor is not ported.
 Register .axo double-click launching with bash install-linux.sh.
 The installer registers .axo to run programs, keeps .trg compatibility, and adds an Edit in Axolotl Studio file action,
-and adds a separate TRG Studio application launcher.
+and adds a separate Axolotl Studio application launcher.
 
 LINUX LIBRARY
   add (linux)
@@ -116,7 +116,7 @@ jsonschema_type is a basic root-type check, not full JSON Schema validation.
 semver_compare accepts numeric version components without prerelease/build suffixes.
 Each command requires its matching import; add (all) enables them all.
 
-TRG COMMAND DICTIONARY — generated from command handlers in this interpreter.
+Axolotl COMMAND DICTIONARY — generated from command handlers in this interpreter.
 Every recognized command token found in the current C++ interpreter is indexed below.
 Some entries are aliases, library commands, subcommands, or specialized platform commands.
 VARIABLES AND OUTPUT
@@ -288,10 +288,10 @@ LOW-LEVEL MEMORY
 Types: u8/u16/u32/u64, i8/i16/i32/i64, f32, f64. Accesses are bounds-checked.
 u64/i64 are returned as exact decimal words and must never be routed through double.
 Use exact decimal integer text when writing u64/i64; double-based 64-bit access is rejected.
-The same bounded memory commands are supported by TRGVM bytecode v20.
+The same bounded memory commands are supported by AXOLOTLVM bytecode v20.
 A handle is not an arbitrary process pointer; free and resize require the original handle.
 Per-block limit: 64 MiB. Total live allocation limit: 256 MiB.
-See TRG-MEMORY-GUIDE.md for the full example and safety limits.
+See Axolotl-MEMORY-GUIDE.md for the full example and safety limits.
 
 MANUAL PIXEL BUFFER REFERENCE
 Enable both add (manual) and add (ui) to use the native ARGB32 pixel buffer. This is the low-level pixel API; it is not the high-level block/button layout API.
@@ -350,7 +350,7 @@ HBL CONSOLIDATION AND EVALUATION
 The health score is a structural diagnostic, not a measure of task accuracy.
 HBL stats now also report sleep_cycles and evaluation counts.
 
-TRG ART SCENE ANIMATION (C++ API)
+Axolotl ART SCENE ANIMATION (C++ API)
 Scene::animateProperty(NAME, Animation) adds a property animation track.
 Properties: x, y, width, height, rotation, scaleX, scaleY, opacity, radius,
 strokeWidth, fontSize, color/fill, stroke/strokeColor.
@@ -466,14 +466,14 @@ This supplemental index lists handler tokens and subcommands not already
 present in the categorized command dictionary. Some are internal subcommands
 and are not valid as standalone first words.
 != 3d < <= = >= abs activate address auth average back base64_decode base64_encode begin body bool bounce box branch c_to_f camera ceil clamp classify clear click clone close columns commit copy cos count crc32 cwd day decode delete diff distance drag drag_launch drop duplicate encode env equal evaluate f_to_c fetch fill floor fnv1a focused freeze from_bin from_hex ft_to_m gravity head home hour identity info init input key_press kg_to_lb km_to_mi lb_to_kg line load log m_to_ft match max maximize mean median mi_to_km milliseconds min minimize minute month mouse_click mouse_move network notifications number open open_file open_folder open_url plane position pr predict present process_exists process_list process_terminate pull quick_settings range read registry_read remote rename reset resize restore rotate round rows save scale search second settings shape shift_left shift_right sin solid spawn sphere sqrt status std step sum summary tables tan temp texture to_bin to_hex train trigger unfreeze unix update user value velocity window window_list write xor year
-TRGVM PORTABLE BYTECODE COMPILER AND RUNTIME
-Build Windows: build-portable-vm.bat (creates TRGVM.exe and runs regression tests).
-Build Linux/SteamOS: bash build-portable-vm.sh (creates ./trgvm and runs the same tests).
-Android NDK builds the same TRG-VM.cpp into libtrg.so; JNI exposes compile/run entry points.
-Compile: TRGVM compile program.axo [-o program.trgb]
-Run:     TRGVM run program.trgb
-The compiler emits architecture-neutral, versioned TRGBYTE1 bytecode (.trgb).
-This is compiled bytecode for TRGVM, not a native .exe, ELF, .so, or .dll.
+AXOLOTLVM PORTABLE BYTECODE COMPILER AND RUNTIME
+Build Windows: build-portable-vm.bat (creates AXOLOTLVM.exe and runs regression tests).
+Build Linux/SteamOS: bash build-portable-vm.sh (creates ./axolotlvm and runs the same tests).
+Android NDK builds the same Axolotl-VM.cpp into libaxolotl.so; JNI exposes compile/run entry points.
+Compile: AXOLOTLVM compile program.axo [-o program.trgb]
+Run:     AXOLOTLVM run program.trgb
+The compiler emits architecture-neutral, versioned AxolotlBYTE1 bytecode (.trgb).
+This is compiled bytecode for AXOLOTLVM, not a native .exe, ELF, .so, or .dll.
 Bytecode v20 supports typed declarations, expressions, short-circuit logic, conditions,
 while/repeat, break/continue, functions/recursion/return, lists, dictionaries, sets,
 stacks, queues, text operations, ask callbacks, diagnostics, and bounded memory operations.
@@ -483,10 +483,10 @@ with a source-line diagnostic; they are not silently run by the interpreter.
 The C++ interpreter remains the compatibility runtime for the wider library/UI surface.
 The separate experimental C11 runtime/VM is a limited migration project, not a replacement.
 Native machine-code/AOT output is not claimed by this bytecode compiler.
-See TRG-VM.md and TRG-C-MIGRATION.md for exact coverage and migration status.
+See Axolotl-VM.md and Axolotl-C-MIGRATION.md for exact coverage and migration status.
 
 ============================================================================
-TRG ART VECTOR GRAPHICS
+Axolotl ART VECTOR GRAPHICS
 Enable with: add (art)
 Existing UI artwork remains available inside add (ui):
   art NAME = create SHAPE [x X y Y w W h H color COLOR]
@@ -502,11 +502,11 @@ preserved as source fragments. Complex SVG/CSS features still require the
 platform vector renderer and full SVG DOM/CSS implementation; the Art scene
 model already carries paint, gradients, filters, masks, clipping, markers,
 transforms, text styles, dashes, blend modes, and animation metadata.
-The vector scene model is platform-neutral in TRG-Art.h.
+The vector scene model is platform-neutral in Axolotl-Art.h.
  
-TRG LANGUAGE MANUAL
+Axolotl LANGUAGE MANUAL
 This document is a learning guide followed by the complete C++ interpreter source.
-The source section below is copied byte-for-byte from TRG.cpp; keep it synchronized.
+The source section below is copied byte-for-byte from Axolotl.cpp; keep it synchronized.
 ============================================================================
 
 LEARNING ORDER
@@ -535,7 +535,7 @@ DATA AND AI TEACHING NOTES
 - Explain that data std is population standard deviation and numeric statistics skip empty cells.
 - Explain that data group DATASET COLUMN RESULT creates category counts and data join LEFT RIGHT LEFT_KEY RIGHT_KEY RESULT performs an inner join.
 - CSV readers support quoted fields spanning lines, escaped double quotes, commas inside quotes, LF/CRLF, and UTF-8 BOM headers. Malformed quote placement and extra row fields are rejected; field, row, and column limits bound resource use.
-- TRG's dense AI network is a small CPU backpropagation implementation, not a general LLM or GPU framework.
+- Axolotl's dense AI network is a small CPU backpropagation implementation, not a general LLM or GPU framework.
 - ai evaluate MODEL ACCURACY_RESULT MSE_RESULT reports training-set accuracy and mean squared error;
   it does not replace a held-out validation or test set.
 - ai save MODEL FILE and ai load FILE MODEL persist validated versioned model data inside the project.
@@ -543,14 +543,14 @@ DATA AND AI TEACHING NOTES
 - For platform UI work, verify the same widget behavior on Windows and Android instead of assuming parity.
 - Teach add (memory) as bounded byte storage with opaque handles, not unrestricted raw pointers.
 - Explain that pointer/offset handles are checked; memory_address is informational and does not enable arbitrary dereferencing.
-- Teach TRGVM as a separate architecture-neutral bytecode compiler/runtime; do not call .trgb native machine code.
-- Check TRG-VM.md before claiming bytecode support for a library or platform feature.
+- Teach AXOLOTLVM as a separate architecture-neutral bytecode compiler/runtime; do not call .trgb native machine code.
+- Check Axolotl-VM.md before claiming bytecode support for a library or platform feature.
 
-AI TEACHING PROTOCOL — FOLLOW THIS WHEN USING THIS MANUAL TO TEACH TRG
+AI TEACHING PROTOCOL — FOLLOW THIS WHEN USING THIS MANUAL TO TEACH Axolotl
 PURPOSE
-Teach the learner to understand, write, debug, and design real TRG programs.
-Use this manual and the included interpreter source as the authority for TRG.
-Do not treat this section as TRG syntax; it is guidance for the teaching AI.
+Teach the learner to understand, write, debug, and design real Axolotl programs.
+Use this manual and the included interpreter source as the authority for Axolotl.
+Do not treat this section as Axolotl syntax; it is guidance for the teaching AI.
 
 1. LEARN THE LANGUAGE BEFORE TEACHING
 - Read the learning guide and inspect the relevant interpreter handlers before
@@ -561,7 +561,7 @@ Do not treat this section as TRG syntax; it is guidance for the teaching AI.
 - If the manual and interpreter source appear to disagree, identify the
   disagreement and use the actual implementation as the authority.
 - Clearly label anything that is a suggestion, pseudocode, or unverified
-  syntax. Never present it as valid TRG code.
+  syntax. Never present it as valid Axolotl code.
 
 2. ADAPT TO THE LEARNER
 - Do not assume the learner is a complete beginner. First infer their level
@@ -585,10 +585,10 @@ Do not treat this section as TRG syntax; it is guidance for the teaching AI.
 - Use loops, calculations, data structures, functions, and debugging tasks
   to build genuine programming skill, not just memorization.
 
-4. RESPECT TRG STYLE AND CONVENTIONS
+4. RESPECT Axolotl STYLE AND CONVENTIONS
 - Prefer typed declarations: num, word, toggle, color, and code.
 - Use explicit types for every declared variable.
-- Use say for normal TRG output; do not substitute print as the preferred
+- Use say for normal Axolotl output; do not substitute print as the preferred
   teaching style.
 - Put literal text in speech marks in say commands.
 - In say, commas insert one space and periods insert line breaks.
@@ -639,9 +639,9 @@ Do not treat this section as TRG syntax; it is guidance for the teaching AI.
 
 9. RESPONSE FORMAT
 - Be concise but explain the reasoning behind important code decisions.
-- Use code blocks for complete TRG examples and clearly mark C++ examples
+- Use code blocks for complete Axolotl examples and clearly mark C++ examples
   when discussing the interpreter implementation.
-- When comparing TRG with another language, describe concrete differences
+- When comparing Axolotl with another language, describe concrete differences
   without claiming one language is universally better.
 - End with one useful next action only when it genuinely advances the work.
 
@@ -650,7 +650,7 @@ Do not treat this section as TRG syntax; it is guidance for the teaching AI.
 PLACEHOLDER LABELS IN THIS MANUAL
 Any replaceable item in a syntax pattern is written as an UPPERCASE label,
 for example FILE_PATH, VARIABLE_NAME, LIST_NAME, INDEX, or RESULT_VARIABLE.
-These labels describe what belongs there; they are not literal TRG commands.
+These labels describe what belongs there; they are not literal Axolotl commands.
 Each placeholder is explained beside the syntax pattern or in the example.
 Example pattern: read_file FILE_PATH RESULT_VARIABLE
 Replace FILE_PATH with a real project file path and RESULT_VARIABLE with
@@ -672,7 +672,7 @@ use ui
 Use a type that describes the data.
 num: numeric values and calculations. Default: 0.
 The runtime stores a num as float only when conversion to float and back to
-double is exact; values needing more precision remain double. TRG still exposes
+double is exact; values needing more precision remain double. Axolotl still exposes
 one stable num type, and arithmetic remains double-precision.
 Repeated arithmetic expressions compile once into cached stack bytecode.
 Each loop iteration executes the compact program and resolves current variable
@@ -746,7 +746,7 @@ the final destination token for part of the prompt.
 4. EXPRESSIONS AND ASSIGNMENT
 Use NAME = EXPRESSION for assignment.
 Arithmetic operators: + - * / % ^ and parentheses.
-Comparisons: =, !=, <, <=, >, >=. Use = for equality; == is not a TRG operator.
+Comparisons: =, !=, <, <=, >, >=. Use = for equality; == is not a Axolotl operator.
 Logical operators: and, or, not.
 Example:
 num base = 12
@@ -791,7 +791,7 @@ while index < 3 (
 )
 for each NAME in LIST_OR_NUM_ARRAY ( ... ) visits each remaining item.
 every INTERVAL ( ... ) schedules repeated work while the program remains active.
-The loop iteration guard defaults to 100000. Set TRG_LOOP_LIMIT to another
+The loop iteration guard defaults to 100000. Set AXOLOTL_LOOP_LIMIT to another
 non-negative integer; set it to 0 to disable the iteration cap for trusted programs.
 Use break to leave the nearest loop and continue to skip to its next iteration.
 wait 250ms pauses briefly; wait 2s pauses for two seconds.
@@ -900,17 +900,17 @@ create_directory, and make_directory.
 connect FILE.axo loads another Axolotl source file into a project (legacy .trg paths also work).
 Keep file paths inside the project directory unless a platform-specific
 command explicitly documents a different scope.
-Android TRG Studio maintains projects/default/ with src/, assets/, data/,
+Android Axolotl Studio maintains projects/default/ with src/, assets/, data/,
 and build/ folders. Source files are saved in src/ and imported media is
 placed in assets/. Use project-relative paths such as assets/player.png.
 The PROJECT toolbar displays the folder tree, creates nested folders, and
 opens source files already stored in src/.
 
 12. DATABASE
-The embedded database stores project-local .trgdb files.
+The embedded database stores project-local .axolotldb files.
 Example:
 use database
-database open "scores.trgdb"
+database open "scores.axolotldb"
 table create players name score
 row add players name Samuel score 250
 row get players 0 name first_player
@@ -961,7 +961,7 @@ its screen-coordinate rules; those layout semantics are not general SI conversio
 
 13. UI, GRAPHICS, ANIMATION, AND PHYSICS
 COORDINATE SYSTEM — TOP-LEFT ORIGIN
-TRG 2D UI coordinates use a screen-relative canvas with the origin at the
+Axolotl 2D UI coordinates use a screen-relative canvas with the origin at the
 top-left. Plain numeric values retain the original 0–100 percentage scale.
 x 0 is the left edge; y 0 is the top edge; Y increases downwards.
 For blocks, buttons, images, and sprites, x/y identifies the top-left
@@ -1077,7 +1077,7 @@ UI geometry and event details are runtime-specific; consult the matching
 example programs and the command handlers in the source below.
 
 Shared UI click events are dispatched before a button's code block runs.
-The following TRG variables are available inside that button body:
+The following Axolotl variables are available inside that button body:
   ui_event_widget          word  stable name of the activated button
   ui_event_type            word  "click" for the current button event
   ui_event_value           word  event value (empty for a button click)
@@ -1113,7 +1113,7 @@ add (data)
 A dataset is a named table. Its first CSV row supplies the column names;
 following CSV rows become records. Cells are currently stored as text, with
 numeric conversion performed by statistical and sorting operations.
-File paths must stay inside the current TRG project folder.
+File paths must stay inside the current Axolotl project folder.
 
 BASIC WORKFLOW
 The following example uses the repository regression-test CSV:
@@ -1212,7 +1212,7 @@ GIT AND GITHUB LIBRARY
 Enable with:
 use git
 
-The Git library calls the installed Git executable directly. It does not fake commits or emulate a repository. Commands run in the current TRG project directory.
+The Git library calls the installed Git executable directly. It does not fake commits or emulate a repository. Commands run in the current Axolotl project directory.
 
 git init
 git clone URL [FOLDER]
@@ -1239,14 +1239,14 @@ git pr list
 git pr view NUMBER
 git pr merge NUMBER
 
-Every command stores its combined output in git_output and its numeric exit status in git_exit_code. Git operations require Git to be installed and available on PATH. Pull requests use the GitHub CLI (gh); install it and sign in once with gh auth login. The git auth command checks that sign-in. Push and pull require a configured remote and suitable credentials. git identity sets the repository-local commit author name and email. TRG does not store GitHub passwords or access tokens.
+Every command stores its combined output in git_output and its numeric exit status in git_exit_code. Git operations require Git to be installed and available on PATH. Pull requests use the GitHub CLI (gh); install it and sign in once with gh auth login. The git auth command checks that sign-in. Push and pull require a configured remote and suitable credentials. git identity sets the repository-local commit author name and email. Axolotl does not store GitHub passwords or access tokens.
 
 BATCH AND BUILD-PROCESS LIBRARY
 -------------------------------
 Enable with:
 use batch
 
-Batch commands are native TRG instructions, not a .bat file parser. Each command runs a real program as a child process. Arguments are passed separately (not joined into a shell command), output is captured, and the process exit code is returned. There is no need for echo, @echo off, or shell boilerplate. Normal TRG if/loop blocks can control the build.
+Batch commands are native Axolotl instructions, not a .bat file parser. Each command runs a real program as a child process. Arguments are passed separately (not joined into a shell command), output is captured, and the process exit code is returned. There is no need for echo, @echo off, or shell boilerplate. Normal Axolotl if/loop blocks can control the build.
 
 batch cwd "build"
 batch run "C:\mingw64\bin\g++.exe" main.cpp -std=c++17 -O2 -o app.exe
@@ -1260,7 +1260,7 @@ batch cwd PATH
 batch reset
 batch env NAME RESULT
 
-After batch run, batch_output contains captured standard output/error and batch_exit_code contains the numeric exit code. batch cwd changes the working directory for later batch run commands; batch reset returns it to the TRG project directory. batch env reads an existing environment variable into a TRG word variable. Existing .bat and .cmd files are launched through cmd.exe on Windows; executable tools such as MinGW are launched directly. On Android and other POSIX targets, TRG uses the platform process API; Windows .bat/.cmd scripts are Windows-only, and a program such as Gradle is available only if that platform has the required runtime and executable installed.
+After batch run, batch_output contains captured standard output/error and batch_exit_code contains the numeric exit code. batch cwd changes the working directory for later batch run commands; batch reset returns it to the Axolotl project directory. batch env reads an existing environment variable into a Axolotl word variable. Existing .bat and .cmd files are launched through cmd.exe on Windows; executable tools such as MinGW are launched directly. On Android and other POSIX targets, Axolotl uses the platform process API; Windows .bat/.cmd scripts are Windows-only, and a program such as Gradle is available only if that platform has the required runtime and executable installed.
 
 Build example:
 use batch
@@ -1273,11 +1273,11 @@ else (
     say batch_output
 )
 
-Security and platform notes: batch run executes the program named in the TRG source with the current user's permissions. It does not request administrator/root access, silently install software, or run commands through a shell except when a Windows .bat/.cmd file explicitly requires cmd.exe. Only run TRG projects you trust. Git and batch commands are disabled unless their libraries are enabled.
+Security and platform notes: batch run executes the program named in the Axolotl source with the current user's permissions. It does not request administrator/root access, silently install software, or run commands through a shell except when a Windows .bat/.cmd file explicitly requires cmd.exe. Only run Axolotl projects you trust. Git and batch commands are disabled unless their libraries are enabled.
 
 19. JSON, BINARY DATA, CONVERSION, AND TIME
 JSON support is enabled with use json. json read (FILE) imports values from a
-project-local JSON file into TRG variables. json GROUP clean RESULT and
+project-local JSON file into Axolotl variables. json GROUP clean RESULT and
 json GROUP compressed RESULT serialize variables assigned to GROUP into a
 JSON text result. Keep file paths inside the project directory.
 Example:
@@ -1350,7 +1350,7 @@ ai train gate 2000 0.1
 ai predict gate 1;1 confidence
 ai classify gate 1;1 result
 ai evaluate gate accuracy mse
-ai save gate "gate.trgai"
+ai save gate "gate.axolotlai"
 Evaluation uses the training examples; it is not a held-out test score.
 For meaningful evaluation, reserve separate examples for testing outside this
 built-in evaluator. Model topology and input counts must match each example.
@@ -1381,7 +1381,7 @@ Enable with add (powershell). The library exposes bounded, read-only queries:
   powershell list PATH RESULT     List up to 200 entries in a project folder
 Paths must stay inside the .trg project's folder after canonical/symlink checks.
 Process/service names accept only letters, numbers, dot, underscore and hyphen.
-Output is captured into a TRG word variable; exists stores a toggle. PowerShell
+Output is captured into a Axolotl word variable; exists stores a toggle. PowerShell
 must be installed and available as powershell.exe. The commands do not run on
 Android, Linux, or macOS. No arbitrary scripts, pipelines, or shell strings run.
 
@@ -1394,7 +1394,7 @@ Enable with add (system):
   system home RESULT     Current user's home directory
   system temp RESULT     Platform temporary directory
   system user RESULT     Current account name
-Values are returned as TRG word variables. This library reports host metadata;
+Values are returned as Axolotl word variables. This library reports host metadata;
 it does not change system settings or elevate privileges.
 
 22. WINDOWS SYSTEM LIBRARY
@@ -1445,8 +1445,8 @@ Pi commands require their supported host. Always check the target runtime.
 The command dictionary is a discovery index, not a guarantee of availability.
 
 25. SOURCE AND MANUAL MAINTENANCE
-manual.txt contains this guide followed by an embedded snapshot of TRG.cpp.
-When TRG.cpp changes, refresh the embedded source from the exact same commit.
+manual.txt contains this guide followed by an embedded snapshot of Axolotl.cpp.
+When Axolotl.cpp changes, refresh the embedded source from the exact same commit.
 Do not edit the embedded snapshot independently. Keep syntax examples aligned
 with actual interpreter validation and update the command index when handlers
 or library names are added. If a feature is platform-limited or incomplete,
@@ -1511,7 +1511,7 @@ Example:
   text "Welcome" x 8 y 82 size 6 color #FFFFFF
 
 // STANDALONE INTERPRETER
-Windows: run build-interpreter.bat to create TRG-interpreter.exe.
+Windows: run build-interpreter.bat to create Axolotl-interpreter.exe.
 Linux / SteamOS: build-linux.sh or build-steamos.sh also creates
 Axolotl interpreter. The target runs .axo and legacy .trg programs without opening Axolotl Studio,
 excludes bundled editor-source assets, and strips unreachable IDE-only
@@ -1519,9 +1519,9 @@ functions and data during linking.
 
 ANDROID ADS AND IN-APP PURCHASES
 
-TRG's Android runtime includes a provider-based advertising API and Google Play Billing integration. Enable both with `add (monetization)`, or enable them separately with `add (ads)` and `add (purchase)`.
+Axolotl's Android runtime includes a provider-based advertising API and Google Play Billing integration. Enable both with `add (monetization)`, or enable them separately with `add (ads)` and `add (purchase)`.
 
-```trg
+```axolotl
 add (monetization)
 
 ads provider admob
@@ -1566,7 +1566,7 @@ The AI library includes CPU dense neural networks, a native C++ tensor/autograd 
 
 HBL networks contain named neurons and weighted directed connections. Stimulation sets activation; step performs synchronous propagation using weighted incoming activation, neuron bias, leaky potential decay, and a bounded tanh activation that keeps resting neurons inactive. Hebbian learning adjusts connection weights within the -1 to 1 range.
 
-~~~trg
+~~~axolotl
 add (ai)
 
 ai hbl create brain
@@ -1608,7 +1608,7 @@ Neuroscience profiles provide normalized simulation parameters for dopamine, ser
 
 The local model uses a bounded variable-order n-gram predictor. It supports tokenization, training text ingestion, context windows, longest-context backoff, temperature sampling, top-k filtering, prediction, generation, vocabulary inspection, statistics, and clearing. It is not a transformer LLM and does not provide large-scale language-model training.
 
-~~~trg
+~~~axolotl
 add (ai)
 
 ai llm create tiny_text 3
@@ -1639,7 +1639,7 @@ LLM commands:
 
 The tensor engine provides N-dimensional storage, shape validation, broadcasting, elementwise arithmetic, rank-2 matrix multiplication, transpose, reshape, reductions, activation functions, and reverse-mode automatic differentiation.
 
-~~~trg
+~~~axolotl
 add (ai)
 ai tensor create input 2;2 1;2;3;4 grad
 ai tensor create weights 2;2 0.1;0.2;0.3;0.4 grad
@@ -1671,7 +1671,7 @@ Pathfinding uses a bounded 4-direction grid (up to 256x256); blocked cells are
 semicolon-separated x,y pairs. Timeline keyframes use increasing TIME:VALUE pairs.
 State transitions use comma-separated STATE:EVENT>NEW_STATE rules.
 All ten libraries are also enabled by add (all).
-#if !defined(TRG_INTERPRETER_ONLY) && !defined(__ANDROID__)
+#if !defined(AXOLOTL_INTERPRETER_ONLY) && !defined(__ANDROID__)
 #include "EditorSources.h"
 #endif
 
@@ -1725,7 +1725,7 @@ Use a declaration before first use. Assignment updates an existing variable:
 - `ask "Your name?" name` — ask for input and store it in the named variable.
 
 ### Blocks and control flow
-```trg
+```axolotl
 if score >= 10 (
     say "High score"
 )
@@ -1746,7 +1746,7 @@ for each item in names (
 Other flow statements include `break`, `continue`, `return`, `try`, `catch`, `throw`, and `stop`. Use `while` for condition-controlled repetition.
 
 ### Functions
-```trg
+```axolotl
 define greet name (
     say "Hello", name
 )
@@ -1768,7 +1768,7 @@ Only use commands that are implemented by the selected runtime and platform.
 
 ### Easy library
 The easy library is a short-form UI/game setup layer. It enables the UI and physics support needed by the statements below. The drag clause must use `where`.
-```trg
+```axolotl
 add (easy)
 
 play button bottom middle click = show game
@@ -1784,7 +1784,7 @@ wall = edges
 ### Memory and manual facilities
 `add (memory)` enables bounded allocation handles, typed reads/writes, checked offsets, copying, resizing, and freeing. The memory guide lists the exact type widths and limits. `add (manual)` enables the low-level register interface and pixel-buffer primitives when combined with `add (ui)`; handles are bounded and are not arbitrary process pointers.
 
-For the complete categorized command catalogue, extension-library signatures, platform notes, examples, and editor vocabulary, continue through this file and consult `manual.txt` and the focused guides. TRGVM and the experimental C frontend support documented subsets; the C++ interpreter remains the compatibility reference.
+For the complete categorized command catalogue, extension-library signatures, platform notes, examples, and editor vocabulary, continue through this file and consult `manual.txt` and the focused guides. AXOLOTLVM and the experimental C frontend support documented subsets; the C++ interpreter remains the compatibility reference.
 
 ## Library import index
 
@@ -1889,16 +1889,16 @@ For the complete categorized command catalogue, extension-library signatures, pl
 
 ## Current editor vocabulary
 
-Only the backtick-wrapped token line in this section is imported by TRG Studio for autocomplete. Explanatory prose and examples are not treated as commands.
+Only the backtick-wrapped token line in this section is imported by Axolotl Studio for autocomplete. Explanatory prose and examples are not treated as commands.
 
-These are the current TRG editor completion tokens. Legacy `var`, `let`, `set`, and `loop` spellings are not offered as primary completions. The easy-library grammar includes `play`, `shop`, `button`, `bottom`, `middle`, `left`, `click`, `show`, `game`, `player`, `launch`, `where`, `drag`, `bounce`, `off`, `wall`, and `edges`.
+These are the current Axolotl editor completion tokens. Legacy `var`, `let`, `set`, and `loop` spellings are not offered as primary completions. The easy-library grammar includes `play`, `shop`, `button`, `bottom`, `middle`, `left`, `click`, `show`, `game`, `player`, `launch`, `where`, `drag`, `bounce`, `off`, `wall`, and `edges`.
 
 `add, add_numbers, ai, algebra, algebra_quadratic_roots, all, and, angle_wrap, angles, animate, archive, archive_exists, archive_size, art, ask, assert, at, audio, background, backward, bezier, bezier_point, binary, bit, block, bluetooth, bluetooth_address_valid, bluetooth_name_valid, bold, bottom, bounce, box, break, button, call, camera, camera_photo_exists, camera_photo_size, case, catch, circle, clear, click, clip, clipboard, clipboard_copy, clipboard_paste, collections, collections_chunk_count, color, color_hex_to_rgb, color_hex_valid, colorx, colorx_lerp, connect, continue, convert, copy, create, csvtools, csvtools_column_index, curve, database, datecalc, datecalc_days_between, datetime, datetime_days_in_month, datetime_is_leap_year, default, delete, description, dictionary, divide, drag, drum, each, easing, easing_value, easy, edges, ellipse, else, email, email_domain, email_valid, encoding, encoding_base64_encode, encoding_hex_encode, enum, every, exists, export, file, fill, filter, font, font_exists, font_size, fonts, for, format, formatting, formatting_bytes, from, function, game, geometry, geometry_distance, get, gps, gps_distance, gps_valid_coordinate, grad, gradient, graph, graph_degree, group, has, hashing, hashing_fnv1a, hat, hide, if, image, image_exists, image_size, import, in, increase, ini, ini_get, input, insert, into, json, jsonschema, jsonschema_type, kick, label, launch, layer, left, length, line, list, load, lower, map, map_distance, map_url, maps, markdown, markdown_escape, markdown_heading, marker, markup, markup_strip, math, matmul, matrix, matrix_transpose, mean, microphone, microphone_file_exists, microphone_file_size, middle, midi, midi_note_name, midi_note_number, move, multiply, name, noclip, noise, noise_value, not, note, notification_show, notification_show_title, notifications, num, off, opacity, open, or, particle, path, pathfind, pathfind_route, pattern, pdf, pdf_exists, pdf_size, peek, permutation, permutation_count, physics, pixel, plane, play, player, polygon, polyline, pop, probability, probability_binomial, protocol, protocol_scheme, push, query, queue, radial, random, randomx, randomx_int, read_file, rectangle, relu, remove, rename, render, repeat, rest, return, rotate, rotation, save, say, scale, semver, semver_compare, sensor_clamp, sensor_in_range, sensors, server, server_join_path, server_safe_path, shadow, shop, show, sigmoid, signal, signal_smooth, simulation, simulation_euler_step, skew, snare, sort, sortx, sortx_numeric, sound, speech, speech_character_count, speech_word_count, spreadsheet, spreadsheet_columns, spreadsheet_rows, stack, stateflow, stateflow_next, statisticsx, statisticsx_percentile, stop, stroke, style, subtract, svg, symbol, table, take, text, textsearch, textsearch_distance, time, timeline, timeline_sample, to, toggle, toml, toml_get, tone, transform, translate, tree, tree_depth, try, ui, unicode, unicode_codepoint, unique, unitsx, unitsx_convert, upper, validation, validation_ipv4, validation_is_ipv4, vector, vector2, vector2_length, vector3, vector3_dot, video, video_exists, video_size, visible, volume, wait, wall, walls, wave, websocket, websocket_message_size, websocket_valid_url, where, while, word, write_file, x, y, z, px, vw, vh, vmin, vmax, svw, svh, svmin, svmax, lvw, lvh, lvmin, lvmax, dvw, dvh, dvmin, dvmax, vi, vb, svi, svb, lvi, lvb, dvi, dvb, em, rem, ex, rex, ch, rch, cap, rcap, ic, ric, lh, rlh, cqw, cqh, cqi, cqb, cqmin, cqmax, pt, pc, q`
 
 ## Accuracy notes
 
 - The C++ interpreter is the compatibility reference for the complete language surface.
-- TRGVM and the C frontend currently support subsets; consult TRG-VM.md and the C runtime notes before assuming every C++ library is available in those backends.
+- AXOLOTLVM and the C frontend currently support subsets; consult Axolotl-VM.md and the C runtime notes before assuming every C++ library is available in those backends.
 - Platform-specific commands require their corresponding runtime and library.
 - The Android editor loads its completion vocabulary and full dictionary from the bundled copy of this file. The website dictionary is kept in sync with this canonical language reference.
 
@@ -1908,11 +1908,11 @@ The Android editor bundles this exact file at `android-app/app/src/main/assets/d
 
 ## Memory library: native C++-style containers
 
-For native C++ code, include `TRG-Memory-Objects.h` after `TRG-Memory.h`. It adds `trg::memory::Vector<T>`, `Map<K,V>`, heterogeneous `Object`, `Optional<T>`, `Box<T>`, `Shared<T>`, `Result<T>`, and move-only RAII `Allocation`. These are native C++ APIs; they do not imply that C++ class/template declarations are accepted in .trg source. See `TRG-MEMORY-OBJECTS-GUIDE.md`.
+For native C++ code, include `Axolotl-Memory-Objects.h` after `Axolotl-Memory.h`. It adds `axolotl::memory::Vector<T>`, `Map<K,V>`, heterogeneous `Object`, `Optional<T>`, `Box<T>`, `Shared<T>`, `Result<T>`, and move-only RAII `Allocation`. These are native C++ APIs; they do not imply that C++ class/template declarations are accepted in .trg source. See `Axolotl-MEMORY-OBJECTS-GUIDE.md`.
 
 ## Manual library: assembly-style virtual CPU
 
-For native C++ code, include `TRG-Manual.h` and use `trg::manual::Machine`. It provides 16 virtual registers, flags, bounded stack, 1 MiB virtual RAM, arithmetic/bitwise instructions, compare and conditional branches, typed load/store, labels, and an instruction limit. It executes a portable virtual instruction set, not unrestricted host assembly. This header does not yet add an `asm` block to TRG source or native x86/ARM code generation. See `TRG-MANUAL-GUIDE.md`.
+For native C++ code, include `Axolotl-Manual.h` and use `axolotl::manual::Machine`. It provides 16 virtual registers, flags, bounded stack, 1 MiB virtual RAM, arithmetic/bitwise instructions, compare and conditional branches, typed load/store, labels, and an instruction limit. It executes a portable virtual instruction set, not unrestricted host assembly. This header does not yet add an `asm` block to Axolotl source or native x86/ARM code generation. See `Axolotl-MANUAL-GUIDE.md`.
 
 The API smoke test is `tests/memory-manual-api.cpp`; on Linux/Termux run `bash tests/build-memory-manual-api.sh`.
 
@@ -1926,7 +1926,7 @@ MEMORY VARIANTS
 FRAME MEASUREMENT
   f is the frame-count duration suffix. Use 6f for six frames.
   Every and wait accept f alongside ms and s (example: every 6f ( ... )).
-  TRG currently converts frame durations using a 60 FPS timebase:
+  Axolotl currently converts frame durations using a 60 FPS timebase:
   1f = 1/60 second; 6f = 100 milliseconds.
   The suffix measures frame counts, not pixels or physical units.
 
@@ -1943,7 +1943,7 @@ FPS GLOBAL
   fps is a read-only global numeric value containing the latest measured UI frame rate.
   Compare it with FPS literals in conditions, for example: if fps < 30fps ( ... ).
   FPS literals use the fps suffix, such as 30fps; they are numeric measurements, not text.
-  The value is refreshed from desktop paint timing and exposed to each executing TRG block.
+  The value is refreshed from desktop paint timing and exposed to each executing Axolotl block.
   A runtime without an active frame-render callback may report 0 until frames are measured.
 
 
@@ -1951,7 +1951,7 @@ FPS GLOBAL
 
 Create a named object with bare property/value lines. No equals sign is used:
 
-```trg
+```axolotl
 object rock (
     toughness 4
     durability 80
@@ -1977,7 +1977,7 @@ Legacy UI declarations and commands are unchanged.
 
 An `object` declaration defines a reusable object template. It does not create a UI element by itself. Use `spawn object TEMPLATE COUNT` to create numbered instances. When the UI library is active, each spawned instance is rendered as a visual world object; when physics is active, it also receives a physics body.
 
-```trg
+```axolotl
 add (ui)
 add (physics)
 
@@ -2016,7 +2016,7 @@ Object editing and bulk deletion
 
 Use edit object TEMPLATE ( ... ) to change selected properties on an existing template:
 
-```trg
+```axolotl
 edit object water (
     fragmentation 4
     durability 60

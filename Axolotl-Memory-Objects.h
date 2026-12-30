@@ -1,9 +1,9 @@
-#ifndef TRG_MEMORY_OBJECTS_H
-#define TRG_MEMORY_OBJECTS_H
+#ifndef AXOLOTL_MEMORY_OBJECTS_H
+#define AXOLOTL_MEMORY_OBJECTS_H
 
-// Ergonomic, type-safe C++ containers for TRG's memory library.
-// C++17; include after TRG-Memory.h. These are owning values, not raw pointers.
-#include "TRG-Memory.h"
+// Ergonomic, type-safe C++ containers for Axolotl's memory library.
+// C++17; include after Axolotl-Memory.h. These are owning values, not raw pointers.
+#include "Axolotl-Memory.h"
 #include <any>
 #include <optional>
 #include <unordered_map>
@@ -11,7 +11,7 @@
 #include <variant>
 #include <functional>
 
-namespace trg::memory {
+namespace axolotl::memory {
 
 template<class T> class Vector {
     std::vector<T> values_;
@@ -108,23 +108,23 @@ public:
     const std::string& handle() const noexcept { return handle_; }
     bool resize(std::size_t bytes,std::string& error) {
         if(!valid()){error="allocation is empty";return false;}
-        std::string next; if(!trg::memory::resize(handle_,bytes,next,error))return false;
+        std::string next; if(!axolotl::memory::resize(handle_,bytes,next,error))return false;
         handle_=std::move(next); return true;
     }
     bool read(const std::string& type,std::string& value,std::string& error) const {
         if(!valid()){error="allocation is empty";return false;}
-        return trg::memory::read(handle_,type,value,error);
+        return axolotl::memory::read(handle_,type,value,error);
     }
     bool write(const std::string& type,const std::string& value,std::string& error) {
         if(!valid()){error="allocation is empty";return false;}
-        return trg::memory::write(handle_,type,value,error);
+        return axolotl::memory::write(handle_,type,value,error);
     }
     bool releaseNow() noexcept {
         if(handle_.empty())return true;
-        std::string error; const bool ok=trg::memory::release(handle_,error);
+        std::string error; const bool ok=axolotl::memory::release(handle_,error);
         if(ok)handle_.clear(); return ok;
     }
 };
 
-} // namespace trg::memory
+} // namespace axolotl::memory
 #endif

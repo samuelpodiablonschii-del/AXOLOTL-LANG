@@ -1,8 +1,8 @@
-# TRG Easy Library
+# Axolotl Easy Library
 
-The beginner easy library is designed around short, plain TRG statements. This complete program creates a Play button, a Shop button, a draggable player, and invisible walls around the screen.
+The beginner easy library is designed around short, plain Axolotl statements. This complete program creates a Play button, a Shop button, a draggable player, and invisible walls around the screen.
 
-```trg
+```axolotl
 add (easy)
 
 play button bottom middle click = show game
@@ -26,4 +26,4 @@ wall = edges
 
 `add (easy)` enables the UI and 2D physics libraries together. The easy library creates the required screens, buttons, player object, edge colliders, and 60 Hz physics update. You do not need to write `group`, `button`, `block`, `physics`, or `every` statements for this basic game.
 
-The shorthand is expanded into the normal TRG UI and physics runtime before execution. It is not a visual mock-up or a text-only command.
+The shorthand is expanded into the normal Axolotl UI and physics runtime before execution. It is not a visual mock-up or a text-only command.
