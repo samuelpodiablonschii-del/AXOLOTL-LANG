@@ -54,7 +54,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * is the built-in adapter; mediation adapters can be added as Gradle
  * dependencies without changing Axolotl-LANG source programs.
  */
-public final class TrgMonetization {
+public final class AxolotlMonetization {
     public interface Result {
         void complete(String value);
     }
@@ -80,7 +80,7 @@ public final class TrgMonetization {
     private volatile CountDownLatch purchaseLatch;
     private volatile String purchaseCallbackResult = "idle";
 
-    public TrgMonetization(Activity activity) {
+    public AxolotlMonetization(Activity activity) {
         this.activity = activity;
         registerProvider("admob", new AdMobProvider());
         activeProvider = providers.get(selectedProvider);

@@ -15,8 +15,8 @@ android {
         // an installed copy. Local builds keep the current stable version by default.
         // Read optional CI overrides through Gradle's Provider API. This avoids
         // null values from dynamic project-property lookup in local Termux builds.
-        versionCode providers.gradleProperty("TRG_VERSION_CODE").getOrElse("3").toInteger()
-        versionName providers.gradleProperty("TRG_VERSION_NAME").getOrElse("1.0.2")
+        versionCode providers.gradleProperty("AXOLOTL_VERSION_CODE").getOrElse("3").toInteger()
+        versionName providers.gradleProperty("AXOLOTL_VERSION_NAME").getOrElse("1.0.2")
 
         ndk {
             // Axolotl Studio targets current Android phones/tablets; avoid bundling unused 32-bit and emulator binaries.
@@ -39,18 +39,18 @@ android {
 
     // Optional stable signing for CI update APKs. The key must match the key
     // used by the currently installed Axolotl Studio; Android rejects mismatched updates.
-    def trgUpdateSigningConfigured = System.getenv("TRG_UPDATE_KEYSTORE") &&
-            System.getenv("TRG_UPDATE_STORE_PASSWORD") &&
-            System.getenv("TRG_UPDATE_KEY_ALIAS") &&
-            System.getenv("TRG_UPDATE_KEY_PASSWORD")
+    def axolotlUpdateSigningConfigured = System.getenv("AXOLOTL_UPDATE_KEYSTORE") &&
+            System.getenv("AXOLOTL_UPDATE_STORE_PASSWORD") &&
+            System.getenv("AXOLOTL_UPDATE_KEY_ALIAS") &&
+            System.getenv("AXOLOTL_UPDATE_KEY_PASSWORD")
 
-    if (trgUpdateSigningConfigured) {
+    if (axolotlUpdateSigningConfigured) {
         signingConfigs {
-            trgUpdate {
-                storeFile file(System.getenv("TRG_UPDATE_KEYSTORE"))
-                storePassword System.getenv("TRG_UPDATE_STORE_PASSWORD")
-                keyAlias System.getenv("TRG_UPDATE_KEY_ALIAS")
-                keyPassword System.getenv("TRG_UPDATE_KEY_PASSWORD")
+            axolotlUpdate {
+                storeFile file(System.getenv("AXOLOTL_UPDATE_KEYSTORE"))
+                storePassword System.getenv("AXOLOTL_UPDATE_STORE_PASSWORD")
+                keyAlias System.getenv("AXOLOTL_UPDATE_KEY_ALIAS")
+                keyPassword System.getenv("AXOLOTL_UPDATE_KEY_PASSWORD")
             }
         }
     }
@@ -61,8 +61,8 @@ android {
         debug {
             minifyEnabled false
             shrinkResources false
-            if (trgUpdateSigningConfigured) {
-                signingConfig signingConfigs.trgUpdate
+            if (axolotlUpdateSigningConfigured) {
+                signingConfig signingConfigs.axolotlUpdate
             }
         }
         // Production APK retains Java and resource shrinking.

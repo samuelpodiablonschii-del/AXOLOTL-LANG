@@ -309,7 +309,7 @@ std::string axolotlAndroidQuery(const std::string& query) {
     if (axolotlJavaVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env) return {};
     jclass activityClass = env->GetObjectClass(axolotlActivity);
     if (!activityClass) return {};
-    jmethodID method = env->GetMethodID(activityClass, "queryTrgAndroid", "(Ljava/lang/String;)Ljava/lang/String;");
+    jmethodID method = env->GetMethodID(activityClass, "queryAxolotlAndroid", "(Ljava/lang/String;)Ljava/lang/String;");
     if (!method) { env->DeleteLocalRef(activityClass); if (env->ExceptionCheck()) env->ExceptionClear(); return {}; }
     jstring javaQuery = toJavaString(env, query);
     auto result = static_cast<jstring>(env->CallObjectMethod(axolotlActivity, method, javaQuery));
@@ -328,7 +328,7 @@ void axolotlStudioActionAndroid(const std::string& action) {
     if (axolotlJavaVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env) return;
     jclass activityClass = env->GetObjectClass(axolotlActivity);
     if (!activityClass) return;
-    jmethodID method = env->GetMethodID(activityClass, "onTrgStudioAction", "(Ljava/lang/String;)V");
+    jmethodID method = env->GetMethodID(activityClass, "onAxolotlStudioAction", "(Ljava/lang/String;)V");
     if (method) {
         jstring javaAction = toJavaString(env, action);
         env->CallVoidMethod(axolotlActivity, method, javaAction);
@@ -344,7 +344,7 @@ bool axolotlStudioAudioAndroid(const std::vector<std::int16_t>& samples) {
     if (axolotlJavaVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env) return false;
     jclass activityClass = env->GetObjectClass(axolotlActivity);
     if (!activityClass) return false;
-    jmethodID method = env->GetMethodID(activityClass, "onTrgAudio", "([SZ)V");
+    jmethodID method = env->GetMethodID(activityClass, "onAxolotlAudio", "([SZ)V");
     if (!method) {
         env->DeleteLocalRef(activityClass);
         if (env->ExceptionCheck()) env->ExceptionClear();
@@ -383,7 +383,7 @@ std::string axolotlAskAndroid(const std::string& prompt, bool& accepted) {
     if (axolotlJavaVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env) return {};
     jclass activityClass = env->GetObjectClass(axolotlActivity);
     if (!activityClass) return {};
-    jmethodID inputMethod = env->GetMethodID(activityClass, "requestTrgInput",
+    jmethodID inputMethod = env->GetMethodID(activityClass, "requestAxolotlInput",
                                              "(Ljava/lang/String;)Ljava/lang/String;");
     if (!inputMethod) {
         env->DeleteLocalRef(activityClass);
@@ -579,7 +579,7 @@ Java_com_axolotl_studio_MainActivity_nativeRunEvery(JNIEnv* env, jclass, jint in
             // Match the desktop scheduler: a scheduled task is one cooperative
             // frame. Nested sync/every/while blocks must execute their child
             // work in this tick instead of recursively registering new tasks.
-            TrgSyncTickGuard syncTickGuard;
+            AxolotlSyncTickGuard syncTickGuard;
             executeBlock(task.body, 0, task.body.size(), uiVariables, uiTypes,
                          uiDefaults, flow, task.manualMode, task.uiMode);
         } catch (const std::exception& error) {

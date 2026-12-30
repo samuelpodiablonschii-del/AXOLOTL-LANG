@@ -493,7 +493,7 @@ public final class MainActivity extends Activity {
                 "mobile_button_1", "mobile_button_2", "mobile_button_3", "mobile_button_4",
                 "mobile_button_5", "mobile_button_6", "mobile_button_7", "mobile_button_8",
                 "pointer_x", "pointer_y", "pointer_down", "pointer_delta_x", "pointer_delta_y", "pointer_moved", "mouse_left", "mouse_right", "mouse_middle"));
-        System.loadLibrary("trg");
+        System.loadLibrary("axolotl");
     }
 
     private static native void nativeInitialize(MainActivity activity);
@@ -528,15 +528,15 @@ public final class MainActivity extends Activity {
     private static native String nativeTransformEditorObject(String kind, String name, float dx, float dy, float dz);
     private static native String nativeScaleEditorObject(String kind, String name, float factor);
 
-    private android.hardware.input.InputManager trgInputManager;
-    private final android.hardware.input.InputManager.InputDeviceListener trgInputDeviceListener =
+    private android.hardware.input.InputManager axolotlInputManager;
+    private final android.hardware.input.InputManager.InputDeviceListener axolotlInputDeviceListener =
             new android.hardware.input.InputManager.InputDeviceListener() {
-        @Override public void onInputDeviceAdded(int deviceId) { refreshTrgControllerPresence(); }
-        @Override public void onInputDeviceRemoved(int deviceId) { refreshTrgControllerPresence(); }
-        @Override public void onInputDeviceChanged(int deviceId) { refreshTrgControllerPresence(); }
+        @Override public void onInputDeviceAdded(int deviceId) { refreshAxolotlControllerPresence(); }
+        @Override public void onInputDeviceRemoved(int deviceId) { refreshAxolotlControllerPresence(); }
+        @Override public void onInputDeviceChanged(int deviceId) { refreshAxolotlControllerPresence(); }
     };
 
-    private void refreshTrgControllerPresence() {
+    private void refreshAxolotlControllerPresence() {
         boolean connected = false;
         for (int id : android.view.InputDevice.getDeviceIds()) {
             android.view.InputDevice device = android.view.InputDevice.getDevice(id);
@@ -555,25 +555,25 @@ public final class MainActivity extends Activity {
     private interface GitTask { String run() throws Exception; }
     private final ExecutorService gifExecutor = Executors.newSingleThreadExecutor();
     private EditText editor;
-    private volatile WebSocket trgConnectSocket;
-    private volatile boolean trgConnectRemoteApplying = false;
-    private volatile boolean trgConnectCanEdit = true;
-    private String trgConnectRoomId = "";
-    private String trgConnectParticipantToken = "";
-    private byte[] trgConnectPendingDownload = null;
-    private String trgConnectPendingDownloadName = "download.bin";
-    private final Handler trgConnectHandler = new Handler(Looper.getMainLooper());
-    private final HashMap<String, JSONObject> trgConnectRemoteCursors = new HashMap<>();
-    private final HashSet<String> trgConnectNotifiedInvites = new HashSet<>();
-    private final Runnable trgConnectInvitePoll = new Runnable() { @Override public void run() { trgConnectPollInvitations(); if (!isFinishing() && !isDestroyed() && !trgConnectToken().isEmpty()) trgConnectHandler.postDelayed(this, 25000); } };
-    private FrameLayout trgConnectCursorOverlay;
-    private Runnable trgConnectSyncRunnable;
-    private Runnable trgConnectCursorRunnable;
-    private Runnable trgConnectReconnectRunnable;
-    private final Runnable trgConnectPresenceHeartbeat = new Runnable() { @Override public void run() { WebSocket socket=trgConnectSocket; if(socket==null||trgConnectRoomId.isEmpty())return; try { JSONObject packet=new JSONObject(); packet.put("type","heartbeat"); socket.send(packet.toString()); } catch(Exception ignored) {} trgConnectHandler.postDelayed(this,15000); } };
-    private int trgConnectSocketGeneration = 0;
-    private volatile long trgConnectLastLocalEditAt = 0L;
-    private Runnable trgConnectProjectPollRunnable;
+    private volatile WebSocket axolotlConnectSocket;
+    private volatile boolean axolotlConnectRemoteApplying = false;
+    private volatile boolean axolotlConnectCanEdit = true;
+    private String axolotlConnectRoomId = "";
+    private String axolotlConnectParticipantToken = "";
+    private byte[] axolotlConnectPendingDownload = null;
+    private String axolotlConnectPendingDownloadName = "download.bin";
+    private final Handler axolotlConnectHandler = new Handler(Looper.getMainLooper());
+    private final HashMap<String, JSONObject> axolotlConnectRemoteCursors = new HashMap<>();
+    private final HashSet<String> axolotlConnectNotifiedInvites = new HashSet<>();
+    private final Runnable axolotlConnectInvitePoll = new Runnable() { @Override public void run() { axolotlConnectPollInvitations(); if (!isFinishing() && !isDestroyed() && !axolotlConnectToken().isEmpty()) axolotlConnectHandler.postDelayed(this, 25000); } };
+    private FrameLayout axolotlConnectCursorOverlay;
+    private Runnable axolotlConnectSyncRunnable;
+    private Runnable axolotlConnectCursorRunnable;
+    private Runnable axolotlConnectReconnectRunnable;
+    private final Runnable axolotlConnectPresenceHeartbeat = new Runnable() { @Override public void run() { WebSocket socket=axolotlConnectSocket; if(socket==null||axolotlConnectRoomId.isEmpty())return; try { JSONObject packet=new JSONObject(); packet.put("type","heartbeat"); socket.send(packet.toString()); } catch(Exception ignored) {} axolotlConnectHandler.postDelayed(this,15000); } };
+    private int axolotlConnectSocketGeneration = 0;
+    private volatile long axolotlConnectLastLocalEditAt = 0L;
+    private Runnable axolotlConnectProjectPollRunnable;
     private android.widget.PopupWindow completionPopup;
     private boolean autocompleteLayoutWatcherInstalled;
     private int editorThemeIndex = 0;
@@ -652,8 +652,8 @@ public final class MainActivity extends Activity {
     private HorizontalScrollView studioTabsScroller;
     private int studioTabsRevision;
     private MediaPlayer activeAudio;
-    private AudioTrack trgSynthAudioTrack;
-    private long trgSynthFramesWritten;
+    private AudioTrack axolotlSynthAudioTrack;
+    private long axolotlSynthFramesWritten;
     private MediaPlayer demoAudioPlayer;
     private Dialog programPreviewDialog;
     private PreviewView activeProgramPreview;
@@ -663,13 +663,13 @@ public final class MainActivity extends Activity {
     private boolean studioMenuOpening;
     private String pendingAndroidNotificationTitle = "";
     private String pendingAndroidNotificationMessage = "";
-    private TrgMonetization trgMonetization;
+    private AxolotlMonetization axolotlMonetization;
     private PreviewView runtimeOutputPreview;
     private ScrollView runtimeOutputScroll;
-    private LinearLayout trgInputRow;
-    private EditText trgInputField;
-    private TextView trgInputPrompt;
-    private TextView trgInputSubmit;
+    private LinearLayout axolotlInputRow;
+    private EditText axolotlInputField;
+    private TextView axolotlInputPrompt;
+    private TextView axolotlInputSubmit;
     private boolean menuReturnShowingOutput;
     private final Handler everyHandler = new Handler(Looper.getMainLooper());
     private final Handler workspaceSaveHandler = new Handler(Looper.getMainLooper());
@@ -885,7 +885,7 @@ public final class MainActivity extends Activity {
         }
         @Override protected void onSelectionChanged(int selStart, int selEnd) {
             super.onSelectionChanged(selStart, selEnd);
-            if (editor == this) scheduleTrgConnectCursor();
+            if (editor == this) scheduleAxolotlConnectCursor();
             // Refresh completions when the caret moves or the user taps another line,
             // not only after characters are inserted.
             if (editor == this && hasFocus() && !formattingEditor) {
@@ -893,7 +893,7 @@ public final class MainActivity extends Activity {
                     if (editor == this && hasFocus() && !isFinishing()) {
                         try { updateAutocompleteSuggestions(); }
                         catch (RuntimeException exception) {
-                            android.util.Log.e("TRGEditor", "Autocomplete cursor refresh failed", exception);
+                            android.util.Log.e("AxolotlEditor", "Autocomplete cursor refresh failed", exception);
                         }
                     }
                 });
@@ -918,7 +918,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private final class TrgIndentFilter implements InputFilter {
+    private final class AxolotlIndentFilter implements InputFilter {
         @Override
         public CharSequence filter(CharSequence source, int start, int end, Spanned dest, int dstart, int dend) {
             if (source == null || start < 0 || end <= start || end > source.length()) return null;
@@ -942,7 +942,7 @@ public final class MainActivity extends Activity {
                 indent += 4;
             } else if (trimmedCurrentLine.matches("(?i)^block(?:\\s+|$).*")
                     && !trimmedCurrentLine.matches("(?i)^block.*\\\\b(?:x|y|w|h)\\\\s+\\\\S+.*")) {
-                // TRG block declarations commonly continue their geometry/style
+                // Axolotl block declarations commonly continue their geometry/style
                 // arguments on the next line. Keep those arguments one level
                 // inside the block command, like a structured code editor.
                 indent += 4;
@@ -975,12 +975,12 @@ public final class MainActivity extends Activity {
         ensureProjectFolders();
         loadEditorVocabularyFromAssets();
         nativeInitialize(this);
-        trgInputManager = (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
-        if (trgInputManager != null) {
-            trgInputManager.registerInputDeviceListener(trgInputDeviceListener, new Handler(Looper.getMainLooper()));
-            refreshTrgControllerPresence();
+        axolotlInputManager = (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
+        if (axolotlInputManager != null) {
+            axolotlInputManager.registerInputDeviceListener(axolotlInputDeviceListener, new Handler(Looper.getMainLooper()));
+            refreshAxolotlControllerPresence();
         }
-        trgMonetization = new TrgMonetization(this);
+        axolotlMonetization = new AxolotlMonetization(this);
         try (InputStream input = getAssets().open("Studio.axo")) {
             studioSource = readText(input);
             try (InputStream chrome = getAssets().open("StudioChrome.axo")) {
@@ -1020,8 +1020,8 @@ public final class MainActivity extends Activity {
         loadStudioChrome();
         openExternalDocument(getIntent());
         if (isDemoBuild()) startDemoEffects();
-        if (trgConnectSocket != null) { trgConnectSocket.close(1000, "Studio closed"); trgConnectSocket = null; }
-        trgConnectHandler.removeCallbacksAndMessages(null);
+        if (axolotlConnectSocket != null) { axolotlConnectSocket.close(1000, "Studio closed"); axolotlConnectSocket = null; }
+        axolotlConnectHandler.removeCallbacksAndMessages(null);
         saveWorkspace();
     }
 
@@ -1124,7 +1124,7 @@ public final class MainActivity extends Activity {
                 });
                 player.prepareAsync();
             } catch (Exception exception) {
-                android.util.Log.w("TRGDemo", "Could not play bundled demo audio", exception);
+                android.util.Log.w("AxolotlDemo", "Could not play bundled demo audio", exception);
                 scheduleDemoAudio(30000L);
             }
         }, delay);
@@ -1173,7 +1173,7 @@ public final class MainActivity extends Activity {
                 bitmap.recycle();
             }, 2000L);
         } catch (Exception exception) {
-            android.util.Log.w("TRGDemo", "Could not show the bundled demo image", exception);
+            android.util.Log.w("AxolotlDemo", "Could not show the bundled demo image", exception);
         }
     }
 
@@ -1266,7 +1266,7 @@ public final class MainActivity extends Activity {
                                     }).start()).start();
                 }
             } catch (Exception exception) {
-                android.util.Log.w("TRGDemo", "Could not create floating demo image", exception);
+                android.util.Log.w("AxolotlDemo", "Could not create floating demo image", exception);
             }
         }
         demoHandler.postDelayed(this::startFloatingDemoImages, 6500L + (long)(Math.random() * 9500L));
@@ -1513,10 +1513,10 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        trgConnectHandler.removeCallbacks(trgConnectInvitePoll);
-        if (!trgConnectToken().isEmpty()) trgConnectHandler.postDelayed(trgConnectInvitePoll, 5000L);
-        if (trgInputManager != null) refreshTrgControllerPresence();
-        if (trgMonetization != null) trgMonetization.onResume();
+        axolotlConnectHandler.removeCallbacks(axolotlConnectInvitePoll);
+        if (!axolotlConnectToken().isEmpty()) axolotlConnectHandler.postDelayed(axolotlConnectInvitePoll, 5000L);
+        if (axolotlInputManager != null) refreshAxolotlControllerPresence();
+        if (axolotlMonetization != null) axolotlMonetization.onResume();
         if (!studioChromeLoaded && !studioChromeLoadPending && studioChromeLoadAttempts < 5) {
             new Handler(Looper.getMainLooper()).postDelayed(this::loadStudioChrome, 180L);
         }
@@ -1524,9 +1524,9 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        trgConnectHandler.removeCallbacks(trgConnectInvitePoll);
+        axolotlConnectHandler.removeCallbacks(axolotlConnectInvitePoll);
         nativeResetMobileControls();
-        if (trgMonetization != null) trgMonetization.onPause();
+        if (axolotlMonetization != null) axolotlMonetization.onPause();
         saveWorkspace();
         getPreferences(MODE_PRIVATE).edit()
                 .putLong("workspace_last_saved", System.currentTimeMillis())
@@ -1536,16 +1536,16 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (trgInputManager != null) {
-            trgInputManager.unregisterInputDeviceListener(trgInputDeviceListener);
-            trgInputManager = null;
+        if (axolotlInputManager != null) {
+            axolotlInputManager.unregisterInputDeviceListener(axolotlInputDeviceListener);
+            axolotlInputManager = null;
         }
         saveWorkspace();
         workspaceSaveHandler.removeCallbacks(workspaceSaveRunnable);
         demoHandler.removeCallbacksAndMessages(null);
         cancelEverySchedules();
         nativeStop();
-        if (trgMonetization != null) { trgMonetization.close(); trgMonetization = null; }
+        if (axolotlMonetization != null) { axolotlMonetization.close(); axolotlMonetization = null; }
         if (activeAudio != null) { activeAudio.release(); activeAudio = null; }
         if (demoAudioPlayer != null) { demoAudioPlayer.release(); demoAudioPlayer = null; }
         executor.shutdownNow();
@@ -1642,10 +1642,10 @@ public final class MainActivity extends Activity {
         // Use a normal text keyboard. Password/no-personal-learning flags force
         // some Android keyboards (including Gboard) into their private/incognito UI.
         // Keep the editor as multiline text, but do not mark source as a password.
-        int trgCodeInputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        int axolotlCodeInputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
-        editor.setInputType(trgCodeInputType);
-        editor.setRawInputType(trgCodeInputType);
+        editor.setInputType(axolotlCodeInputType);
+        editor.setRawInputType(axolotlCodeInputType);
         editor.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         // Keep the EditText padding small. The separate footer view below is
         // measured as part of the ScrollView document, so its height cannot be
@@ -1653,12 +1653,12 @@ public final class MainActivity extends Activity {
         editor.setPadding(dp(6), 0, dp(12), dp(12));
         editor.setBackgroundColor(Color.argb(145, 14, 12, 23));
         editor.setVerticalScrollBarEnabled(true);
-        editor.setFilters(new InputFilter[]{new TrgIndentFilter()});
+        editor.setFilters(new InputFilter[]{new AxolotlIndentFilter()});
         // A single ScrollView owns vertical movement for both the code and gutter.
         // Android's native OverScroller provides momentum and gradual deceleration
         // after a fast swipe, without a second/nested scrolling system.
         editor.setVerticalScrollBarEnabled(false);
-        editor.setOnTouchListener((view, event) -> { if (event.getAction() == MotionEvent.ACTION_UP) scheduleTrgConnectCursor(); return false; });
+        editor.setOnTouchListener((view, event) -> { if (event.getAction() == MotionEvent.ACTION_UP) scheduleAxolotlConnectCursor(); return false; });
         editor.setMinHeight(dp(240));
         codePane.setClipToPadding(false);
         codePane.setOrientation(LinearLayout.HORIZONTAL);
@@ -1700,7 +1700,7 @@ public final class MainActivity extends Activity {
         editorScrollView.addView(editorDocument, new FrameLayout.LayoutParams(-1, -2));
         editorScrollView.setOnScrollChangeListener((View view, int x, int y, int oldX, int oldY) -> {
             if (lineNumbers != null) lineNumbers.invalidate();
-            drawTrgConnectCursors();
+            drawAxolotlConnectCursors();
         });
         editorScreen.addView(editorScrollView, new LinearLayout.LayoutParams(-1, 0, 1));
         editorSurface = new FrameLayout(this);
@@ -1715,11 +1715,11 @@ public final class MainActivity extends Activity {
         editorSurface.addView(editorBackgroundVideo, new FrameLayout.LayoutParams(-1, -1));
         editorSurface.addView(editorBackgroundShade, new FrameLayout.LayoutParams(-1, -1));
         editorSurface.addView(editorScreen, new FrameLayout.LayoutParams(-1, -1));
-        trgConnectCursorOverlay = new FrameLayout(this);
-        trgConnectCursorOverlay.setClipChildren(false);
-        trgConnectCursorOverlay.setClipToPadding(false);
-        trgConnectCursorOverlay.setClickable(false);
-        editorSurface.addView(trgConnectCursorOverlay, new FrameLayout.LayoutParams(-1, -1));
+        axolotlConnectCursorOverlay = new FrameLayout(this);
+        axolotlConnectCursorOverlay.setClipChildren(false);
+        axolotlConnectCursorOverlay.setClipToPadding(false);
+        axolotlConnectCursorOverlay.setClickable(false);
+        editorSurface.addView(axolotlConnectCursorOverlay, new FrameLayout.LayoutParams(-1, -1));
         root.addView(editorSurface, new LinearLayout.LayoutParams(-1, 0, 1));
         loadEditorBackground();
 
@@ -1746,50 +1746,50 @@ public final class MainActivity extends Activity {
         output.setTextSize(14);
         output.setTypeface(fixedUiFont);
         output.setPadding(dp(14), dp(12), dp(12), dp(12));
-        output.setText("Run a TRG program to see its output here.\n");
+        output.setText("Run a Axolotl program to see its output here.\n");
         runtimeOutputScroll.addView(output);
         outputScreen.addView(runtimeOutputScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        // TRG ask input stays inside the program terminal; it never opens a dialog.
-        trgInputRow = new LinearLayout(this);
-        trgInputRow.setOrientation(LinearLayout.VERTICAL);
-        trgInputRow.setPadding(dp(10), dp(3), dp(10), dp(5));
-        trgInputRow.setBackgroundColor(Color.rgb(25, 18, 39));
-        trgInputPrompt = new TextView(this);
-        trgInputPrompt.setTextColor(Color.rgb(190, 160, 255));
-        trgInputPrompt.setTextSize(12);
-        trgInputPrompt.setTypeface(fixedUiFontBold);
-        trgInputPrompt.setSingleLine(true);
-        trgInputRow.addView(trgInputPrompt, new LinearLayout.LayoutParams(-1, dp(22)));
-        LinearLayout trgInputControls = new LinearLayout(this);
-        trgInputControls.setOrientation(LinearLayout.HORIZONTAL);
-        trgInputField = new EditText(this);
-        trgInputField.setSingleLine(true);
-        trgInputField.setTextColor(Color.rgb(245, 239, 255));
-        trgInputField.setHintTextColor(Color.rgb(151, 136, 174));
-        trgInputField.setHint("Enter a value");
-        trgInputField.setTextSize(14);
-        trgInputField.setTypeface(fixedUiFont);
-        trgInputField.setInputType(InputType.TYPE_CLASS_TEXT);
-        trgInputField.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
-        trgInputField.setPadding(dp(8), 0, dp(8), 0);
-        trgInputField.setBackgroundColor(Color.rgb(39, 29, 57));
-        trgInputControls.addView(trgInputField, new LinearLayout.LayoutParams(0, dp(42), 1f));
-        trgInputSubmit = new TextView(this);
-        trgInputSubmit.setText(" SEND ");
-        trgInputSubmit.setGravity(Gravity.CENTER);
-        trgInputSubmit.setTextColor(Color.WHITE);
-        trgInputSubmit.setTextSize(13);
-        trgInputSubmit.setTypeface(fixedUiFontBold);
-        trgInputSubmit.setBackgroundColor(Color.rgb(103, 65, 165));
-        trgInputSubmit.setPadding(dp(10), 0, dp(10), 0);
-        trgInputControls.addView(trgInputSubmit, new LinearLayout.LayoutParams(dp(72), dp(42)));
-        trgInputRow.addView(trgInputControls, new LinearLayout.LayoutParams(-1, dp(42)));
-        trgInputSubmit.setOnClickListener(view -> {
+        // Axolotl ask input stays inside the program terminal; it never opens a dialog.
+        axolotlInputRow = new LinearLayout(this);
+        axolotlInputRow.setOrientation(LinearLayout.VERTICAL);
+        axolotlInputRow.setPadding(dp(10), dp(3), dp(10), dp(5));
+        axolotlInputRow.setBackgroundColor(Color.rgb(25, 18, 39));
+        axolotlInputPrompt = new TextView(this);
+        axolotlInputPrompt.setTextColor(Color.rgb(190, 160, 255));
+        axolotlInputPrompt.setTextSize(12);
+        axolotlInputPrompt.setTypeface(fixedUiFontBold);
+        axolotlInputPrompt.setSingleLine(true);
+        axolotlInputRow.addView(axolotlInputPrompt, new LinearLayout.LayoutParams(-1, dp(22)));
+        LinearLayout axolotlInputControls = new LinearLayout(this);
+        axolotlInputControls.setOrientation(LinearLayout.HORIZONTAL);
+        axolotlInputField = new EditText(this);
+        axolotlInputField.setSingleLine(true);
+        axolotlInputField.setTextColor(Color.rgb(245, 239, 255));
+        axolotlInputField.setHintTextColor(Color.rgb(151, 136, 174));
+        axolotlInputField.setHint("Enter a value");
+        axolotlInputField.setTextSize(14);
+        axolotlInputField.setTypeface(fixedUiFont);
+        axolotlInputField.setInputType(InputType.TYPE_CLASS_TEXT);
+        axolotlInputField.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        axolotlInputField.setPadding(dp(8), 0, dp(8), 0);
+        axolotlInputField.setBackgroundColor(Color.rgb(39, 29, 57));
+        axolotlInputControls.addView(axolotlInputField, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        axolotlInputSubmit = new TextView(this);
+        axolotlInputSubmit.setText(" SEND ");
+        axolotlInputSubmit.setGravity(Gravity.CENTER);
+        axolotlInputSubmit.setTextColor(Color.WHITE);
+        axolotlInputSubmit.setTextSize(13);
+        axolotlInputSubmit.setTypeface(fixedUiFontBold);
+        axolotlInputSubmit.setBackgroundColor(Color.rgb(103, 65, 165));
+        axolotlInputSubmit.setPadding(dp(10), 0, dp(10), 0);
+        axolotlInputControls.addView(axolotlInputSubmit, new LinearLayout.LayoutParams(dp(72), dp(42)));
+        axolotlInputRow.addView(axolotlInputControls, new LinearLayout.LayoutParams(-1, dp(42)));
+        axolotlInputSubmit.setOnClickListener(view -> {
             // The active request installs its own submit listener.
         });
-        trgInputRow.setVisibility(View.GONE);
-        outputScreen.addView(trgInputRow, new LinearLayout.LayoutParams(-1, dp(70)));
+        axolotlInputRow.setVisibility(View.GONE);
+        outputScreen.addView(axolotlInputRow, new LinearLayout.LayoutParams(-1, dp(70)));
         root.addView(outputScreen, new LinearLayout.LayoutParams(-1, 0, 1));
         outputScreen.setVisibility(View.GONE);
 
@@ -1799,13 +1799,13 @@ public final class MainActivity extends Activity {
         status.setTextSize(11);
         status.setPadding(dp(12), dp(4), dp(10), dp(4));
         status.setBackgroundColor(Color.rgb(27, 20, 41));
-        status.setText("Ready  |  TRG C++ interpreter");
+        status.setText("Ready  |  Axolotl C++ interpreter");
         root.addView(status, new LinearLayout.LayoutParams(-1, dp(24)));
 
         editor.setText(sourceText);
         editor.setOnTouchListener((view, event) -> {
             if (event.getAction() == MotionEvent.ACTION_UP) {
-                editor.postDelayed(this::scheduleTrgConnectCursor, 45L);
+                editor.postDelayed(this::scheduleAxolotlConnectCursor, 45L);
             }
             return false;
         });
@@ -1815,7 +1815,7 @@ public final class MainActivity extends Activity {
                 // Preserve the complete pre-edit buffer before bulk deletion/replacement.
                 // This gives the user a recovery point if a selection, IME, or remote edit
                 // unexpectedly wipes a large section of the document.
-                if (!applyingHistory && !trgConnectRemoteApplying && count >= Math.max(24, value.length() / 4)) {
+                if (!applyingHistory && !axolotlConnectRemoteApplying && count >= Math.max(24, value.length() / 4)) {
                     preserveEditorRecovery(value.toString());
                 }
                 textBeforeChange = value.toString();
@@ -1823,7 +1823,7 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onTextChanged(CharSequence value, int start, int before, int count) {
-                if (!applyingHistory && !formattingEditor && !trgConnectRemoteApplying && !textBeforeChange.equals(value.toString())) {
+                if (!applyingHistory && !formattingEditor && !axolotlConnectRemoteApplying && !textBeforeChange.equals(value.toString())) {
                     boolean wordEdit = false;
                     if (before == 0 && count > 0) {
                         String inserted = value.subSequence(start, start + count).toString();
@@ -1860,20 +1860,20 @@ public final class MainActivity extends Activity {
                 }
                 sourceText = value.toString();
                 openDocuments.put(currentDocumentName, sourceText);
-                if (!trgConnectRemoteApplying) { trgConnectLastLocalEditAt = System.currentTimeMillis(); scheduleTrgConnectSync(); }
+                if (!axolotlConnectRemoteApplying) { axolotlConnectLastLocalEditAt = System.currentTimeMillis(); scheduleAxolotlConnectSync(); }
                 scheduleWorkspaceSave();
                 editor.postOnAnimation(() -> {
                     try {
                         if (editor != null && !isFinishing()) updateLineNumbers(editor.getText());
                     } catch (RuntimeException exception) {
-                        android.util.Log.e("TRGEditor", "Line-number refresh failed", exception);
+                        android.util.Log.e("AxolotlEditor", "Line-number refresh failed", exception);
                     }
                 });
                 if (value instanceof Editable) {
                     try {
                         applyEditorHighlighting((Editable) value);
                     } catch (RuntimeException exception) {
-                        android.util.Log.e("TRGEditor", "Syntax highlighting failed", exception);
+                        android.util.Log.e("AxolotlEditor", "Syntax highlighting failed", exception);
                     }
                 }
                 if (!formattingEditor) {
@@ -1881,14 +1881,14 @@ public final class MainActivity extends Activity {
                         if (editor == null || isFinishing()) return;
                         try { updateAutocompleteSuggestions(); }
                         catch (RuntimeException exception) {
-                            android.util.Log.e("TRGEditor", "Autocomplete refresh failed", exception);
+                            android.util.Log.e("AxolotlEditor", "Autocomplete refresh failed", exception);
                         }
                     });
                     editor.post(() -> {
                         if (editor == null || isFinishing()) return;
                         try { updateLiveDiagnostics(); }
                         catch (RuntimeException exception) {
-                            android.util.Log.e("TRGEditor", "Live diagnostics failed", exception);
+                            android.util.Log.e("AxolotlEditor", "Live diagnostics failed", exception);
                         }
                     });
                 }
@@ -2798,7 +2798,7 @@ public final class MainActivity extends Activity {
                 popupScreenX - decorLocation[0], popupScreenY - decorLocation[1]);
     }
 
-    public void onTrgStudioAction(String action) {
+    public void onAxolotlStudioAction(String action) {
         if (action != null && action.regionMatches(true, 0, "android:", 0, 8)) {
             runOnUiThread(() -> handleAndroidAction(action.substring(8)));
             return;
@@ -2821,12 +2821,12 @@ public final class MainActivity extends Activity {
         new Thread(() -> {
             HttpURLConnection connection = null;
             try {
-                URL url = new URL("https://api.github.com/repos/samuelpodiablonschii-del/TRG-code/releases/latest");
+                URL url = new URL("https://api.github.com/repos/samuelpodiablonschii-del/Axolotl-code/releases/latest");
                 connection = (HttpURLConnection) url.openConnection();
                 connection.setConnectTimeout(12000);
                 connection.setReadTimeout(15000);
                 connection.setRequestProperty("Accept", "application/vnd.github+json");
-                connection.setRequestProperty("User-Agent", "TRG-Studio-Updater");
+                connection.setRequestProperty("User-Agent", "Axolotl-Studio-Updater");
                 int response = connection.getResponseCode();
                 if (response == 404) throw new IOException("No GitHub release has been published yet.");
                 if (response != 200) throw new IOException("GitHub update check failed (HTTP " + response + ").");
@@ -2840,7 +2840,7 @@ public final class MainActivity extends Activity {
                         String name = candidate.optString("name", "").toLowerCase(Locale.ROOT);
                         if (name.endsWith(".apk") && candidate.optString("browser_download_url", "").startsWith("https://")) {
                             apk = candidate;
-                            if (name.equals("trg-studio.apk")) break;
+                            if (name.equals("axolotl-studio.apk")) break;
                         }
                     }
                 }
@@ -2862,7 +2862,7 @@ public final class MainActivity extends Activity {
             } finally {
                 if (connection != null) connection.disconnect();
             }
-        }, "trg-update-check").start();
+        }, "axolotl-update-check").start();
     }
 
     private void downloadAndInstallInterpreterUpdate(String downloadUrl) {
@@ -2876,12 +2876,12 @@ public final class MainActivity extends Activity {
         status.setText("Downloading interpreter update...");
         new Thread(() -> {
             HttpURLConnection connection = null;
-            File apkFile = new File(getCacheDir(), "trg-studio-update.apk");
+            File apkFile = new File(getCacheDir(), "axolotl-studio-update.apk");
             try {
                 connection = (HttpURLConnection) new URL(downloadUrl).openConnection();
                 connection.setConnectTimeout(15000);
                 connection.setReadTimeout(30000);
-                connection.setRequestProperty("User-Agent", "TRG-Studio-Updater");
+                connection.setRequestProperty("User-Agent", "Axolotl-Studio-Updater");
                 if (connection.getResponseCode() != 200) throw new IOException("APK download failed (HTTP " + connection.getResponseCode() + ").");
                 int length = connection.getContentLength();
                 if (length > 180 * 1024 * 1024) throw new IOException("Update APK is unexpectedly large; download cancelled.");
@@ -2911,7 +2911,7 @@ public final class MainActivity extends Activity {
                 int sessionId = installer.createSession(params);
                 try (PackageInstaller.Session session = installer.openSession(sessionId);
                      InputStream input = new java.io.FileInputStream(apkFile);
-                     OutputStream output = session.openWrite("trg-studio-update", 0, apkFile.length())) {
+                     OutputStream output = session.openWrite("axolotl-studio-update", 0, apkFile.length())) {
                     byte[] buffer = new byte[32768];
                     int count;
                     while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
@@ -2939,14 +2939,14 @@ public final class MainActivity extends Activity {
                 //noinspection ResultOfMethodCallIgnored
                 apkFile.delete();
             }
-        }, "trg-update-download").start();
+        }, "axolotl-update-download").start();
     }
 
-    private Dialog trgConnectWebDialog;
-    private void showTrgConnectDialog() { showTrgConnectWebApp(); }
-    private void showTrgConnectWebApp() {
+    private Dialog axolotlConnectWebDialog;
+    private void showAxolotlConnectDialog() { showAxolotlConnectWebApp(); }
+    private void showAxolotlConnectWebApp() {
         if (isFinishing() || isDestroyed()) return;
-        if (trgConnectWebDialog != null && trgConnectWebDialog.isShowing()) return;
+        if (axolotlConnectWebDialog != null && axolotlConnectWebDialog.isShowing()) return;
         final Dialog dialog = new Dialog(this);
         WebView web = new WebView(this);
         WebSettings settings = web.getSettings();
@@ -2955,43 +2955,43 @@ public final class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        web.addJavascriptInterface(new TrgConnectWebBridge(dialog), "TRG");
+        web.addJavascriptInterface(new AxolotlConnectWebBridge(dialog), "Axolotl");
         web.setWebViewClient(new android.webkit.WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 android.net.Uri uri = android.net.Uri.parse(url);
-                return !"https".equalsIgnoreCase(uri.getScheme()) || !"trg-connect-relay.trgconnectstudio.workers.dev".equalsIgnoreCase(uri.getHost());
+                return !"https".equalsIgnoreCase(uri.getScheme()) || !"axolotl-connect-relay.axolotlconnectstudio.workers.dev".equalsIgnoreCase(uri.getHost());
             }
         });
-        web.loadUrl(TrgConnectClient.BASE + "/app");
+        web.loadUrl(AxolotlConnectClient.BASE + "/app");
         dialog.setContentView(web);
-        dialog.setOnDismissListener(d -> { if (trgConnectWebDialog == dialog) trgConnectWebDialog = null; web.stopLoading(); web.removeJavascriptInterface("TRG"); web.destroy(); });
-        trgConnectWebDialog = dialog; dialog.show();
+        dialog.setOnDismissListener(d -> { if (axolotlConnectWebDialog == dialog) axolotlConnectWebDialog = null; web.stopLoading(); web.removeJavascriptInterface("Axolotl"); web.destroy(); });
+        axolotlConnectWebDialog = dialog; dialog.show();
         if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1, -1);
     }
-    private final class TrgConnectWebBridge {
+    private final class AxolotlConnectWebBridge {
         private final Dialog dialog;
-        TrgConnectWebBridge(Dialog dialog) { this.dialog = dialog; }
-        @android.webkit.JavascriptInterface public String getToken() { return trgConnectToken(); }
-        @android.webkit.JavascriptInterface public String getUsername() { return getPreferences(MODE_PRIVATE).getString("trg_connect_username", ""); }
+        AxolotlConnectWebBridge(Dialog dialog) { this.dialog = dialog; }
+        @android.webkit.JavascriptInterface public String getToken() { return axolotlConnectToken(); }
+        @android.webkit.JavascriptInterface public String getUsername() { return getPreferences(MODE_PRIVATE).getString("axolotl_connect_username", ""); }
         @android.webkit.JavascriptInterface public void saveSession(String token, String username, String accountId, boolean admin) {
             if (token == null || token.isEmpty()) return;
-            getPreferences(MODE_PRIVATE).edit().putString("trg_connect_token", token).putString("trg_connect_username", username == null ? "User" : username).putString("trg_connect_account_id", accountId == null ? "" : accountId).putBoolean("trg_connect_is_admin", admin).putBoolean("trg_connect_identity_checked", true).apply();
-            runOnUiThread(() -> { status.setText("Phexora Connect · Signed in as " + (username == null ? "User" : username)); trgConnectCheckInvitations(); });
+            getPreferences(MODE_PRIVATE).edit().putString("axolotl_connect_token", token).putString("axolotl_connect_username", username == null ? "User" : username).putString("axolotl_connect_account_id", accountId == null ? "" : accountId).putBoolean("axolotl_connect_is_admin", admin).putBoolean("axolotl_connect_identity_checked", true).apply();
+            runOnUiThread(() -> { status.setText("Phexora Connect · Signed in as " + (username == null ? "User" : username)); axolotlConnectCheckInvitations(); });
         }
         @android.webkit.JavascriptInterface public void logout() {
-            getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_account_id").remove("trg_connect_is_admin").remove("trg_connect_identity_checked").apply();
+            getPreferences(MODE_PRIVATE).edit().remove("axolotl_connect_token").remove("axolotl_connect_username").remove("axolotl_connect_account_id").remove("axolotl_connect_is_admin").remove("axolotl_connect_identity_checked").apply();
         }
         @android.webkit.JavascriptInterface public void joinRoom(String id, String password) {
-            runOnUiThread(() -> { dialog.dismiss(); trgConnectJoin(id, password == null ? "" : password); });
+            runOnUiThread(() -> { dialog.dismiss(); axolotlConnectJoin(id, password == null ? "" : password); });
         }
         @android.webkit.JavascriptInterface public void closeToEditor() { runOnUiThread(dialog::dismiss); }
     }
 
-    private String trgConnectToken() {
-        return getPreferences(MODE_PRIVATE).getString("trg_connect_token", "");
+    private String axolotlConnectToken() {
+        return getPreferences(MODE_PRIVATE).getString("axolotl_connect_token", "");
     }
 
-    private void trgConnectAccount(String user, String pass, boolean register) {
+    private void axolotlConnectAccount(String user, String pass, boolean register) {
         String normalizedUsername = user == null ? "" : user.trim();
         if (!normalizedUsername.matches("[A-Za-z0-9_]{3,20}") || pass == null || pass.length() < 10) {
             Toast.makeText(this, "Username must be 3–20 characters using letters, numbers or underscores, and the password must be at least 10 characters.", Toast.LENGTH_LONG).show();
@@ -3000,14 +3000,14 @@ public final class MainActivity extends Activity {
         status.setText("Phexora Connect · Connecting...");
         new Thread(() -> {
             try {
-                JSONObject data = TrgConnectClient.object("username", user.trim(), "password", pass);
-                if (register) TrgConnectClient.request("POST", "/api/auth/register", data, null);
-                JSONObject result = TrgConnectClient.request("POST", "/api/auth/login", data, null);
+                JSONObject data = AxolotlConnectClient.object("username", user.trim(), "password", pass);
+                if (register) AxolotlConnectClient.request("POST", "/api/auth/register", data, null);
+                JSONObject result = AxolotlConnectClient.request("POST", "/api/auth/login", data, null);
                 if (result.optBoolean("twoFactorRequired")) {
-                    runOnUiThread(() -> trgConnectPromptTwoFactor(user.trim(), pass));
+                    runOnUiThread(() -> axolotlConnectPromptTwoFactor(user.trim(), pass));
                     return;
                 }
-                trgConnectFinishLogin(result, user.trim());
+                axolotlConnectFinishLogin(result, user.trim());
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     status.setText("Phexora Connect · Account error");
@@ -3017,24 +3017,24 @@ public final class MainActivity extends Activity {
         }).start();
     }
 
-    private void trgConnectPromptTwoFactor(String user, String pass) {
-        EditText code = trgConnectInput("6-digit authenticator code");
+    private void axolotlConnectPromptTwoFactor(String user, String pass) {
+        EditText code = axolotlConnectInput("6-digit authenticator code");
         code.setInputType(InputType.TYPE_CLASS_NUMBER);
         new AlertDialog.Builder(this).setTitle("TWO-FACTOR VERIFICATION")
             .setMessage("Enter the current code from your authenticator app.")
             .setView(code).setPositiveButton("VERIFY", (d,w) -> new Thread(() -> {
                 try {
-                    JSONObject data = TrgConnectClient.object("username", user, "password", pass, "totp", code.getText().toString().trim());
-                    JSONObject result = TrgConnectClient.request("POST", "/api/auth/login", data, null);
+                    JSONObject data = AxolotlConnectClient.object("username", user, "password", pass, "totp", code.getText().toString().trim());
+                    JSONObject result = AxolotlConnectClient.request("POST", "/api/auth/login", data, null);
                     if (result.optBoolean("twoFactorRequired")) throw new Exception("The authenticator code was incorrect.");
-                    trgConnectFinishLogin(result, user);
+                    axolotlConnectFinishLogin(result, user);
                 } catch (Exception e) {
                     runOnUiThread(() -> Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show());
                 }
             }).start()).setNegativeButton("CANCEL", null).show();
     }
 
-    private void trgConnectFinishLogin(JSONObject result, String fallbackUser) {
+    private void axolotlConnectFinishLogin(JSONObject result, String fallbackUser) {
         String token = result.optString("token", "");
         String username = result.optString("username", fallbackUser);
         if (token.isEmpty()) {
@@ -3044,54 +3044,54 @@ public final class MainActivity extends Activity {
         boolean admin = result.optBoolean("admin");
         try {
             if ("samuel".equalsIgnoreCase(username)) {
-                try { TrgConnectClient.request("POST", "/api/admin/bootstrap", new JSONObject(), token); } catch (Exception ignored) {}
+                try { AxolotlConnectClient.request("POST", "/api/admin/bootstrap", new JSONObject(), token); } catch (Exception ignored) {}
             }
-            JSONObject identity = TrgConnectClient.request("GET", "/api/auth/identity", null, token);
+            JSONObject identity = AxolotlConnectClient.request("GET", "/api/auth/identity", null, token);
             admin = identity.optBoolean("admin", admin);
         } catch (Exception ignored) {}
-        getPreferences(MODE_PRIVATE).edit().putString("trg_connect_token", token)
-            .putString("trg_connect_username", username).putString("trg_connect_account_id", result.optString("accountId","")).putBoolean("trg_connect_is_admin", admin).putBoolean("trg_connect_identity_checked", true).putInt("trg_connect_admin_ui_version", 3).apply();
+        getPreferences(MODE_PRIVATE).edit().putString("axolotl_connect_token", token)
+            .putString("axolotl_connect_username", username).putString("axolotl_connect_account_id", result.optString("accountId","")).putBoolean("axolotl_connect_is_admin", admin).putBoolean("axolotl_connect_identity_checked", true).putInt("axolotl_connect_admin_ui_version", 3).apply();
         final boolean finalAdmin = admin;
         runOnUiThread(() -> {
             status.setText("Phexora Connect · Signed in as " + username);
-            showTrgConnectRooms();
-            trgConnectCheckInvitations();
-            trgConnectHandler.removeCallbacks(trgConnectInvitePoll);
-            trgConnectHandler.postDelayed(trgConnectInvitePoll, 25000);
+            showAxolotlConnectRooms();
+            axolotlConnectCheckInvitations();
+            axolotlConnectHandler.removeCallbacks(axolotlConnectInvitePoll);
+            axolotlConnectHandler.postDelayed(axolotlConnectInvitePoll, 25000);
         });
     }
 
-    private void trgConnectSyncIdentityAndShow() {
+    private void axolotlConnectSyncIdentityAndShow() {
         android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
-        if (prefs.getBoolean("trg_connect_identity_checking", false)) return;
-        prefs.edit().putBoolean("trg_connect_identity_checking", true).apply();
+        if (prefs.getBoolean("axolotl_connect_identity_checking", false)) return;
+        prefs.edit().putBoolean("axolotl_connect_identity_checking", true).apply();
         new Thread(() -> {
-            String token = trgConnectToken();
-            String username = prefs.getString("trg_connect_username", "");
+            String token = axolotlConnectToken();
+            String username = prefs.getString("axolotl_connect_username", "");
             boolean admin = false;
             boolean verified = false;
             try {
                 if ("samuel".equalsIgnoreCase(username)) {
-                    try { TrgConnectClient.request("POST", "/api/admin/bootstrap", new JSONObject(), token); } catch (Exception ignored) {}
+                    try { AxolotlConnectClient.request("POST", "/api/admin/bootstrap", new JSONObject(), token); } catch (Exception ignored) {}
                 }
-                JSONObject identity = TrgConnectClient.request("GET", "/api/auth/identity", null, token);
+                JSONObject identity = AxolotlConnectClient.request("GET", "/api/auth/identity", null, token);
                 admin = identity.optBoolean("admin");
-                prefs.edit().putString("trg_connect_account_id",identity.optString("accountId","")).putString("trg_connect_username",identity.optString("username",username)).apply();
+                prefs.edit().putString("axolotl_connect_account_id",identity.optString("accountId","")).putString("axolotl_connect_username",identity.optString("username",username)).apply();
                 verified = true;
             } catch (Exception ignored) {}
-            prefs.edit().putBoolean("trg_connect_is_admin", admin)
-                .putBoolean("trg_connect_identity_checked", verified)
-                .putInt("trg_connect_admin_ui_version", verified ? 3 : prefs.getInt("trg_connect_admin_ui_version", 0))
-                .putBoolean("trg_connect_identity_checking", false).apply();
+            prefs.edit().putBoolean("axolotl_connect_is_admin", admin)
+                .putBoolean("axolotl_connect_identity_checked", verified)
+                .putInt("axolotl_connect_admin_ui_version", verified ? 3 : prefs.getInt("axolotl_connect_admin_ui_version", 0))
+                .putBoolean("axolotl_connect_identity_checking", false).apply();
             final boolean identityVerified = verified;
             runOnUiThread(() -> {
-                if (identityVerified) showTrgConnectRooms();
+                if (identityVerified) showAxolotlConnectRooms();
                 else Toast.makeText(this, "Couldn't verify your Phexora Connect account. Check your connection and try again.", Toast.LENGTH_LONG).show();
             });
         }).start();
     }
 
-    private EditText trgConnectInput(String hint) {
+    private EditText axolotlConnectInput(String hint) {
         EditText input = new EditText(this);
         input.setSingleLine(true);
         input.setTextColor(Color.rgb(245,239,255));
@@ -3105,7 +3105,7 @@ public final class MainActivity extends Activity {
         return input;
     }
 
-    private TextView trgConnectUiButton(String label, Runnable action) {
+    private TextView axolotlConnectUiButton(String label, Runnable action) {
         TextView button = new TextView(this);
         button.setText(label);
         button.setTextColor(Color.WHITE);
@@ -3123,50 +3123,50 @@ public final class MainActivity extends Activity {
         return button;
     }
 
-    private void showTrgConnectRooms() { showTrgConnectWebApp(); }
-    private void trgConnectRenderConnectMenu(JSONObject remoteConfig) {
+    private void showAxolotlConnectRooms() { showAxolotlConnectWebApp(); }
+    private void axolotlConnectRenderConnectMenu(JSONObject remoteConfig) {
         final Dialog screen=new Dialog(this);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(18),dp(20),dp(18),dp(16));page.setBackgroundColor(Color.rgb(15,11,26));
         TextView title=new TextView(this);title.setText("PHEXORA CONNECT");title.setTextColor(Color.WHITE);title.setTextSize(24);title.setTypeface(fixedUiFontBold);page.addView(title);
-        android.content.SharedPreferences prefs=getPreferences(MODE_PRIVATE);String user=prefs.getString("trg_connect_username","User"),accountId=prefs.getString("trg_connect_account_id","");
-        boolean admin=prefs.getBoolean("trg_connect_is_admin",false);TextView account=new TextView(this);account.setText("Signed in as "+user+(accountId.isEmpty()?"":"  ·  ID "+accountId)+(admin?"   🛡 ADMIN":""));account.setTextColor(Color.rgb(180,165,205));account.setPadding(0,dp(5),0,dp(14));page.addView(account);
+        android.content.SharedPreferences prefs=getPreferences(MODE_PRIVATE);String user=prefs.getString("axolotl_connect_username","User"),accountId=prefs.getString("axolotl_connect_account_id","");
+        boolean admin=prefs.getBoolean("axolotl_connect_is_admin",false);TextView account=new TextView(this);account.setText("Signed in as "+user+(accountId.isEmpty()?"":"  ·  ID "+accountId)+(admin?"   🛡 ADMIN":""));account.setTextColor(Color.rgb(180,165,205));account.setPadding(0,dp(5),0,dp(14));page.addView(account);
         TextView roomActivity=new TextView(this);roomActivity.setText("ROOM ACTIVITY  ·  Loading player counts…");roomActivity.setTextColor(Color.rgb(190,174,220));roomActivity.setTextSize(12);roomActivity.setPadding(0,0,0,dp(12));page.addView(roomActivity);
-        new Thread(() -> {try{JSONObject roomResult=TrgConnectClient.request("GET","/api/rooms/list",null,trgConnectToken());JSONArray liveRooms=roomResult.optJSONArray("rooms");int totalPlayers=0,activeRooms=0;if(liveRooms!=null)for(int ri=0;ri<liveRooms.length();ri++){JSONObject liveRoom=liveRooms.optJSONObject(ri);if(liveRoom==null)continue;int count=liveRoom.optInt("participantCount",liveRoom.optInt("onlineCount",liveRoom.optInt("membersOnline",0)));totalPlayers+=Math.max(0,count);if(count>0)activeRooms++;}final String activityText="ROOM ACTIVITY  ·  "+totalPlayers+" PLAYERS ONLINE IN "+activeRooms+" ACTIVE ROOMS";runOnUiThread(() -> roomActivity.setText(activityText));}catch(Exception ignored){runOnUiThread(() -> roomActivity.setText("ROOM ACTIVITY  ·  Player counts unavailable"));}},"trg-connect-room-activity").start();
+        new Thread(() -> {try{JSONObject roomResult=AxolotlConnectClient.request("GET","/api/rooms/list",null,axolotlConnectToken());JSONArray liveRooms=roomResult.optJSONArray("rooms");int totalPlayers=0,activeRooms=0;if(liveRooms!=null)for(int ri=0;ri<liveRooms.length();ri++){JSONObject liveRoom=liveRooms.optJSONObject(ri);if(liveRoom==null)continue;int count=liveRoom.optInt("participantCount",liveRoom.optInt("onlineCount",liveRoom.optInt("membersOnline",0)));totalPlayers+=Math.max(0,count);if(count>0)activeRooms++;}final String activityText="ROOM ACTIVITY  ·  "+totalPlayers+" PLAYERS ONLINE IN "+activeRooms+" ACTIVE ROOMS";runOnUiThread(() -> roomActivity.setText(activityText));}catch(Exception ignored){runOnUiThread(() -> roomActivity.setText("ROOM ACTIVITY  ·  Player counts unavailable"));}},"axolotl-connect-room-activity").start();
         if(remoteConfig!=null&&!remoteConfig.optString("announcement","").isEmpty()){TextView note=new TextView(this);note.setText(remoteConfig.optString("announcement"));note.setTextColor(Color.rgb(224,205,255));note.setPadding(dp(10),dp(9),dp(10),dp(9));note.setBackgroundColor(Color.rgb(42,31,61));page.addView(note);}
         ScrollView scroll=new ScrollView(this);LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.VERTICAL);scroll.addView(actions);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         JSONArray menu=remoteConfig==null?null:remoteConfig.optJSONArray("menu");if(menu==null){menu=new JSONArray();String[][] defaults={{"profile","MY PROFILE"},{"admin","🛡 ADMIN PANEL"},{"friends","FRIENDS · LIST & REQUESTS"},{"messages","MESSAGES · DIRECT & GROUP CHATS"},{"create_room","CREATE ROOM"},{"rooms","ROOMS · BROWSE AVAILABLE ROOMS"},{"join_room","JOIN ROOM BY ID"},{"project_files","PROJECT FILES"},{"manage_account","MANAGE ACCOUNT"},{"leave_room","LEAVE CURRENT ROOM"},{"logout","LOG OUT"}};for(String[] entry:defaults){JSONObject item=new JSONObject();try{item.put("id",entry[0]);item.put("label",entry[1]);item.put("enabled",true);menu.put(item);}catch(Exception ignored){}}}
         for(int i=0;i<menu.length();i++){JSONObject item=menu.optJSONObject(i);if(item==null||!item.optBoolean("enabled",true))continue;String id=item.optString("id"),label=item.optString("label",id.toUpperCase());if("admin".equals(id)&&!admin&&!"samuel".equalsIgnoreCase(user))continue;Runnable action;
-            switch(id){case "profile":action=this::trgConnectShowProfile;break;case "admin":action=this::trgConnectOpenAdminPanel;break;case "friends":action=this::trgConnectShowFriends;break;case "messages":action=this::trgConnectShowChats;break;case "create_room":action=this::trgConnectCreateRoomScreen;break;case "rooms":action=this::trgConnectShowMyRooms;break;case "join_room":action=this::trgConnectJoinRoomScreen;break;case "project_files":action=this::showTrgConnectProjectFiles;break;case "manage_account":action=this::trgConnectManageAccount;break;case "leave_room":action=this::trgConnectLeaveRoom;break;case "logout":action=()->{trgConnectLeaveRoom();prefs.edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_account_id").remove("trg_connect_is_admin").remove("trg_connect_identity_checked").remove("trg_connect_identity_checking").apply();screen.dismiss();showTrgConnectDialog();};break;default:continue;}
-            actions.addView(trgConnectUiButton(label,action));}
-        actions.addView(trgConnectUiButton("CLOSE",screen::dismiss));screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+            switch(id){case "profile":action=this::axolotlConnectShowProfile;break;case "admin":action=this::axolotlConnectOpenAdminPanel;break;case "friends":action=this::axolotlConnectShowFriends;break;case "messages":action=this::axolotlConnectShowChats;break;case "create_room":action=this::axolotlConnectCreateRoomScreen;break;case "rooms":action=this::axolotlConnectShowMyRooms;break;case "join_room":action=this::axolotlConnectJoinRoomScreen;break;case "project_files":action=this::showAxolotlConnectProjectFiles;break;case "manage_account":action=this::axolotlConnectManageAccount;break;case "leave_room":action=this::axolotlConnectLeaveRoom;break;case "logout":action=()->{axolotlConnectLeaveRoom();prefs.edit().remove("axolotl_connect_token").remove("axolotl_connect_username").remove("axolotl_connect_account_id").remove("axolotl_connect_is_admin").remove("axolotl_connect_identity_checked").remove("axolotl_connect_identity_checking").apply();screen.dismiss();showAxolotlConnectDialog();};break;default:continue;}
+            actions.addView(axolotlConnectUiButton(label,action));}
+        actions.addView(axolotlConnectUiButton("CLOSE",screen::dismiss));screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
     }
-    private void trgConnectOpenAdminPanel() {
-        final String token=trgConnectToken();new Thread(() -> {try{String user=getPreferences(MODE_PRIVATE).getString("trg_connect_username","");if("samuel".equalsIgnoreCase(user))TrgConnectClient.request("POST","/api/admin/bootstrap",new JSONObject(),token);JSONObject identity=TrgConnectClient.request("GET","/api/auth/identity",null,token);if(!identity.optBoolean("admin"))throw new Exception("The server has not granted administrator access to this account yet.");getPreferences(MODE_PRIVATE).edit().putBoolean("trg_connect_is_admin",true).putString("trg_connect_account_id",identity.optString("accountId","")).apply();runOnUiThread(this::trgConnectShowAdmin);}catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}},"trg-connect-admin-check").start();
+    private void axolotlConnectOpenAdminPanel() {
+        final String token=axolotlConnectToken();new Thread(() -> {try{String user=getPreferences(MODE_PRIVATE).getString("axolotl_connect_username","");if("samuel".equalsIgnoreCase(user))AxolotlConnectClient.request("POST","/api/admin/bootstrap",new JSONObject(),token);JSONObject identity=AxolotlConnectClient.request("GET","/api/auth/identity",null,token);if(!identity.optBoolean("admin"))throw new Exception("The server has not granted administrator access to this account yet.");getPreferences(MODE_PRIVATE).edit().putBoolean("axolotl_connect_is_admin",true).putString("axolotl_connect_account_id",identity.optString("accountId","")).apply();runOnUiThread(this::axolotlConnectShowAdmin);}catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}},"axolotl-connect-admin-check").start();
     }
-    private void trgConnectManageAccount() {
+    private void axolotlConnectManageAccount() {
         final Dialog screen=new Dialog(this);
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(20),dp(22),dp(20),dp(18));page.setBackgroundColor(Color.rgb(15,11,26));
         TextView title=new TextView(this);title.setText("MANAGE ACCOUNT");title.setTextColor(Color.WHITE);
         title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
-        TextView username=new TextView(this);username.setText("Username\n"+getPreferences(MODE_PRIVATE).getString("trg_connect_username","User"));
+        TextView username=new TextView(this);username.setText("Username\n"+getPreferences(MODE_PRIVATE).getString("axolotl_connect_username","User"));
         username.setTextColor(Color.WHITE);username.setTextSize(17);username.setPadding(0,dp(18),0,dp(12));page.addView(username);
         TextView state=new TextView(this);state.setText("Account status: signed in\nAuthentication is handled by the Phexora Connect server.");
         state.setTextColor(Color.LTGRAY);state.setPadding(0,0,0,dp(18));page.addView(state);
-        page.addView(trgConnectUiButton("TWO-FACTOR AUTHENTICATION",()->{screen.dismiss();trgConnectManageTwoFactor();}));
-        page.addView(trgConnectUiButton("DELETE ACCOUNT",()->{screen.dismiss();trgConnectStartAccountDeletion();}));
-        page.addView(trgConnectUiButton("LOG OUT",()->{
-            trgConnectLeaveRoom();getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_is_admin").remove("trg_connect_identity_checked").remove("trg_connect_identity_checking").apply();
-            screen.dismiss();showTrgConnectDialog();
+        page.addView(axolotlConnectUiButton("TWO-FACTOR AUTHENTICATION",()->{screen.dismiss();axolotlConnectManageTwoFactor();}));
+        page.addView(axolotlConnectUiButton("DELETE ACCOUNT",()->{screen.dismiss();axolotlConnectStartAccountDeletion();}));
+        page.addView(axolotlConnectUiButton("LOG OUT",()->{
+            axolotlConnectLeaveRoom();getPreferences(MODE_PRIVATE).edit().remove("axolotl_connect_token").remove("axolotl_connect_username").remove("axolotl_connect_is_admin").remove("axolotl_connect_identity_checked").remove("axolotl_connect_identity_checking").apply();
+            screen.dismiss();showAxolotlConnectDialog();
         }));
-        page.addView(trgConnectUiButton("BACK TO CONNECT",screen::dismiss));
+        page.addView(axolotlConnectUiButton("BACK TO CONNECT",screen::dismiss));
         screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
     }
 
-    private void trgConnectShowProfile() {
-        final String token = trgConnectToken();
+    private void axolotlConnectShowProfile() {
+        final String token = axolotlConnectToken();
         new Thread(() -> {
             try {
-                JSONObject result = TrgConnectClient.request("GET", "/api/profile/me", null, token);
+                JSONObject result = AxolotlConnectClient.request("GET", "/api/profile/me", null, token);
                 JSONObject profile = result.optJSONObject("profile");
                 runOnUiThread(() -> {
                     final Dialog screen = new Dialog(this);
@@ -3175,20 +3175,20 @@ public final class MainActivity extends Activity {
                     TextView title = new TextView(this); title.setText("MY PROFILE"); title.setTextColor(Color.WHITE);
                     title.setTextSize(22); title.setTypeface(fixedUiFontBold); page.addView(title);
                     TextView accountId = new TextView(this); accountId.setText("ACCOUNT ID  ·  "+profile.optString("accountId","Assigning ID...")); accountId.setTextColor(Color.rgb(190,160,255)); accountId.setPadding(0,dp(5),0,dp(12)); page.addView(accountId);
-                    EditText display = trgConnectInput("Display name"); display.setText(profile.optString("displayName","")); page.addView(display);
-                    EditText bio = trgConnectInput("About me (240 characters)"); bio.setSingleLine(false); bio.setMinLines(3); bio.setText(profile.optString("bio","")); page.addView(bio);
-                    EditText email = trgConnectInput("Private email address"); email.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS); email.setText(profile.optString("email","")); page.addView(email);
-                    EditText avatar = trgConnectInput("Profile image HTTPS URL (optional)"); avatar.setText(profile.optString("avatarUrl","")); page.addView(avatar);
+                    EditText display = axolotlConnectInput("Display name"); display.setText(profile.optString("displayName","")); page.addView(display);
+                    EditText bio = axolotlConnectInput("About me (240 characters)"); bio.setSingleLine(false); bio.setMinLines(3); bio.setText(profile.optString("bio","")); page.addView(bio);
+                    EditText email = axolotlConnectInput("Private email address"); email.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS); email.setText(profile.optString("email","")); page.addView(email);
+                    EditText avatar = axolotlConnectInput("Profile image HTTPS URL (optional)"); avatar.setText(profile.optString("avatarUrl","")); page.addView(avatar);
                     TextView note = new TextView(this); note.setText("Your email address is private and is not shown on public profiles. Profile images must be hosted at an HTTPS URL."); note.setTextColor(Color.LTGRAY); note.setPadding(0,dp(8),0,dp(12)); page.addView(note);
-                    page.addView(trgConnectUiButton("SAVE PROFILE", () -> new Thread(() -> {
+                    page.addView(axolotlConnectUiButton("SAVE PROFILE", () -> new Thread(() -> {
                         try {
                             JSONObject data = new JSONObject(); data.put("displayName",display.getText().toString()); data.put("bio",bio.getText().toString());
                             data.put("email",email.getText().toString()); data.put("avatarUrl",avatar.getText().toString());
-                            TrgConnectClient.request("POST","/api/profile/update",data,token);
+                            AxolotlConnectClient.request("POST","/api/profile/update",data,token);
                             runOnUiThread(() -> { Toast.makeText(this,"Profile saved.",Toast.LENGTH_SHORT).show(); screen.dismiss(); });
                         } catch(Exception e) { runOnUiThread(() -> Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show()); }
                     }).start()));
-                    page.addView(trgConnectUiButton("CLOSE",screen::dismiss));
+                    page.addView(axolotlConnectUiButton("CLOSE",screen::dismiss));
                     ScrollView scroll = new ScrollView(this);
                     scroll.setFillViewport(true);
                     scroll.setBackgroundColor(Color.rgb(15,11,26));
@@ -3206,10 +3206,10 @@ public final class MainActivity extends Activity {
         }).start();
     }
 
-    private void trgConnectViewPublicProfile(String username) {
+    private void axolotlConnectViewPublicProfile(String username) {
         new Thread(() -> {
             try {
-                JSONObject result=TrgConnectClient.request("GET","/api/profile/view?username="+android.net.Uri.encode(username),null,trgConnectToken());
+                JSONObject result=AxolotlConnectClient.request("GET","/api/profile/view?username="+android.net.Uri.encode(username),null,axolotlConnectToken());
                 JSONObject profile=result.optJSONObject("profile");
                 runOnUiThread(() -> {
                     if(profile==null){Toast.makeText(this,"Profile not found.",Toast.LENGTH_LONG).show();return;}
@@ -3227,18 +3227,18 @@ public final class MainActivity extends Activity {
                         TextView avatar=new TextView(this);avatar.setText("Profile image: "+profile.optString("avatarUrl"));
                         avatar.setTextColor(Color.rgb(190,160,255));page.addView(avatar);
                     }
-                    page.addView(trgConnectUiButton("CLOSE",screen::dismiss));
+                    page.addView(axolotlConnectUiButton("CLOSE",screen::dismiss));
                     screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
                 });
             }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
         }).start();
     }
 
-    private void trgConnectShowAdmin() {
-        final String token = trgConnectToken();
+    private void axolotlConnectShowAdmin() {
+        final String token = axolotlConnectToken();
         new Thread(() -> {
             try {
-                JSONObject result = TrgConnectClient.request("GET","/api/admin/users",null,token);
+                JSONObject result = AxolotlConnectClient.request("GET","/api/admin/users",null,token);
                 org.json.JSONArray users = result.optJSONArray("users");
                 runOnUiThread(() -> {
                     final Dialog screen = new Dialog(this);
@@ -3259,61 +3259,61 @@ public final class MainActivity extends Activity {
                         details.setText(name+"  ·  "+item.optString("accountId","ID pending")+(role.equals("admin")?"  🛡 ADMIN":"")+"\nCreated: "+date+"\nStatus: "+status+(item.optString("bio").isEmpty()?"":"\n"+item.optString("bio")));
                         details.setTextColor(Color.WHITE); row.addView(details);
                         if(!"samuel".equalsIgnoreCase(name)) {
-                            row.addView(trgConnectUiButton("RENAME ACCOUNT",()->trgConnectAdminRenameAccount(name,screen)));
-                            row.addView(trgConnectUiButton("TEMPORARY BAN",()->trgConnectAdminTempBan(name,screen)));
-                            row.addView(trgConnectUiButton(banned?"UNBAN ACCOUNT":"PERMANENT BAN",()->new AlertDialog.Builder(this)
+                            row.addView(axolotlConnectUiButton("RENAME ACCOUNT",()->axolotlConnectAdminRenameAccount(name,screen)));
+                            row.addView(axolotlConnectUiButton("TEMPORARY BAN",()->axolotlConnectAdminTempBan(name,screen)));
+                            row.addView(axolotlConnectUiButton(banned?"UNBAN ACCOUNT":"PERMANENT BAN",()->new AlertDialog.Builder(this)
                                 .setTitle(banned?"Unban "+name+"?":"Permanently ban "+name+"?")
                                 .setMessage(banned?"This account will be able to sign in again.":"This permanently blocks sign-in and revokes active room access.")
                                 .setNegativeButton("CANCEL",null).setPositiveButton("CONFIRM",(d,w)->new Thread(()->{
-                                    try { TrgConnectClient.request("POST",banned?"/api/admin/unban":"/api/admin/ban",TrgConnectClient.object("username",name),token);
-                                        runOnUiThread(()->{screen.dismiss();trgConnectShowAdmin();});
+                                    try { AxolotlConnectClient.request("POST",banned?"/api/admin/unban":"/api/admin/ban",AxolotlConnectClient.object("username",name),token);
+                                        runOnUiThread(()->{screen.dismiss();axolotlConnectShowAdmin();});
                                     } catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
                                 }).start()).show()));
                         }
                         LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(8);list.addView(row,rp);
                     }
                     scroll.addView(list); page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-                    page.addView(trgConnectUiButton("ROOM MANAGEMENT",()->{screen.dismiss();trgConnectAdminRooms();}));
-                    page.addView(trgConnectUiButton("REMOTE CONNECT UI SETTINGS",()->{screen.dismiss();trgConnectEditRemoteUi();}));
-                    page.addView(trgConnectUiButton("CLOSE",screen::dismiss));
+                    page.addView(axolotlConnectUiButton("ROOM MANAGEMENT",()->{screen.dismiss();axolotlConnectAdminRooms();}));
+                    page.addView(axolotlConnectUiButton("REMOTE CONNECT UI SETTINGS",()->{screen.dismiss();axolotlConnectEditRemoteUi();}));
+                    page.addView(axolotlConnectUiButton("CLOSE",screen::dismiss));
                     screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
                 });
             } catch(Exception e) { runOnUiThread(() -> Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show()); }
         }).start();
     }
 
-    private void trgConnectAdminRenameAccount(String username,Dialog parent) {
-        EditText input=trgConnectInput("New username (3–20 characters)");
+    private void axolotlConnectAdminRenameAccount(String username,Dialog parent) {
+        EditText input=axolotlConnectInput("New username (3–20 characters)");
         input.setText(username);
         new AlertDialog.Builder(this).setTitle("RENAME ACCOUNT")
             .setMessage("The account ID and stored data stay the same. The user will sign in with the new username next time.")
             .setView(input).setNegativeButton("CANCEL",null).setPositiveButton("RENAME",(d,w)->{
                 String next=input.getText().toString().trim();
                 new Thread(()->{try{
-                    TrgConnectClient.request("POST","/api/admin/rename-account",TrgConnectClient.object("username",username,"newUsername",next),trgConnectToken());
-                    runOnUiThread(()->{parent.dismiss();Toast.makeText(this,"Account renamed to "+next+".",Toast.LENGTH_LONG).show();trgConnectShowAdmin();});
+                    AxolotlConnectClient.request("POST","/api/admin/rename-account",AxolotlConnectClient.object("username",username,"newUsername",next),axolotlConnectToken());
+                    runOnUiThread(()->{parent.dismiss();Toast.makeText(this,"Account renamed to "+next+".",Toast.LENGTH_LONG).show();axolotlConnectShowAdmin();});
                 }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
             }).show();
     }
 
-    private void trgConnectAdminTempBan(String username,Dialog parent) {
-        EditText input=trgConnectInput("Duration in hours (1–8760)");
+    private void axolotlConnectAdminTempBan(String username,Dialog parent) {
+        EditText input=axolotlConnectInput("Duration in hours (1–8760)");
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
         new AlertDialog.Builder(this).setTitle("TEMPORARY BAN · "+username)
             .setMessage("The account will be blocked until the selected duration expires. Active sessions and room access are revoked.")
             .setView(input).setNegativeButton("CANCEL",null).setPositiveButton("APPLY",(d,w)->{
                 String hours=input.getText().toString().trim();
                 new Thread(()->{try{
-                    TrgConnectClient.request("POST","/api/admin/temp-ban",TrgConnectClient.object("username",username,"hours",hours),trgConnectToken());
-                    runOnUiThread(()->{parent.dismiss();Toast.makeText(this,"Temporary ban applied to "+username+".",Toast.LENGTH_LONG).show();trgConnectShowAdmin();});
+                    AxolotlConnectClient.request("POST","/api/admin/temp-ban",AxolotlConnectClient.object("username",username,"hours",hours),axolotlConnectToken());
+                    runOnUiThread(()->{parent.dismiss();Toast.makeText(this,"Temporary ban applied to "+username+".",Toast.LENGTH_LONG).show();axolotlConnectShowAdmin();});
                 }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
             }).show();
     }
 
-    private void trgConnectAdminRooms() {
-        final String token=trgConnectToken();
+    private void axolotlConnectAdminRooms() {
+        final String token=axolotlConnectToken();
         new Thread(()->{try{
-            JSONObject result=TrgConnectClient.request("GET","/api/admin/rooms",null,token);
+            JSONObject result=AxolotlConnectClient.request("GET","/api/admin/rooms",null,token);
             JSONArray rooms=result.optJSONArray("rooms");
             runOnUiThread(()->{
                 Dialog screen=new Dialog(this);
@@ -3324,31 +3324,31 @@ public final class MainActivity extends Activity {
                 ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
                 for(int i=0;rooms!=null&&i<rooms.length();i++){
                     JSONObject room=rooms.optJSONObject(i);if(room==null)continue;
-                    String id=room.optString("id"),name=room.optString("name","TRG Room"),owner=room.optString("owner","Unknown");
+                    String id=room.optString("id"),name=room.optString("name","Axolotl Room"),owner=room.optString("owner","Unknown");
                     LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);
                     row.setPadding(dp(10),dp(10),dp(10),dp(10));row.setBackgroundColor(Color.rgb(35,27,49));
                     TextView details=new TextView(this);details.setText(name+"\n"+id+"  ·  "+room.optString("visibility","private").toUpperCase(Locale.ROOT)+"\nOwner: "+owner);
                     details.setTextColor(Color.WHITE);row.addView(details);
-                    row.addView(trgConnectUiButton("RENAME ROOM",()->trgConnectAdminRenameRoom(id,name,screen)));
+                    row.addView(axolotlConnectUiButton("RENAME ROOM",()->axolotlConnectAdminRenameRoom(id,name,screen)));
                     final TextView[] deleteButtonRef=new TextView[1];
-                    deleteButtonRef[0]=trgConnectUiButton("DELETE ROOM",()->{
+                    deleteButtonRef[0]=axolotlConnectUiButton("DELETE ROOM",()->{
                         row.removeAllViews();
                         TextView confirmText=new TextView(this);
                         confirmText.setText("DELETE "+name+"?\\nThis permanently removes the room and its shared project.");
                         confirmText.setTextColor(Color.WHITE);
                         confirmText.setPadding(dp(6),dp(8),dp(6),dp(12));
                         row.addView(confirmText);
-                        row.addView(trgConnectUiButton("CONFIRM DELETE",()->{
+                        row.addView(axolotlConnectUiButton("CONFIRM DELETE",()->{
                             deleteButtonRef[0].setEnabled(false);
                             new Thread(()->{try{
-                                JSONObject deletion=TrgConnectClient.request("POST","/api/admin/room/delete",TrgConnectClient.object("id",id),token);
+                                JSONObject deletion=AxolotlConnectClient.request("POST","/api/admin/room/delete",AxolotlConnectClient.object("id",id),token);
                                 if(!deletion.optBoolean("deleted"))throw new IllegalStateException(deletion.optString("error","Server did not confirm room deletion."));
-                                runOnUiThread(()->{screen.dismiss();Toast.makeText(this,"Room "+id+" deleted.",Toast.LENGTH_LONG).show();trgConnectAdminRooms();});
-                            }catch(Exception e){runOnUiThread(()->{deleteButtonRef[0].setEnabled(true);Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();});}},"trg-connect-delete-room").start();
+                                runOnUiThread(()->{screen.dismiss();Toast.makeText(this,"Room "+id+" deleted.",Toast.LENGTH_LONG).show();axolotlConnectAdminRooms();});
+                            }catch(Exception e){runOnUiThread(()->{deleteButtonRef[0].setEnabled(true);Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();});}},"axolotl-connect-delete-room").start();
                         }));
-                        row.addView(trgConnectUiButton("CANCEL",()->{
+                        row.addView(axolotlConnectUiButton("CANCEL",()->{
                             row.removeAllViews();row.addView(details);
-                            row.addView(trgConnectUiButton("RENAME ROOM",()->trgConnectAdminRenameRoom(id,name,screen)));
+                            row.addView(axolotlConnectUiButton("RENAME ROOM",()->axolotlConnectAdminRenameRoom(id,name,screen)));
                             row.addView(deleteButtonRef[0]);
                         }));
                     });
@@ -3357,61 +3357,61 @@ public final class MainActivity extends Activity {
                 }
                 if(rooms==null||rooms.length()==0){TextView empty=new TextView(this);empty.setText("No rooms are registered.");empty.setTextColor(Color.LTGRAY);list.addView(empty);}
                 scroll.addView(list);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-                page.addView(trgConnectUiButton("REFRESH",()->{screen.dismiss();trgConnectAdminRooms();}));
-                page.addView(trgConnectUiButton("BACK TO ADMIN",()->{screen.dismiss();trgConnectShowAdmin();}));
+                page.addView(axolotlConnectUiButton("REFRESH",()->{screen.dismiss();axolotlConnectAdminRooms();}));
+                page.addView(axolotlConnectUiButton("BACK TO ADMIN",()->{screen.dismiss();axolotlConnectShowAdmin();}));
                 screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
             });
         }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
 
-    private void trgConnectAdminRenameRoom(String id,String oldName,Dialog parent) {
-        EditText input=trgConnectInput("New room name (1–48 characters)");input.setText(oldName);
+    private void axolotlConnectAdminRenameRoom(String id,String oldName,Dialog parent) {
+        EditText input=axolotlConnectInput("New room name (1–48 characters)");input.setText(oldName);
         new AlertDialog.Builder(this).setTitle("RENAME ROOM").setView(input)
             .setNegativeButton("CANCEL",null).setPositiveButton("SAVE",(d,w)->{
                 String name=input.getText().toString().trim();
                 new Thread(()->{try{
-                    TrgConnectClient.request("POST","/api/admin/room/rename",TrgConnectClient.object("id",id,"name",name),trgConnectToken());
-                    runOnUiThread(()->{parent.dismiss();Toast.makeText(this,"Room renamed.",Toast.LENGTH_SHORT).show();trgConnectAdminRooms();});
+                    AxolotlConnectClient.request("POST","/api/admin/room/rename",AxolotlConnectClient.object("id",id,"name",name),axolotlConnectToken());
+                    runOnUiThread(()->{parent.dismiss();Toast.makeText(this,"Room renamed.",Toast.LENGTH_SHORT).show();axolotlConnectAdminRooms();});
                 }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
             }).show();
     }
 
-    private void trgConnectEditRemoteUi() {
-        final String token=trgConnectToken();new Thread(() -> {try{JSONObject config=TrgConnectClient.request("GET","/api/connect/config",null,token);runOnUiThread(() -> {
-            EditText input=trgConnectInput("Remote UI configuration JSON");input.setSingleLine(false);input.setMinLines(12);input.setGravity(Gravity.TOP|Gravity.START);input.setText(config.toString());
-            new AlertDialog.Builder(this).setTitle("REMOTE CONNECT UI").setMessage("Edit the server-delivered menu. Only built-in action IDs are accepted; downloaded code is never executed.").setView(input).setNegativeButton("CANCEL",null).setPositiveButton("PUBLISH",(d,w)->new Thread(() -> {try{JSONObject next=new JSONObject(input.getText().toString());JSONObject payload=new JSONObject();payload.put("config",next);JSONObject result=TrgConnectClient.request("POST","/api/admin/connect-config",payload,token);JSONObject saved=result.optJSONObject("config");runOnUiThread(()->Toast.makeText(this,"Remote UI published · version "+(saved==null?"?":saved.optInt("version")),Toast.LENGTH_LONG).show());}catch(Exception ex){runOnUiThread(()->Toast.makeText(this,ex.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show();});}catch(Exception ex){runOnUiThread(()->Toast.makeText(this,ex.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+    private void axolotlConnectEditRemoteUi() {
+        final String token=axolotlConnectToken();new Thread(() -> {try{JSONObject config=AxolotlConnectClient.request("GET","/api/connect/config",null,token);runOnUiThread(() -> {
+            EditText input=axolotlConnectInput("Remote UI configuration JSON");input.setSingleLine(false);input.setMinLines(12);input.setGravity(Gravity.TOP|Gravity.START);input.setText(config.toString());
+            new AlertDialog.Builder(this).setTitle("REMOTE CONNECT UI").setMessage("Edit the server-delivered menu. Only built-in action IDs are accepted; downloaded code is never executed.").setView(input).setNegativeButton("CANCEL",null).setPositiveButton("PUBLISH",(d,w)->new Thread(() -> {try{JSONObject next=new JSONObject(input.getText().toString());JSONObject payload=new JSONObject();payload.put("config",next);JSONObject result=AxolotlConnectClient.request("POST","/api/admin/connect-config",payload,token);JSONObject saved=result.optJSONObject("config");runOnUiThread(()->Toast.makeText(this,"Remote UI published · version "+(saved==null?"?":saved.optInt("version")),Toast.LENGTH_LONG).show());}catch(Exception ex){runOnUiThread(()->Toast.makeText(this,ex.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show();});}catch(Exception ex){runOnUiThread(()->Toast.makeText(this,ex.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
 
-    private void trgConnectManageTwoFactor() {
-        final String token=trgConnectToken();
+    private void axolotlConnectManageTwoFactor() {
+        final String token=axolotlConnectToken();
         new Thread(() -> {
             try {
-                JSONObject state=TrgConnectClient.request("GET","/api/profile/me",null,token).optJSONObject("profile");
+                JSONObject state=AxolotlConnectClient.request("GET","/api/profile/me",null,token).optJSONObject("profile");
                 if(state!=null&&state.optBoolean("twoFactorEnabled")) {
                     runOnUiThread(() -> {
                         LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);
-                        EditText password=trgConnectInput("Current password");password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-                        EditText code=trgConnectInput("Current 6-digit authenticator code");code.setInputType(InputType.TYPE_CLASS_NUMBER);
+                        EditText password=axolotlConnectInput("Current password");password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                        EditText code=axolotlConnectInput("Current 6-digit authenticator code");code.setInputType(InputType.TYPE_CLASS_NUMBER);
                         fields.addView(password);fields.addView(code);
                         new AlertDialog.Builder(this).setTitle("DISABLE TWO-FACTOR AUTHENTICATION")
                             .setMessage("Disabling 2FA reduces account security.").setView(fields)
                             .setNegativeButton("CANCEL",null).setPositiveButton("DISABLE",(d,w)->new Thread(()->{
                                 try {JSONObject data=new JSONObject();data.put("password",password.getText().toString());data.put("code",code.getText().toString());
-                                    TrgConnectClient.request("POST","/api/security/2fa/disable",data,token);
+                                    AxolotlConnectClient.request("POST","/api/security/2fa/disable",data,token);
                                     runOnUiThread(()->Toast.makeText(this,"Two-factor authentication disabled.",Toast.LENGTH_LONG).show());
                                 }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
                             }).start()).show();
                     });
                 } else {
-                    JSONObject setup=TrgConnectClient.request("POST","/api/security/2fa/setup",new JSONObject(),token);
+                    JSONObject setup=AxolotlConnectClient.request("POST","/api/security/2fa/setup",new JSONObject(),token);
                     String secret=setup.optString("secret");
                     runOnUiThread(() -> {
                         LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);
                         TextView instruction=new TextView(this);instruction.setText("Add this secret to an authenticator app as a time-based (TOTP) account.\n\n"+secret+"\n\nEmail codes are not enabled yet because Phexora Connect has no verified outbound email domain configured.");instruction.setTextColor(Color.WHITE);instruction.setPadding(0,0,0,dp(12));fields.addView(instruction);
-                        EditText code=trgConnectInput("6-digit authenticator code");code.setInputType(InputType.TYPE_CLASS_NUMBER);fields.addView(code);
+                        EditText code=axolotlConnectInput("6-digit authenticator code");code.setInputType(InputType.TYPE_CLASS_NUMBER);fields.addView(code);
                         new AlertDialog.Builder(this).setTitle("ENABLE TWO-FACTOR AUTHENTICATION").setView(fields)
                             .setNegativeButton("CANCEL",null).setPositiveButton("VERIFY & ENABLE",(d,w)->new Thread(()->{
-                                try {TrgConnectClient.request("POST","/api/security/2fa/verify",TrgConnectClient.object("code",code.getText().toString()),token);
+                                try {AxolotlConnectClient.request("POST","/api/security/2fa/verify",AxolotlConnectClient.object("code",code.getText().toString()),token);
                                     runOnUiThread(()->Toast.makeText(this,"Two-factor authentication enabled. Keep your secret private.",Toast.LENGTH_LONG).show());
                                 }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
                             }).start()).show();
@@ -3421,149 +3421,149 @@ public final class MainActivity extends Activity {
         }).start();
     }
 
-    private void trgConnectCreateRoomScreen() {
+    private void axolotlConnectCreateRoomScreen() {
         final Dialog screen=new Dialog(this);
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(20),dp(22),dp(20),dp(18));page.setBackgroundColor(Color.rgb(15,11,26));
         TextView title=new TextView(this);title.setText("CREATE ROOM");title.setTextColor(Color.WHITE);
         title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
-        EditText name=trgConnectInput("Project room name");page.addView(name);
-        EditText password=trgConnectInput("Optional room password (6+ characters)");password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);page.addView(password);
+        EditText name=axolotlConnectInput("Project room name");page.addView(name);
+        EditText password=axolotlConnectInput("Optional room password (6+ characters)");password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);page.addView(password);
         TextView visibilityLabel=new TextView(this);visibilityLabel.setText("Room visibility");visibilityLabel.setTextColor(Color.LTGRAY);visibilityLabel.setPadding(0,dp(12),0,dp(4));page.addView(visibilityLabel);
         Spinner visibility=new Spinner(this);visibility.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"public","friends","private"}));page.addView(visibility);
         TextView accessHint=new TextView(this);accessHint.setText("Private rooms: add a password, or leave it blank and whitelist the accounts you want to allow. Passwords only apply to private rooms.");accessHint.setTextColor(Color.rgb(180,165,205));accessHint.setTextSize(12);accessHint.setPadding(0,dp(6),0,dp(8));page.addView(accessHint);
-        page.addView(trgConnectUiButton("CREATE",()->{
+        page.addView(axolotlConnectUiButton("CREATE",()->{
             String roomName=name.getText().toString().trim();String mode=String.valueOf(visibility.getSelectedItem()),roomPassword=password.getText().toString();
-            screen.dismiss();trgConnectCreate(roomName,mode,roomPassword);
+            screen.dismiss();axolotlConnectCreate(roomName,mode,roomPassword);
         }));
-        page.addView(trgConnectUiButton("CANCEL",screen::dismiss));
+        page.addView(axolotlConnectUiButton("CANCEL",screen::dismiss));
         screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
     }
 
-    private void trgConnectJoinRoomScreen() {
+    private void axolotlConnectJoinRoomScreen() {
         final Dialog screen=new Dialog(this);
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(20),dp(22),dp(20),dp(18));page.setBackgroundColor(Color.rgb(15,11,26));
         TextView title=new TextView(this);title.setText("JOIN ROOM");title.setTextColor(Color.WHITE);
         title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
-        EditText id=trgConnectInput("8-character room ID");page.addView(id);
-        EditText password=trgConnectInput("Room password (leave blank if none)");password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);page.addView(password);
-        page.addView(trgConnectUiButton("JOIN",()->{String roomId=id.getText().toString().trim(),roomPassword=password.getText().toString();screen.dismiss();trgConnectJoin(roomId,roomPassword);}));
-        page.addView(trgConnectUiButton("CANCEL",screen::dismiss));
+        EditText id=axolotlConnectInput("8-character room ID");page.addView(id);
+        EditText password=axolotlConnectInput("Room password (leave blank if none)");password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);page.addView(password);
+        page.addView(axolotlConnectUiButton("JOIN",()->{String roomId=id.getText().toString().trim(),roomPassword=password.getText().toString();screen.dismiss();axolotlConnectJoin(roomId,roomPassword);}));
+        page.addView(axolotlConnectUiButton("CANCEL",screen::dismiss));
         screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
     }
 
-    private void trgConnectCreate(String name, String visibility, String password) {
-        String token = trgConnectToken();
+    private void axolotlConnectCreate(String name, String visibility, String password) {
+        String token = axolotlConnectToken();
         new Thread(() -> {
             try {
-                JSONObject data = TrgConnectClient.object("name", name.isEmpty() ? "TRG Project" : name, "visibility", visibility, "password", password == null ? "" : password);
-                JSONObject result = TrgConnectClient.request("POST", "/api/rooms", data, token);
+                JSONObject data = AxolotlConnectClient.object("name", name.isEmpty() ? "Axolotl Project" : name, "visibility", visibility, "password", password == null ? "" : password);
+                JSONObject result = AxolotlConnectClient.request("POST", "/api/rooms", data, token);
                 String roomId = result.optString("roomId");
-                getPreferences(MODE_PRIVATE).edit().putString("trg_connect_owner_" + roomId, result.optString("ownerToken")).apply();
-                JSONObject joined = TrgConnectClient.request("POST", "/api/rooms/" + roomId + "/join", new JSONObject(), token);
+                getPreferences(MODE_PRIVATE).edit().putString("axolotl_connect_owner_" + roomId, result.optString("ownerToken")).apply();
+                JSONObject joined = AxolotlConnectClient.request("POST", "/api/rooms/" + roomId + "/join", new JSONObject(), token);
                 runOnUiThread(() -> {
                     Toast.makeText(this, "Room " + roomId + " created. Share this ID with collaborators.", Toast.LENGTH_LONG).show();
-                    trgConnectActivateRoom(roomId, joined);
+                    axolotlConnectActivateRoom(roomId, joined);
                 });
             } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show()); }
         }).start();
     }
 
-    private void trgConnectJoin(String id) { trgConnectJoin(id, ""); }
+    private void axolotlConnectJoin(String id) { axolotlConnectJoin(id, ""); }
 
-    private void trgConnectJoin(String id, String password) {
+    private void axolotlConnectJoin(String id, String password) {
         if (id == null || !id.matches("(?i)[A-HJ-NP-Z2-9]{8}")) {
             Toast.makeText(this, "Enter a valid 8-character room ID.", Toast.LENGTH_LONG).show(); return;
         }
-        String token = trgConnectToken();
+        String token = axolotlConnectToken();
         new Thread(() -> {
             try {
                 JSONObject joinData = new JSONObject(); joinData.put("password", password == null ? "" : password);
-                JSONObject result = TrgConnectClient.request("POST", "/api/rooms/" + id.toUpperCase(Locale.ROOT) + "/join", joinData, token);
-                runOnUiThread(() -> trgConnectActivateRoom(id.toUpperCase(Locale.ROOT), result));
+                JSONObject result = AxolotlConnectClient.request("POST", "/api/rooms/" + id.toUpperCase(Locale.ROOT) + "/join", joinData, token);
+                runOnUiThread(() -> axolotlConnectActivateRoom(id.toUpperCase(Locale.ROOT), result));
             } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show()); }
         }).start();
     }
 
-    private void trgConnectActivateRoom(String roomId, JSONObject joined) {
-        if (trgConnectSocket != null) { trgConnectSocket.close(1000, "Switching rooms"); trgConnectSocket = null; }
-        trgConnectRoomId = roomId;
-        trgConnectSetEditPermission(true);
-        trgConnectParticipantToken = joined.optString("participantToken", "");
-        trgConnectRemoteCursors.clear();
-        trgConnectProject = joined.optJSONObject("project");
-        if (trgConnectProject == null) trgConnectProject = new JSONObject();
-        trgConnectLoadProjectDocument(trgConnectProject);
+    private void axolotlConnectActivateRoom(String roomId, JSONObject joined) {
+        if (axolotlConnectSocket != null) { axolotlConnectSocket.close(1000, "Switching rooms"); axolotlConnectSocket = null; }
+        axolotlConnectRoomId = roomId;
+        axolotlConnectSetEditPermission(true);
+        axolotlConnectParticipantToken = joined.optString("participantToken", "");
+        axolotlConnectRemoteCursors.clear();
+        axolotlConnectProject = joined.optJSONObject("project");
+        if (axolotlConnectProject == null) axolotlConnectProject = new JSONObject();
+        axolotlConnectLoadProjectDocument(axolotlConnectProject);
         status.setText("Phexora Connect · Connecting to " + roomId + "...");
-        trgConnectConnectSocket(roomId, true);
+        axolotlConnectConnectSocket(roomId, true);
     }
 
-    private void trgConnectConnectSocket(String roomId, boolean showConnectedToast) {
-        if (roomId == null || roomId.isEmpty() || !roomId.equals(trgConnectRoomId)
-                || trgConnectParticipantToken.isEmpty() || isFinishing() || isDestroyed()) return;
-        final int generation = ++trgConnectSocketGeneration;
-        trgConnectSocket = TrgConnectClient.connectRoom(roomId, trgConnectParticipantToken, new TrgConnectClient.SocketEvents() {
+    private void axolotlConnectConnectSocket(String roomId, boolean showConnectedToast) {
+        if (roomId == null || roomId.isEmpty() || !roomId.equals(axolotlConnectRoomId)
+                || axolotlConnectParticipantToken.isEmpty() || isFinishing() || isDestroyed()) return;
+        final int generation = ++axolotlConnectSocketGeneration;
+        axolotlConnectSocket = AxolotlConnectClient.connectRoom(roomId, axolotlConnectParticipantToken, new AxolotlConnectClient.SocketEvents() {
             @Override public void onOpen(WebSocket socket) {
                 runOnUiThread(() -> {
-                    if (generation != trgConnectSocketGeneration || !roomId.equals(trgConnectRoomId)) {
+                    if (generation != axolotlConnectSocketGeneration || !roomId.equals(axolotlConnectRoomId)) {
                         socket.close(1000, "Superseded connection");
                         return;
                     }
-                    trgConnectSocket = socket;
-                    if (trgConnectReconnectRunnable != null) {
-                        trgConnectHandler.removeCallbacks(trgConnectReconnectRunnable);
-                        trgConnectReconnectRunnable = null;
+                    axolotlConnectSocket = socket;
+                    if (axolotlConnectReconnectRunnable != null) {
+                        axolotlConnectHandler.removeCallbacks(axolotlConnectReconnectRunnable);
+                        axolotlConnectReconnectRunnable = null;
                     }
                     status.setText("Phexora Connect · Live room " + roomId);
                     // Always send a full current snapshot after reconnect so edits made
                     // while the socket was offline are not silently lost.
-                    trgConnectSendSnapshot();
-                    trgConnectHandler.removeCallbacks(trgConnectPresenceHeartbeat);
-                    trgConnectHandler.postDelayed(trgConnectPresenceHeartbeat,15000);
-                    trgConnectStartProjectPolling(roomId, generation);
-                    scheduleTrgConnectCursor();
+                    axolotlConnectSendSnapshot();
+                    axolotlConnectHandler.removeCallbacks(axolotlConnectPresenceHeartbeat);
+                    axolotlConnectHandler.postDelayed(axolotlConnectPresenceHeartbeat,15000);
+                    axolotlConnectStartProjectPolling(roomId, generation);
+                    scheduleAxolotlConnectCursor();
                     if (showConnectedToast) Toast.makeText(MainActivity.this, "Connected to room " + roomId, Toast.LENGTH_SHORT).show();
                 });
             }
             @Override public void onMessage(String message) {
-                runOnUiThread(() -> { if (generation == trgConnectSocketGeneration && roomId.equals(trgConnectRoomId)) trgConnectHandleMessage(message); });
+                runOnUiThread(() -> { if (generation == axolotlConnectSocketGeneration && roomId.equals(axolotlConnectRoomId)) axolotlConnectHandleMessage(message); });
             }
             @Override public void onClosed(String reason) {
                 runOnUiThread(() -> {
-                    if (generation != trgConnectSocketGeneration || !roomId.equals(trgConnectRoomId)) return;
+                    if (generation != axolotlConnectSocketGeneration || !roomId.equals(axolotlConnectRoomId)) return;
                     status.setText("Phexora Connect · Reconnecting…");
-                    trgConnectScheduleReconnect(roomId);
+                    axolotlConnectScheduleReconnect(roomId);
                 });
             }
             @Override public void onFailure(String message) {
                 runOnUiThread(() -> {
-                    if (generation != trgConnectSocketGeneration || !roomId.equals(trgConnectRoomId)) return;
-                    trgConnectSetEditPermission(false);
+                    if (generation != axolotlConnectSocketGeneration || !roomId.equals(axolotlConnectRoomId)) return;
+                    axolotlConnectSetEditPermission(false);
                     status.setText("Phexora Connect · Reconnecting…");
-                    trgConnectScheduleReconnect(roomId);
+                    axolotlConnectScheduleReconnect(roomId);
                 });
             }
         });
     }
 
-    private void trgConnectScheduleReconnect(String roomId) {
-        if (!roomId.equals(trgConnectRoomId) || trgConnectParticipantToken.isEmpty()
+    private void axolotlConnectScheduleReconnect(String roomId) {
+        if (!roomId.equals(axolotlConnectRoomId) || axolotlConnectParticipantToken.isEmpty()
                 || isFinishing() || isDestroyed()) return;
-        if (trgConnectReconnectRunnable != null) return;
-        trgConnectReconnectRunnable = () -> {
-            trgConnectReconnectRunnable = null;
-            if (roomId.equals(trgConnectRoomId) && !trgConnectParticipantToken.isEmpty()
+        if (axolotlConnectReconnectRunnable != null) return;
+        axolotlConnectReconnectRunnable = () -> {
+            axolotlConnectReconnectRunnable = null;
+            if (roomId.equals(axolotlConnectRoomId) && !axolotlConnectParticipantToken.isEmpty()
                     && !isFinishing() && !isDestroyed()) {
-                trgConnectConnectSocket(roomId, false);
+                axolotlConnectConnectSocket(roomId, false);
             }
         };
-        trgConnectHandler.postDelayed(trgConnectReconnectRunnable, 1800L);
+        axolotlConnectHandler.postDelayed(axolotlConnectReconnectRunnable, 1800L);
     }
 
-    private JSONObject trgConnectProject = new JSONObject();
+    private JSONObject axolotlConnectProject = new JSONObject();
 
-    private void trgConnectLoadProjectDocument(JSONObject project) {
+    private void axolotlConnectLoadProjectDocument(JSONObject project) {
         if (project == null || project.length() == 0) return;
         String chosen = project.has(currentDocumentName) ? currentDocumentName : null;
         if (chosen == null) {
@@ -3587,15 +3587,15 @@ public final class MainActivity extends Activity {
         currentDocumentName = chosen; sourceText = text; openDocuments.put(currentDocumentName, sourceText);
         if (editor != null) {
             if (!editor.getText().toString().equals(text)) preserveEditorRecovery(editor.getText().toString());
-            trgConnectRemoteApplying = true;
+            axolotlConnectRemoteApplying = true;
             editor.setText(text); editor.setSelection(Math.min(editor.length(), editor.getSelectionStart()));
-            trgConnectRemoteApplying = false;
+            axolotlConnectRemoteApplying = false;
             refreshFileTabs();
         }
     }
 
-    private void trgConnectSendSnapshot() {
-        WebSocket socket = trgConnectSocket; if (socket == null || editor == null) return;
+    private void axolotlConnectSendSnapshot() {
+        WebSocket socket = axolotlConnectSocket; if (socket == null || editor == null) return;
         try {
             JSONObject payload = new JSONObject(); payload.put("path", currentDocumentName); payload.put("text", editor.getText().toString());
             JSONObject packet = new JSONObject(); packet.put("type", "snapshot"); packet.put("payload", payload);
@@ -3603,27 +3603,27 @@ public final class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
-    private void scheduleTrgConnectSync() {
-        if (trgConnectSocket == null || trgConnectRemoteApplying || editor == null) return;
-        if (trgConnectSyncRunnable != null) trgConnectHandler.removeCallbacks(trgConnectSyncRunnable);
-        trgConnectSyncRunnable = () -> {
-            WebSocket socket = trgConnectSocket; if (socket == null || editor == null || trgConnectRemoteApplying) return;
+    private void scheduleAxolotlConnectSync() {
+        if (axolotlConnectSocket == null || axolotlConnectRemoteApplying || editor == null) return;
+        if (axolotlConnectSyncRunnable != null) axolotlConnectHandler.removeCallbacks(axolotlConnectSyncRunnable);
+        axolotlConnectSyncRunnable = () -> {
+            WebSocket socket = axolotlConnectSocket; if (socket == null || editor == null || axolotlConnectRemoteApplying) return;
             try {
                 JSONObject payload = new JSONObject(); payload.put("path", currentDocumentName);
                 payload.put("text", editor.getText().toString());
                 JSONObject packet = new JSONObject(); packet.put("type", "edit"); packet.put("payload", payload);
                 socket.send(packet.toString());
             } catch (Exception ignored) {}
-            scheduleTrgConnectCursor();
+            scheduleAxolotlConnectCursor();
         };
-        trgConnectHandler.postDelayed(trgConnectSyncRunnable, 180);
+        axolotlConnectHandler.postDelayed(axolotlConnectSyncRunnable, 180);
     }
 
-    private void scheduleTrgConnectCursor() {
-        if (trgConnectSocket == null || editor == null) return;
-        if (trgConnectCursorRunnable != null) trgConnectHandler.removeCallbacks(trgConnectCursorRunnable);
-        trgConnectCursorRunnable = () -> {
-            WebSocket socket = trgConnectSocket; if (socket == null || editor == null) return;
+    private void scheduleAxolotlConnectCursor() {
+        if (axolotlConnectSocket == null || editor == null) return;
+        if (axolotlConnectCursorRunnable != null) axolotlConnectHandler.removeCallbacks(axolotlConnectCursorRunnable);
+        axolotlConnectCursorRunnable = () -> {
+            WebSocket socket = axolotlConnectSocket; if (socket == null || editor == null) return;
             try {
                 JSONObject payload = new JSONObject(); payload.put("offset", editor.getSelectionStart());
                 payload.put("path", currentDocumentName);
@@ -3631,12 +3631,12 @@ public final class MainActivity extends Activity {
                 socket.send(packet.toString());
             } catch (Exception ignored) {}
         };
-        trgConnectHandler.postDelayed(trgConnectCursorRunnable, 70);
+        axolotlConnectHandler.postDelayed(axolotlConnectCursorRunnable, 70);
     }
 
     // Keep the same document line at the top of the viewport when a remote
     // edit inserts or removes lines above the collaborator's current view.
-    private int trgConnectMapOffset(String oldText, String newText, int offset) {
+    private int axolotlConnectMapOffset(String oldText, String newText, int offset) {
         int oldLength = oldText.length(), newLength = newText.length();
         int prefix = 0;
         while (prefix < oldLength && prefix < newLength
@@ -3653,11 +3653,11 @@ public final class MainActivity extends Activity {
         return Math.max(0, Math.min(newLength, mapped));
     }
 
-    private void trgConnectApplyRemoteText(String text) {
+    private void axolotlConnectApplyRemoteText(String text) {
         if (editor == null) return;
         String oldText = editor.getText().toString();
         int oldSelection = Math.max(0, editor.getSelectionStart());
-        int mappedSelection = trgConnectMapOffset(oldText, text, oldSelection);
+        int mappedSelection = axolotlConnectMapOffset(oldText, text, oldSelection);
         int oldScrollY = editorScrollView == null ? 0 : editorScrollView.getScrollY();
         int mappedTopOffset = 0;
         int offsetWithinTopLine = 0;
@@ -3666,7 +3666,7 @@ public final class MainActivity extends Activity {
         if (oldLayout != null && editorScrollView != null) {
             int textY = Math.max(0, oldScrollY - editor.getTop() - editor.getTotalPaddingTop());
             int topLine = oldLayout.getLineForVertical(textY);
-            mappedTopOffset = trgConnectMapOffset(oldText, text,
+            mappedTopOffset = axolotlConnectMapOffset(oldText, text,
                     oldLayout.getLineStart(topLine));
             offsetWithinTopLine = oldScrollY - (editor.getTop()
                     + editor.getTotalPaddingTop() + oldLayout.getLineTop(topLine));
@@ -3674,12 +3674,12 @@ public final class MainActivity extends Activity {
         }
 
         if (!oldText.equals(text)) preserveEditorRecovery(oldText);
-        trgConnectRemoteApplying = true;
+        axolotlConnectRemoteApplying = true;
         try {
             editor.setText(text);
             editor.setSelection(Math.min(mappedSelection, editor.length()));
         } finally {
-            trgConnectRemoteApplying = false;
+            axolotlConnectRemoteApplying = false;
         }
         if (hasViewportAnchor && editorScrollView != null) {
             final int anchorOffset = mappedTopOffset;
@@ -3693,38 +3693,38 @@ public final class MainActivity extends Activity {
                 int targetY = editor.getTop() + editor.getTotalPaddingTop()
                         + layout.getLineTop(line) + lineOffset;
                 editorScrollView.scrollTo(0, Math.max(0, targetY));
-                drawTrgConnectCursors();
+                drawAxolotlConnectCursors();
             });
         } else if (editorScrollView != null) {
             editor.post(() -> editorScrollView.scrollTo(0, oldScrollY));
         }
     }
 
-    private void trgConnectHandleMessage(String raw) {
+    private void axolotlConnectHandleMessage(String raw) {
         try {
             JSONObject packet = new JSONObject(raw);
             String type = packet.optString("type");
             if ("connected".equals(type)) {
-                trgConnectSetEditPermission(true);
+                axolotlConnectSetEditPermission(true);
                 JSONObject project = packet.optJSONObject("project");
-                if (project != null) { trgConnectProject = project; trgConnectLoadProjectDocument(project); }
-                trgConnectUpdateParticipants(packet.optJSONArray("participants"));
+                if (project != null) { axolotlConnectProject = project; axolotlConnectLoadProjectDocument(project); }
+                axolotlConnectUpdateParticipants(packet.optJSONArray("participants"));
             } else if ("edit_lock".equals(type) || "edit_rejected".equals(type)) {
-                trgConnectSetEditPermission(true);
+                axolotlConnectSetEditPermission(true);
             } else if ("presence".equals(type) || "participants".equals(type)) {
-                trgConnectUpdateParticipants(packet.optJSONArray("participants"));
+                axolotlConnectUpdateParticipants(packet.optJSONArray("participants"));
             } else if ("edit".equals(type) || "snapshot".equals(type)) {
                 JSONObject payload = packet.optJSONObject("payload");
                 String path = payload == null ? "" : payload.optString("path", "snapshot".equals(type) ? "main.axo" : "");
                 if (payload != null) {
                     String text = payload.optString("text", "");
-                    trgConnectProject = trgConnectProject == null ? new JSONObject() : trgConnectProject;
+                    axolotlConnectProject = axolotlConnectProject == null ? new JSONObject() : axolotlConnectProject;
                     JSONObject file = new JSONObject(); file.put("type", "file"); file.put("content", text);
-                    trgConnectProject.put(path, file);
+                    axolotlConnectProject.put(path, file);
                     if (path.equals(currentDocumentName)) {
-                        if (editor != null) trgConnectApplyRemoteText(text);
+                        if (editor != null) axolotlConnectApplyRemoteText(text);
                         sourceText = text; openDocuments.put(currentDocumentName, text);
-                        drawTrgConnectCursors();
+                        drawAxolotlConnectCursors();
                     }
                 }
             } else if ("cursor".equals(type)) {
@@ -3733,51 +3733,51 @@ public final class MainActivity extends Activity {
                 if (!sender.isEmpty() && payload != null) {
                     if (payload.optString("path", currentDocumentName).equals(currentDocumentName)) {
                         payload.put("color", packet.optString("color", "#b197fc"));
-                        trgConnectRemoteCursors.put(sender, payload);
+                        axolotlConnectRemoteCursors.put(sender, payload);
                     } else {
-                        trgConnectRemoteCursors.remove(sender);
+                        axolotlConnectRemoteCursors.remove(sender);
                     }
-                    drawTrgConnectCursors();
+                    drawAxolotlConnectCursors();
                 }
             } else if ("file_create".equals(type) || "folder_create".equals(type) || "file_delete".equals(type)) {
                 JSONObject payload = packet.optJSONObject("payload");
                 if (payload != null) {
                     String path = payload.optString("path");
-                    if ("file_delete".equals(type)) trgConnectProject.remove(path);
-                    else { JSONObject item = new JSONObject(); item.put("type", "folder_create".equals(type) ? "folder" : "file"); item.put("content", payload.optString("text", "")); trgConnectProject.put(path, item); }
+                    if ("file_delete".equals(type)) axolotlConnectProject.remove(path);
+                    else { JSONObject item = new JSONObject(); item.put("type", "folder_create".equals(type) ? "folder" : "file"); item.put("content", payload.optString("text", "")); axolotlConnectProject.put(path, item); }
                     Toast.makeText(this, "Room project updated: " + path, Toast.LENGTH_SHORT).show();
                 }
             }
-        } catch (Exception e) { android.util.Log.w("TRGConnect", "Invalid collaboration message", e); }
+        } catch (Exception e) { android.util.Log.w("AxolotlConnect", "Invalid collaboration message", e); }
     }
 
-    private void trgConnectSetEditPermission(boolean allowed) {
-        trgConnectCanEdit = true;
+    private void axolotlConnectSetEditPermission(boolean allowed) {
+        axolotlConnectCanEdit = true;
         if (editor != null) { editor.setEnabled(true); editor.setAlpha(1.0f); }
     }
 
-    private void trgConnectUpdateParticipants(JSONArray participants) {
+    private void axolotlConnectUpdateParticipants(JSONArray participants) {
         if (participants == null) return;
         HashSet<String> online = new HashSet<>();
         for (int i = 0; i < participants.length(); i++) {
             JSONObject person = participants.optJSONObject(i); if (person == null) continue;
             String name = person.optString("username", person.optString("nickname", "Collaborator"));
-            String self = getPreferences(MODE_PRIVATE).getString("trg_connect_username", "").trim();
+            String self = getPreferences(MODE_PRIVATE).getString("axolotl_connect_username", "").trim();
             if (!self.isEmpty() && self.equalsIgnoreCase(name.trim())) continue;
             online.add(name);
-            if (!trgConnectRemoteCursors.containsKey(name)) {
+            if (!axolotlConnectRemoteCursors.containsKey(name)) {
                 JSONObject cursor = new JSONObject();
                 try { cursor.put("offset", -1); cursor.put("color", person.optString("color", "#b197fc")); } catch (Exception ignored) {}
-                trgConnectRemoteCursors.put(name, cursor);
+                axolotlConnectRemoteCursors.put(name, cursor);
             }
         }
-        trgConnectRemoteCursors.keySet().retainAll(online);
-        drawTrgConnectCursors();
+        axolotlConnectRemoteCursors.keySet().retainAll(online);
+        drawAxolotlConnectCursors();
     }
 
-    private void drawTrgConnectCursors() {
-        if (trgConnectCursorOverlay == null || editor == null || editor.getLayout() == null) return;
-        trgConnectCursorOverlay.removeAllViews();
+    private void drawAxolotlConnectCursors() {
+        if (axolotlConnectCursorOverlay == null || editor == null || editor.getLayout() == null) return;
+        axolotlConnectCursorOverlay.removeAllViews();
         int[] editorPos = new int[2], surfacePos = new int[2], viewportPos = new int[2];
         editor.getLocationOnScreen(editorPos);
         editorSurface.getLocationOnScreen(surfacePos);
@@ -3786,9 +3786,9 @@ public final class MainActivity extends Activity {
         float viewportTop = viewportPos[1] - surfacePos[1];
         float viewportBottom = viewportTop + editorScrollView.getHeight();
         int shown = 0;
-        for (String name : trgConnectRemoteCursors.keySet()) {
+        for (String name : axolotlConnectRemoteCursors.keySet()) {
             if (shown++ >= 12) break;
-            JSONObject cursor = trgConnectRemoteCursors.get(name); if (cursor == null) continue;
+            JSONObject cursor = axolotlConnectRemoteCursors.get(name); if (cursor == null) continue;
             int offset = cursor.optInt("offset", -1);
             if (offset < 0 || offset > editor.length()) continue;
             int line = layout.getLineForOffset(offset);
@@ -3805,22 +3805,22 @@ public final class MainActivity extends Activity {
             android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
             bg.setColor(color); bg.setCornerRadius(dp(3)); label.setBackground(bg);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2);
-            lp.leftMargin = Math.max(0, Math.min(trgConnectCursorOverlay.getWidth() - dp(48), (int)x));
+            lp.leftMargin = Math.max(0, Math.min(axolotlConnectCursorOverlay.getWidth() - dp(48), (int)x));
             lp.topMargin = Math.max((int)viewportTop, (int)y - dp(18));
-            trgConnectCursorOverlay.addView(label, lp);
+            axolotlConnectCursorOverlay.addView(label, lp);
             View caret = new View(this); caret.setBackgroundColor(color);
             FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(dp(2), dp(22));
-            cp.leftMargin = Math.max(0, Math.min(trgConnectCursorOverlay.getWidth() - dp(2), (int)x));
+            cp.leftMargin = Math.max(0, Math.min(axolotlConnectCursorOverlay.getWidth() - dp(2), (int)x));
             cp.topMargin = (int)y;
-            trgConnectCursorOverlay.addView(caret, cp);
+            axolotlConnectCursorOverlay.addView(caret, cp);
         }
     }
 
-    private void trgConnectShowChats() {
+    private void axolotlConnectShowChats() {
         new Thread(() -> {
             try {
-                JSONObject friendData=TrgConnectClient.request("GET","/api/friends/list",null,trgConnectToken());
-                JSONObject groupData=TrgConnectClient.request("GET","/api/chat/groups/list",null,trgConnectToken());
+                JSONObject friendData=AxolotlConnectClient.request("GET","/api/friends/list",null,axolotlConnectToken());
+                JSONObject groupData=AxolotlConnectClient.request("GET","/api/chat/groups/list",null,axolotlConnectToken());
                 JSONArray friends=friendData.optJSONArray("friends"),groups=groupData.optJSONArray("groups");
                 runOnUiThread(() -> {
                     Dialog screen=new Dialog(this);
@@ -3840,7 +3840,7 @@ public final class MainActivity extends Activity {
                         empty.setTextColor(Color.LTGRAY);empty.setPadding(dp(8),dp(8),dp(8),dp(14));content.addView(empty);
                     }else for(int i=0;i<friends.length();i++){
                         final String peer=friends.optString(i);
-                        content.addView(trgConnectUiButton("CHAT  ·  "+peer,()->{screen.dismiss();trgConnectOpenChat(peer,"");}));
+                        content.addView(axolotlConnectUiButton("CHAT  ·  "+peer,()->{screen.dismiss();axolotlConnectOpenChat(peer,"");}));
                     }
                     TextView groupsHeader=new TextView(this);groupsHeader.setText("GROUP CHATS");
                     groupsHeader.setTextColor(Color.rgb(190,160,255));groupsHeader.setTypeface(fixedUiFontBold);
@@ -3851,22 +3851,22 @@ public final class MainActivity extends Activity {
                     }else for(int i=0;i<groups.length();i++){
                         JSONObject group=groups.optJSONObject(i);if(group==null)continue;
                         final String id=group.optString("id"),name=group.optString("name","Group chat");
-                        content.addView(trgConnectUiButton("GROUP  ·  "+name+"  ("+group.optInt("memberCount")+")",()->{screen.dismiss();trgConnectOpenChat("",id);}));
+                        content.addView(axolotlConnectUiButton("GROUP  ·  "+name+"  ("+group.optInt("memberCount")+")",()->{screen.dismiss();axolotlConnectOpenChat("",id);}));
                     }
-                    page.addView(trgConnectUiButton("CREATE GROUP CHAT",()->{screen.dismiss();trgConnectCreateGroupDialog();}));
-                    page.addView(trgConnectUiButton("REFRESH",()->{screen.dismiss();trgConnectShowChats();}));
-                    page.addView(trgConnectUiButton("BACK TO CONNECT",()->{screen.dismiss();showTrgConnectRooms();}));
+                    page.addView(axolotlConnectUiButton("CREATE GROUP CHAT",()->{screen.dismiss();axolotlConnectCreateGroupDialog();}));
+                    page.addView(axolotlConnectUiButton("REFRESH",()->{screen.dismiss();axolotlConnectShowChats();}));
+                    page.addView(axolotlConnectUiButton("BACK TO CONNECT",()->{screen.dismiss();showAxolotlConnectRooms();}));
                     screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
                 });
             }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
         }).start();
     }
 
-    private void trgConnectCreateGroupDialog() {
+    private void axolotlConnectCreateGroupDialog() {
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(12),dp(4),dp(12),dp(4));
-        EditText name=trgConnectInput("Group name");
-        EditText members=trgConnectInput("Friend usernames, separated by commas");
+        EditText name=axolotlConnectInput("Group name");
+        EditText members=axolotlConnectInput("Friend usernames, separated by commas");
         form.addView(name);form.addView(members);
         new AlertDialog.Builder(this).setTitle("CREATE GROUP CHAT")
             .setMessage("You can add existing friends only. You will be the group administrator.")
@@ -3877,18 +3877,18 @@ public final class MainActivity extends Activity {
                 JSONArray list=new JSONArray();for(String value:names)if(!value.trim().isEmpty())list.put(value.trim());
                 new Thread(()->{try{
                     JSONObject payload=new JSONObject();payload.put("name",groupName);payload.put("members",list);
-                    JSONObject result=TrgConnectClient.request("POST","/api/chat/groups/create",payload,trgConnectToken());
+                    JSONObject result=AxolotlConnectClient.request("POST","/api/chat/groups/create",payload,axolotlConnectToken());
                     JSONObject group=result.optJSONObject("group");String id=group==null?"":group.optString("id");
-                    runOnUiThread(()->{if(!id.isEmpty())trgConnectOpenChat("",id);else Toast.makeText(this,"Group created.",Toast.LENGTH_SHORT).show();});
+                    runOnUiThread(()->{if(!id.isEmpty())axolotlConnectOpenChat("",id);else Toast.makeText(this,"Group created.",Toast.LENGTH_SHORT).show();});
                 }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
             }).show();
     }
 
-    private void trgConnectOpenChat(String peer,String groupId) {
+    private void axolotlConnectOpenChat(String peer,String groupId) {
         final boolean groupChat=groupId!=null&&!groupId.isEmpty();
         final String route=groupChat?"/api/chat/groups/"+groupId+"/messages":"/api/chat/direct/history?with="+android.net.Uri.encode(peer);
         new Thread(()->{try{
-            JSONObject data=TrgConnectClient.request("GET",route,null,trgConnectToken());
+            JSONObject data=AxolotlConnectClient.request("GET",route,null,axolotlConnectToken());
             JSONArray messages=data.optJSONArray("messages");
             JSONObject group=data.optJSONObject("group");
             String titleText=groupChat?(group==null?"GROUP CHAT":group.optString("name","GROUP CHAT")):peer;
@@ -3921,34 +3921,34 @@ public final class MainActivity extends Activity {
                     bubble.setPadding(dp(12),dp(9),dp(12),dp(9));bubble.setBackgroundColor(Color.rgb(42,31,61));
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(7);list.addView(bubble,lp);
                 }
-                EditText composer=trgConnectInput("Write a message…");
+                EditText composer=axolotlConnectInput("Write a message…");
                 composer.setSingleLine(false);composer.setMinLines(1);composer.setMaxLines(4);
                 composer.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(2000)});
                 page.addView(composer,new LinearLayout.LayoutParams(-1,-2));
-                page.addView(trgConnectUiButton("SEND MESSAGE",()->{
+                page.addView(axolotlConnectUiButton("SEND MESSAGE",()->{
                     String messageText=composer.getText().toString().trim();if(messageText.isEmpty())return;
                     new Thread(()->{try{
                         JSONObject payload=new JSONObject();payload.put("text",messageText);
-                        if(groupChat)TrgConnectClient.request("POST","/api/chat/groups/"+groupId+"/send",payload,trgConnectToken());
-                        else {payload.put("to",peer);TrgConnectClient.request("POST","/api/chat/direct/send",payload,trgConnectToken());}
-                        runOnUiThread(()->{screen.dismiss();trgConnectOpenChat(peer,groupId);});
+                        if(groupChat)AxolotlConnectClient.request("POST","/api/chat/groups/"+groupId+"/send",payload,axolotlConnectToken());
+                        else {payload.put("to",peer);AxolotlConnectClient.request("POST","/api/chat/direct/send",payload,axolotlConnectToken());}
+                        runOnUiThread(()->{screen.dismiss();axolotlConnectOpenChat(peer,groupId);});
                     }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
                 }));
                 if(groupChat){
-                    page.addView(trgConnectUiButton("ADD FRIEND TO GROUP",()->trgConnectGroupMemberDialog(groupId,screen)));
-                    page.addView(trgConnectUiButton("RENAME GROUP",()->trgConnectRenameGroup(groupId,screen)));
-                    page.addView(trgConnectUiButton("LEAVE GROUP",()->new AlertDialog.Builder(this)
+                    page.addView(axolotlConnectUiButton("ADD FRIEND TO GROUP",()->axolotlConnectGroupMemberDialog(groupId,screen)));
+                    page.addView(axolotlConnectUiButton("RENAME GROUP",()->axolotlConnectRenameGroup(groupId,screen)));
+                    page.addView(axolotlConnectUiButton("LEAVE GROUP",()->new AlertDialog.Builder(this)
                         .setTitle("Leave this group?").setMessage("You will no longer see its messages unless you are added again.")
-                        .setNegativeButton("CANCEL",null).setPositiveButton("LEAVE",(d,w)->trgConnectGroupLeave(groupId,screen)).show()));
+                        .setNegativeButton("CANCEL",null).setPositiveButton("LEAVE",(d,w)->axolotlConnectGroupLeave(groupId,screen)).show()));
                 }
-                page.addView(trgConnectUiButton("BACK TO MESSAGES",()->{screen.dismiss();trgConnectShowChats();}));
+                page.addView(axolotlConnectUiButton("BACK TO MESSAGES",()->{screen.dismiss();axolotlConnectShowChats();}));
                 screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
                 scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
 
                 // Keep the open conversation fresh and show a small popup for every new incoming message.
                 final android.os.Handler chatPollHandler = new android.os.Handler(android.os.Looper.getMainLooper());
                 final java.util.Set<String> seenMessageKeys = new java.util.HashSet<>();
-                final String ownUsername = getPreferences(MODE_PRIVATE).getString("trg_connect_username", "");
+                final String ownUsername = getPreferences(MODE_PRIVATE).getString("axolotl_connect_username", "");
                 if(messages!=null) for(int i=0;i<messages.length();i++) {
                     JSONObject existing=messages.optJSONObject(i);
                     if(existing!=null) {
@@ -3962,7 +3962,7 @@ public final class MainActivity extends Activity {
                     if(!screen.isShowing()) return;
                     new Thread(() -> {
                         try {
-                            JSONObject latest=TrgConnectClient.request("GET",route,null,trgConnectToken());
+                            JSONObject latest=AxolotlConnectClient.request("GET",route,null,axolotlConnectToken());
                             JSONArray incoming=latest.optJSONArray("messages");
                             if(incoming!=null) runOnUiThread(() -> {
                                 for(int j=0;j<incoming.length();j++) {
@@ -3988,7 +3988,7 @@ public final class MainActivity extends Activity {
                             });
                         } catch(Exception ignored) {}
                         if(screen.isShowing()) chatPollHandler.postDelayed(chatPoll[0],2500L);
-                    },"trg-connect-chat-notifications").start();
+                    },"axolotl-connect-chat-notifications").start();
                 };
                 screen.setOnDismissListener(d -> chatPollHandler.removeCallbacks(chatPoll[0]));
                 chatPollHandler.postDelayed(chatPoll[0],2500L);
@@ -3996,32 +3996,32 @@ public final class MainActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
 
-    private void trgConnectGroupMemberDialog(String groupId,Dialog chatScreen) {
-        EditText input=trgConnectInput("Friend username");
+    private void axolotlConnectGroupMemberDialog(String groupId,Dialog chatScreen) {
+        EditText input=axolotlConnectInput("Friend username");
         new AlertDialog.Builder(this).setTitle("ADD GROUP MEMBER").setView(input)
             .setNegativeButton("CANCEL",null).setPositiveButton("ADD",(d,w)->new Thread(()->{try{
-                TrgConnectClient.request("POST","/api/chat/groups/"+groupId+"/add",TrgConnectClient.object("username",input.getText().toString().trim()),trgConnectToken());
-                runOnUiThread(()->{chatScreen.dismiss();trgConnectOpenChat("",groupId);});
+                AxolotlConnectClient.request("POST","/api/chat/groups/"+groupId+"/add",AxolotlConnectClient.object("username",input.getText().toString().trim()),axolotlConnectToken());
+                runOnUiThread(()->{chatScreen.dismiss();axolotlConnectOpenChat("",groupId);});
             }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show();
     }
 
-    private void trgConnectRenameGroup(String groupId,Dialog chatScreen) {
-        EditText input=trgConnectInput("New group name");
+    private void axolotlConnectRenameGroup(String groupId,Dialog chatScreen) {
+        EditText input=axolotlConnectInput("New group name");
         new AlertDialog.Builder(this).setTitle("RENAME GROUP").setView(input)
             .setNegativeButton("CANCEL",null).setPositiveButton("SAVE",(d,w)->new Thread(()->{try{
-                TrgConnectClient.request("POST","/api/chat/groups/"+groupId+"/rename",TrgConnectClient.object("name",input.getText().toString().trim()),trgConnectToken());
-                runOnUiThread(()->{chatScreen.dismiss();trgConnectOpenChat("",groupId);});
+                AxolotlConnectClient.request("POST","/api/chat/groups/"+groupId+"/rename",AxolotlConnectClient.object("name",input.getText().toString().trim()),axolotlConnectToken());
+                runOnUiThread(()->{chatScreen.dismiss();axolotlConnectOpenChat("",groupId);});
             }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show();
     }
 
-    private void trgConnectGroupLeave(String groupId,Dialog chatScreen) {
+    private void axolotlConnectGroupLeave(String groupId,Dialog chatScreen) {
         new Thread(()->{try{
-            TrgConnectClient.request("POST","/api/chat/groups/"+groupId+"/leave",new JSONObject(),trgConnectToken());
-            runOnUiThread(()->{chatScreen.dismiss();trgConnectShowChats();});
+            AxolotlConnectClient.request("POST","/api/chat/groups/"+groupId+"/leave",new JSONObject(),axolotlConnectToken());
+            runOnUiThread(()->{chatScreen.dismiss();axolotlConnectShowChats();});
         }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
 
-    private void trgConnectStartAccountDeletion() {
+    private void axolotlConnectStartAccountDeletion() {
         new AlertDialog.Builder(this)
             .setTitle("DELETE PHEXORA CONNECT ACCOUNT")
             .setMessage("This is permanent. Your Phexora Connect login, friends, pending requests, direct conversations, group memberships and owned Connect rooms will be deleted. This cannot be undone.")
@@ -4030,27 +4030,27 @@ public final class MainActivity extends Activity {
                 .setTitle("FINAL ACCOUNT WARNING")
                 .setMessage("Deleting your account signs you out everywhere. Your account name may become available again. Group ownership will be transferred to another member where possible. Your local Axolotl Studio projects are not deleted.")
                 .setNegativeButton("CANCEL",null)
-                .setPositiveButton("CONTINUE",(second,choice)->trgConnectVerifyDeletionPassword())
+                .setPositiveButton("CONTINUE",(second,choice)->axolotlConnectVerifyDeletionPassword())
                 .show())
             .show();
     }
 
-    private void trgConnectVerifyDeletionPassword() {
-        EditText password=trgConnectInput("Current account password");
+    private void axolotlConnectVerifyDeletionPassword() {
+        EditText password=axolotlConnectInput("Current account password");
         password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         new AlertDialog.Builder(this).setTitle("VERIFY YOUR IDENTITY")
             .setMessage("Enter your current Phexora Connect password. This verification expires after five minutes.")
             .setView(password).setNegativeButton("CANCEL",null)
             .setPositiveButton("VERIFY",(d,w)->new Thread(()->{try{
-                JSONObject result=TrgConnectClient.request("POST","/api/account/delete/prepare",
-                    TrgConnectClient.object("password",password.getText().toString()),trgConnectToken());
+                JSONObject result=AxolotlConnectClient.request("POST","/api/account/delete/prepare",
+                    AxolotlConnectClient.object("password",password.getText().toString()),axolotlConnectToken());
                 String challenge=result.getString("challenge");
-                runOnUiThread(()->trgConnectFinalDeletionConfirmation(challenge));
+                runOnUiThread(()->axolotlConnectFinalDeletionConfirmation(challenge));
             }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show();
     }
 
-    private void trgConnectFinalDeletionConfirmation(String challenge) {
-        EditText confirmation=trgConnectInput("Type DELETE MY ACCOUNT");
+    private void axolotlConnectFinalDeletionConfirmation(String challenge) {
+        EditText confirmation=axolotlConnectInput("Type DELETE MY ACCOUNT");
         new AlertDialog.Builder(this).setTitle("CONFIRM PERMANENT DELETION")
             .setMessage("Last step: type the exact phrase below. The server will delete your account only if your password was verified and this temporary confirmation is still valid.")
             .setView(confirmation).setNegativeButton("CANCEL",null)
@@ -4058,22 +4058,22 @@ public final class MainActivity extends Activity {
                 String phrase=confirmation.getText().toString();
                 if(!"DELETE MY ACCOUNT".equals(phrase)){Toast.makeText(this,"The confirmation phrase did not match.",Toast.LENGTH_LONG).show();return;}
                 new Thread(()->{try{
-                    TrgConnectClient.request("POST","/api/account/delete/confirm",
-                        TrgConnectClient.object("challenge",challenge,"confirmation",phrase),trgConnectToken());
+                    AxolotlConnectClient.request("POST","/api/account/delete/confirm",
+                        AxolotlConnectClient.object("challenge",challenge,"confirmation",phrase),axolotlConnectToken());
                     runOnUiThread(()->{
-                        trgConnectLeaveRoom();
-                        getPreferences(MODE_PRIVATE).edit().remove("trg_connect_token").remove("trg_connect_username").remove("trg_connect_is_admin").remove("trg_connect_identity_checked").remove("trg_connect_identity_checking").apply();
+                        axolotlConnectLeaveRoom();
+                        getPreferences(MODE_PRIVATE).edit().remove("axolotl_connect_token").remove("axolotl_connect_username").remove("axolotl_connect_is_admin").remove("axolotl_connect_identity_checked").remove("axolotl_connect_identity_checking").apply();
                         Toast.makeText(this,"Phexora Connect account deleted.",Toast.LENGTH_LONG).show();
-                        showTrgConnectDialog();
+                        showAxolotlConnectDialog();
                     });
                 }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
             }).show();
     }
 
-    private void trgConnectShowFriends() {
+    private void axolotlConnectShowFriends() {
         new Thread(() -> {
             try {
-                JSONObject result = TrgConnectClient.request("GET", "/api/friends/list", null, trgConnectToken());
+                JSONObject result = AxolotlConnectClient.request("GET", "/api/friends/list", null, axolotlConnectToken());
                 JSONArray friends = result.optJSONArray("friends"), incoming = result.optJSONArray("incoming");
                 runOnUiThread(() -> {
                     Dialog screen = new Dialog(this);
@@ -4107,8 +4107,8 @@ public final class MainActivity extends Activity {
                     } else {
                         for (int i=0;i<friends.length();i++) {
                             final String friend=friends.optString(i);
-                            content.addView(trgConnectUiButton("PROFILE  ·  "+friend,()->trgConnectViewPublicProfile(friend)));
-                            content.addView(trgConnectUiButton("MANAGE ACCESS  ·  "+friend,()->trgConnectUsernameAction("Manage access for "+friend,"manage")));
+                            content.addView(axolotlConnectUiButton("PROFILE  ·  "+friend,()->axolotlConnectViewPublicProfile(friend)));
+                            content.addView(axolotlConnectUiButton("MANAGE ACCESS  ·  "+friend,()->axolotlConnectUsernameAction("Manage access for "+friend,"manage")));
                         }
                     }
                     TextView requestsHeader = new TextView(this);
@@ -4126,13 +4126,13 @@ public final class MainActivity extends Activity {
                             JSONObject request=incoming.optJSONObject(i);
                             if(request==null)continue;
                             final String from=request.optString("from");
-                            content.addView(trgConnectUiButton("ACCEPT  ·  "+from,()->trgConnectAcceptFriend(from)));
+                            content.addView(axolotlConnectUiButton("ACCEPT  ·  "+from,()->axolotlConnectAcceptFriend(from)));
                         }
                     }
-                    page.addView(trgConnectUiButton("ADD FRIEND",()->trgConnectUsernameAction("Send friend request","request")));
-                    page.addView(trgConnectUiButton("BLOCK / WHITELIST",()->trgConnectUsernameAction("Manage access for username","manage")));
-                    page.addView(trgConnectUiButton("REFRESH",()->{screen.dismiss();trgConnectShowFriends();}));
-                    page.addView(trgConnectUiButton("BACK TO CONNECT",()->{screen.dismiss();showTrgConnectRooms();}));
+                    page.addView(axolotlConnectUiButton("ADD FRIEND",()->axolotlConnectUsernameAction("Send friend request","request")));
+                    page.addView(axolotlConnectUiButton("BLOCK / WHITELIST",()->axolotlConnectUsernameAction("Manage access for username","manage")));
+                    page.addView(axolotlConnectUiButton("REFRESH",()->{screen.dismiss();axolotlConnectShowFriends();}));
+                    page.addView(axolotlConnectUiButton("BACK TO CONNECT",()->{screen.dismiss();showAxolotlConnectRooms();}));
                     screen.setContentView(page); screen.show();
                     if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
                 });
@@ -4140,86 +4140,86 @@ public final class MainActivity extends Activity {
         }).start();
     }
 
-    private void trgConnectUsernameAction(String title, String action) {
-        EditText input = trgConnectInput("Username");
+    private void axolotlConnectUsernameAction(String title, String action) {
+        EditText input = axolotlConnectInput("Username");
         new AlertDialog.Builder(this).setTitle(title).setView(input)
             .setPositiveButton("CONTINUE", (d,w) -> {
                 String target=input.getText().toString().trim();
-                if ("request".equals(action)) trgConnectFriendRequest(target);
+                if ("request".equals(action)) axolotlConnectFriendRequest(target);
                 else new AlertDialog.Builder(this).setTitle("Access for " + target)
-                    .setItems(new String[]{"Blacklist user","Whitelist user"},(x,which)->trgConnectAccessUser(target,which==0)).show();
+                    .setItems(new String[]{"Blacklist user","Whitelist user"},(x,which)->axolotlConnectAccessUser(target,which==0)).show();
             }).setNegativeButton("CANCEL",null).show();
     }
 
-    private void trgConnectFriendRequest(String target) {
-        new Thread(() -> { try { TrgConnectClient.request("POST","/api/friends/request",TrgConnectClient.object("username",target),trgConnectToken()); runOnUiThread(()->Toast.makeText(this,"Friend request sent.",Toast.LENGTH_SHORT).show()); }
+    private void axolotlConnectFriendRequest(String target) {
+        new Thread(() -> { try { AxolotlConnectClient.request("POST","/api/friends/request",AxolotlConnectClient.object("username",target),axolotlConnectToken()); runOnUiThread(()->Toast.makeText(this,"Friend request sent.",Toast.LENGTH_SHORT).show()); }
             catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());} }).start();
     }
 
-    private void trgConnectAcceptFriend(String target) {
-        new Thread(() -> { try { TrgConnectClient.request("POST","/api/friends/accept",TrgConnectClient.object("username",target),trgConnectToken()); runOnUiThread(()->{Toast.makeText(this,"You are now friends with "+target,Toast.LENGTH_SHORT).show();showTrgConnectShowFriendsAgain();}); }
+    private void axolotlConnectAcceptFriend(String target) {
+        new Thread(() -> { try { AxolotlConnectClient.request("POST","/api/friends/accept",AxolotlConnectClient.object("username",target),axolotlConnectToken()); runOnUiThread(()->{Toast.makeText(this,"You are now friends with "+target,Toast.LENGTH_SHORT).show();showAxolotlConnectShowFriendsAgain();}); }
             catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());} }).start();
     }
 
-    private void showTrgConnectShowFriendsAgain() { trgConnectShowFriends(); }
+    private void showAxolotlConnectShowFriendsAgain() { axolotlConnectShowFriends(); }
 
-    private void trgConnectAccessUser(String target, boolean block) {
-        new Thread(() -> { try { TrgConnectClient.request("POST",block?"/api/friends/block":"/api/friends/allow",TrgConnectClient.object("username",target),trgConnectToken()); runOnUiThread(()->Toast.makeText(this,block?"User blacklisted.":"User whitelisted.",Toast.LENGTH_SHORT).show()); }
+    private void axolotlConnectAccessUser(String target, boolean block) {
+        new Thread(() -> { try { AxolotlConnectClient.request("POST",block?"/api/friends/block":"/api/friends/allow",AxolotlConnectClient.object("username",target),axolotlConnectToken()); runOnUiThread(()->Toast.makeText(this,block?"User blacklisted.":"User whitelisted.",Toast.LENGTH_SHORT).show()); }
             catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());} }).start();
     }
 
-    private void trgConnectPollInvitations() {
-        if (trgConnectToken().isEmpty() || isFinishing() || isDestroyed()) return;
+    private void axolotlConnectPollInvitations() {
+        if (axolotlConnectToken().isEmpty() || isFinishing() || isDestroyed()) return;
         new Thread(() -> {
             try {
-                JSONObject result=TrgConnectClient.request("GET","/api/invitations",null,trgConnectToken());
+                JSONObject result=AxolotlConnectClient.request("GET","/api/invitations",null,axolotlConnectToken());
                 JSONArray list=result.optJSONArray("invitations"); if(list==null)return;
                 for(int i=0;i<list.length();i++){
                     JSONObject invite=list.optJSONObject(i); if(invite==null)continue;
-                    String id=invite.optString("roomId"); if(id.isEmpty()||trgConnectNotifiedInvites.contains(id))continue;
-                    trgConnectNotifiedInvites.add(id);
+                    String id=invite.optString("roomId"); if(id.isEmpty()||axolotlConnectNotifiedInvites.contains(id))continue;
+                    axolotlConnectNotifiedInvites.add(id);
                     runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Phexora Connect room invitation")
                         .setMessage(invite.optString("owner")+" invited you to "+invite.optString("name","a room")+" ("+id+"). No project data will sync unless you accept.")
-                        .setPositiveButton("ACCEPT",(d,w)->trgConnectInvitationDecision(invite,true))
-                        .setNegativeButton("DECLINE",(d,w)->trgConnectInvitationDecision(invite,false))
-                        .setNeutralButton("LATER",(d,w)->trgConnectNotifiedInvites.remove(id)).show());
+                        .setPositiveButton("ACCEPT",(d,w)->axolotlConnectInvitationDecision(invite,true))
+                        .setNegativeButton("DECLINE",(d,w)->axolotlConnectInvitationDecision(invite,false))
+                        .setNeutralButton("LATER",(d,w)->axolotlConnectNotifiedInvites.remove(id)).show());
                     break;
                 }
-            } catch(Exception e) { android.util.Log.w("TRGConnect","Invitation polling failed",e); }
+            } catch(Exception e) { android.util.Log.w("AxolotlConnect","Invitation polling failed",e); }
         }).start();
     }
 
-    private void trgConnectCheckInvitations() {
+    private void axolotlConnectCheckInvitations() {
         new Thread(() -> {
             try {
-                JSONObject result=TrgConnectClient.request("GET","/api/invitations",null,trgConnectToken());
+                JSONObject result=AxolotlConnectClient.request("GET","/api/invitations",null,axolotlConnectToken());
                 JSONArray list=result.optJSONArray("invitations"); if(list==null||list.length()==0){runOnUiThread(()->Toast.makeText(this,"No pending room invitations.",Toast.LENGTH_SHORT).show());return;}
                 ArrayList<JSONObject> invites=new ArrayList<>(); ArrayList<String> labels=new ArrayList<>();
-                for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item!=null){invites.add(item);labels.add(item.optString("name","TRG room")+" · "+item.optString("roomId")+" · from "+item.optString("owner"));}}
+                for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item!=null){invites.add(item);labels.add(item.optString("name","Axolotl room")+" · "+item.optString("roomId")+" · from "+item.optString("owner"));}}
                 String[] choices=labels.toArray(new String[0]);
                 runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Room invitations · Accept before syncing")
-                    .setItems(choices,(d,w)->{if(w>=0&&w<invites.size())trgConnectInvitationDecision(invites.get(w),true);})
-                    .setNegativeButton("DECLINE FIRST", (d,w)->{if(!invites.isEmpty())trgConnectInvitationDecision(invites.get(0),false);})
+                    .setItems(choices,(d,w)->{if(w>=0&&w<invites.size())axolotlConnectInvitationDecision(invites.get(w),true);})
+                    .setNegativeButton("DECLINE FIRST", (d,w)->{if(!invites.isEmpty())axolotlConnectInvitationDecision(invites.get(0),false);})
                     .setNeutralButton("CLOSE",null).show());
             } catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
         }).start();
     }
 
-    private void trgConnectInvitationDecision(JSONObject invite, boolean accept) {
+    private void axolotlConnectInvitationDecision(JSONObject invite, boolean accept) {
         new AlertDialog.Builder(this).setTitle(accept?"Accept room invitation?":"Decline room invitation?")
             .setMessage("Room "+invite.optString("roomId")+" from "+invite.optString("owner")+". Project data is not synchronized until you accept and join.")
             .setPositiveButton(accept?"ACCEPT":"DECLINE",(d,w)->new Thread(()->{
-                try { JSONObject body=TrgConnectClient.object("roomId",invite.optString("roomId"));
-                    TrgConnectClient.request("POST","/api/invitations/"+(accept?"accept":"decline"),body,trgConnectToken());
-                    runOnUiThread(()->{trgConnectNotifiedInvites.remove(invite.optString("roomId"));if(accept)trgConnectJoin(invite.optString("roomId"));else Toast.makeText(this,"Invitation declined.",Toast.LENGTH_SHORT).show();});
+                try { JSONObject body=AxolotlConnectClient.object("roomId",invite.optString("roomId"));
+                    AxolotlConnectClient.request("POST","/api/invitations/"+(accept?"accept":"decline"),body,axolotlConnectToken());
+                    runOnUiThread(()->{axolotlConnectNotifiedInvites.remove(invite.optString("roomId"));if(accept)axolotlConnectJoin(invite.optString("roomId"));else Toast.makeText(this,"Invitation declined.",Toast.LENGTH_SHORT).show();});
                 } catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
             }).start()).setNegativeButton("CANCEL",null).show();
     }
 
-    private void trgConnectShowMyRooms() {
+    private void axolotlConnectShowMyRooms() {
         new Thread(() -> {
             try {
-                JSONObject result=TrgConnectClient.request("GET","/api/rooms/list",null,trgConnectToken());
+                JSONObject result=AxolotlConnectClient.request("GET","/api/rooms/list",null,axolotlConnectToken());
                 JSONArray rooms=result.optJSONArray("rooms");
                 runOnUiThread(() -> {
                     Dialog screen=new Dialog(this);
@@ -4236,67 +4236,67 @@ public final class MainActivity extends Activity {
                     }else{
                         for(int i=0;i<rooms.length();i++){
                             JSONObject room=rooms.optJSONObject(i);if(room==null)continue;
-                            String id=room.optString("id"),name=room.optString("name","TRG Project");
+                            String id=room.optString("id"),name=room.optString("name","Axolotl Project");
                             String visibility=room.optString("visibility","private");
                             String ownerToken=room.optString("ownerToken","");
                             int participantCount=room.optInt("participantCount",room.optInt("onlineCount",room.optInt("membersOnline",0)));
-                            list.addView(trgConnectUiButton(name+"\n"+id+"  ·  "+visibility.toUpperCase(Locale.ROOT)+"  ·  "+participantCount+" ONLINE"+(ownerToken.isEmpty()?"":"  ·  OWNER"),()->{
-                                screen.dismiss();if(!ownerToken.isEmpty())trgConnectOwnedRoomActions(room);else trgConnectJoin(id);
+                            list.addView(axolotlConnectUiButton(name+"\n"+id+"  ·  "+visibility.toUpperCase(Locale.ROOT)+"  ·  "+participantCount+" ONLINE"+(ownerToken.isEmpty()?"":"  ·  OWNER"),()->{
+                                screen.dismiss();if(!ownerToken.isEmpty())axolotlConnectOwnedRoomActions(room);else axolotlConnectJoin(id);
                             }));
                         }
                     }
-                    page.addView(trgConnectUiButton("REFRESH",()->{screen.dismiss();trgConnectShowMyRooms();}));
-                    page.addView(trgConnectUiButton("BACK TO CONNECT",()->{screen.dismiss();showTrgConnectRooms();}));
+                    page.addView(axolotlConnectUiButton("REFRESH",()->{screen.dismiss();axolotlConnectShowMyRooms();}));
+                    page.addView(axolotlConnectUiButton("BACK TO CONNECT",()->{screen.dismiss();showAxolotlConnectRooms();}));
                     screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
                 });
             }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
         }).start();
     }
 
-    private void trgConnectOwnedRoomActions(JSONObject room) {
+    private void axolotlConnectOwnedRoomActions(JSONObject room) {
         String id=room.optString("id");
         new AlertDialog.Builder(this).setTitle(room.optString("name"))
             .setItems(new String[]{"Open room","Invite user","Rename room","Delete room"},(d,w)->{
-                if(w==0)trgConnectJoin(id);
-                else if(w==1)trgConnectInviteDialog(id);
-                else if(w==2)trgConnectRenameRoom(id,room.optString("ownerToken"));
+                if(w==0)axolotlConnectJoin(id);
+                else if(w==1)axolotlConnectInviteDialog(id);
+                else if(w==2)axolotlConnectRenameRoom(id,room.optString("ownerToken"));
                 else new AlertDialog.Builder(this).setTitle("Delete room permanently?")
                     .setMessage("Only the original owner can delete a room. This permanently deletes its stored project.")
-                    .setPositiveButton("DELETE",(x,y)->trgConnectDeleteRoom(id,room.optString("ownerToken")))
+                    .setPositiveButton("DELETE",(x,y)->axolotlConnectDeleteRoom(id,room.optString("ownerToken")))
                     .setNegativeButton("CANCEL",null).show();
             }).show();
     }
 
-    private void trgConnectRenameRoom(String id, String ownerToken) {
-        EditText input=trgConnectInput("New room name");
+    private void axolotlConnectRenameRoom(String id, String ownerToken) {
+        EditText input=axolotlConnectInput("New room name");
         new AlertDialog.Builder(this).setTitle("Rename room").setView(input)
             .setNegativeButton("CANCEL",null).setPositiveButton("SAVE",(d,w)->new Thread(()->{
-                try{TrgConnectClient.request("POST","/api/rooms/"+id+"/admin/rename",TrgConnectClient.object("name",input.getText().toString().trim()),ownerToken);
-                    runOnUiThread(()->{Toast.makeText(this,"Room renamed.",Toast.LENGTH_SHORT).show();trgConnectShowMyRooms();});}
+                try{AxolotlConnectClient.request("POST","/api/rooms/"+id+"/admin/rename",AxolotlConnectClient.object("name",input.getText().toString().trim()),ownerToken);
+                    runOnUiThread(()->{Toast.makeText(this,"Room renamed.",Toast.LENGTH_SHORT).show();axolotlConnectShowMyRooms();});}
                 catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
             }).start()).show();
     }
 
-    private void trgConnectDeleteRoom(String id, String ownerToken) {
-        new Thread(()->{try{TrgConnectClient.request("POST","/api/rooms/"+id+"/delete",new JSONObject(),ownerToken);runOnUiThread(()->Toast.makeText(this,"Room deleted.",Toast.LENGTH_SHORT).show());}
+    private void axolotlConnectDeleteRoom(String id, String ownerToken) {
+        new Thread(()->{try{AxolotlConnectClient.request("POST","/api/rooms/"+id+"/delete",new JSONObject(),ownerToken);runOnUiThread(()->Toast.makeText(this,"Room deleted.",Toast.LENGTH_SHORT).show());}
             catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
 
-    private void trgConnectInviteDialog() { trgConnectInviteDialog(trgConnectRoomId); }
+    private void axolotlConnectInviteDialog() { axolotlConnectInviteDialog(axolotlConnectRoomId); }
 
-    private void trgConnectInviteDialog(String roomId) {
+    private void axolotlConnectInviteDialog(String roomId) {
         if(roomId == null || roomId.isEmpty()){Toast.makeText(this,"Select or join a room first.",Toast.LENGTH_SHORT).show();return;}
-        EditText input=trgConnectInput("Username to invite");
+        EditText input=axolotlConnectInput("Username to invite");
         new AlertDialog.Builder(this).setTitle("Invite to "+roomId).setView(input)
             .setPositiveButton("SEND INVITATION",(d,w)->new Thread(()->{
-                try{TrgConnectClient.request("POST","/api/rooms/"+roomId+"/invite",TrgConnectClient.object("username",input.getText().toString().trim()),trgConnectToken());
+                try{AxolotlConnectClient.request("POST","/api/rooms/"+roomId+"/invite",AxolotlConnectClient.object("username",input.getText().toString().trim()),axolotlConnectToken());
                     runOnUiThread(()->Toast.makeText(this,"Invitation sent. They must accept before joining.",Toast.LENGTH_LONG).show());}
                 catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
             }).start()).setNegativeButton("CANCEL",null).show();
     }
 
-    private void showTrgConnectProjectFiles() {
-        if(trgConnectRoomId.isEmpty()){Toast.makeText(this,"Join a room to browse its project.",Toast.LENGTH_SHORT).show();return;}
+    private void showAxolotlConnectProjectFiles() {
+        if(axolotlConnectRoomId.isEmpty()){Toast.makeText(this,"Join a room to browse its project.",Toast.LENGTH_SHORT).show();return;}
         final Dialog screen = new Dialog(this);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -4307,7 +4307,7 @@ public final class MainActivity extends Activity {
         title.setTextColor(Color.WHITE); title.setTextSize(23);
         title.setTypeface(fixedUiFontBold); page.addView(title);
         TextView subtitle = new TextView(this);
-        subtitle.setText("Room "+trgConnectRoomId+"  ·  shared project workspace");
+        subtitle.setText("Room "+axolotlConnectRoomId+"  ·  shared project workspace");
         subtitle.setTextColor(Color.rgb(180,165,205));
         subtitle.setPadding(0,dp(5),0,dp(14)); page.addView(subtitle);
         ScrollView scroll = new ScrollView(this);
@@ -4316,7 +4316,7 @@ public final class MainActivity extends Activity {
         scroll.addView(entries);
         page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         ArrayList<String> paths = new ArrayList<>();
-        java.util.Iterator<String> iterator = trgConnectProject.keys();
+        java.util.Iterator<String> iterator = axolotlConnectProject.keys();
         while(iterator.hasNext()) paths.add(iterator.next());
         java.util.Collections.sort(paths);
         if(paths.isEmpty()){
@@ -4326,82 +4326,82 @@ public final class MainActivity extends Activity {
             entries.addView(empty);
         } else {
             for(String path : paths){
-                JSONObject item=trgConnectProject.optJSONObject(path);
+                JSONObject item=axolotlConnectProject.optJSONObject(path);
                 boolean folder=item!=null && !"file".equals(item.optString("type"));
                 String label=(folder?"▰  ":"▤  ")+path+(folder?"  ·  FOLDER":"");
-                entries.addView(trgConnectUiButton(label,()->{
+                entries.addView(axolotlConnectUiButton(label,()->{
                     if(folder)Toast.makeText(this,"Folder: "+path,Toast.LENGTH_SHORT).show();
-                    else {screen.dismiss();trgConnectOpenProjectPath(path);}
+                    else {screen.dismiss();axolotlConnectOpenProjectPath(path);}
                 }));
             }
         }
-        page.addView(trgConnectUiButton("+  NEW FILE",()->trgConnectProjectPathDialog(screen,true)));
-        page.addView(trgConnectUiButton("↑  SEND FILE TO ROOM",this::trgConnectPickSharedFile));
-        page.addView(trgConnectUiButton("↓  SHARED FILES",this::trgConnectShowSharedFiles));
-        page.addView(trgConnectUiButton("+  NEW FOLDER",()->trgConnectProjectPathDialog(screen,false)));
-        page.addView(trgConnectUiButton("DELETE PATH",()->{
+        page.addView(axolotlConnectUiButton("+  NEW FILE",()->axolotlConnectProjectPathDialog(screen,true)));
+        page.addView(axolotlConnectUiButton("↑  SEND FILE TO ROOM",this::axolotlConnectPickSharedFile));
+        page.addView(axolotlConnectUiButton("↓  SHARED FILES",this::axolotlConnectShowSharedFiles));
+        page.addView(axolotlConnectUiButton("+  NEW FOLDER",()->axolotlConnectProjectPathDialog(screen,false)));
+        page.addView(axolotlConnectUiButton("DELETE PATH",()->{
             if(paths.isEmpty()){Toast.makeText(this,"No project paths to delete.",Toast.LENGTH_SHORT).show();return;}
             String[] options=paths.toArray(new String[0]);
             new AlertDialog.Builder(this).setTitle("Select a path to delete").setItems(options,(d,w)->{
                 new AlertDialog.Builder(this).setTitle("Delete "+options[w]+"?")
                     .setMessage("This removes the path from the shared project for everyone in the room.")
                     .setNegativeButton("CANCEL",null)
-                    .setPositiveButton("DELETE",(x,y)->trgConnectProjectCommand("file_delete",options[w],""))
+                    .setPositiveButton("DELETE",(x,y)->axolotlConnectProjectCommand("file_delete",options[w],""))
                     .show();
             }).show();
         }));
-        page.addView(trgConnectUiButton("REFRESH FROM SERVER",()->{screen.dismiss();trgConnectRefreshProject();}));
-        page.addView(trgConnectUiButton("OPEN CURRENT ROOM",()->{screen.dismiss();showCodeScreen();}));
-        page.addView(trgConnectUiButton("CLOSE",screen::dismiss));
+        page.addView(axolotlConnectUiButton("REFRESH FROM SERVER",()->{screen.dismiss();axolotlConnectRefreshProject();}));
+        page.addView(axolotlConnectUiButton("OPEN CURRENT ROOM",()->{screen.dismiss();showCodeScreen();}));
+        page.addView(axolotlConnectUiButton("CLOSE",screen::dismiss));
         screen.setContentView(page); screen.show();
         if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
     }
 
-    private void trgConnectPickSharedFile() {
-        if(trgConnectRoomId.isEmpty())return;
+    private void axolotlConnectPickSharedFile() {
+        if(axolotlConnectRoomId.isEmpty())return;
         Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("*/*");
         pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(pick,REQUEST_CONNECT_FILE_PICK);
     }
 
-    private void trgConnectUploadSharedFile(Uri uri) {
-        final String transferRoom=trgConnectRoomId, transferToken=trgConnectParticipantToken;
+    private void axolotlConnectUploadSharedFile(Uri uri) {
+        final String transferRoom=axolotlConnectRoomId, transferToken=axolotlConnectParticipantToken;
         Toast.makeText(this,"Uploading file to the current room…",Toast.LENGTH_SHORT).show();
         new Thread(()->{
             try(InputStream in=getContentResolver().openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 if(in==null)throw new IOException("Could not open the selected file.");byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1){out.write(buffer,0,n);if(out.size()>10*1024*1024)throw new IOException("Files must be 10 MB or smaller.");}
                 byte[] bytes=out.toByteArray();if(bytes.length==0)throw new IOException("The selected file is empty.");String name=getDocumentName(uri);String mime=getContentResolver().getType(uri);if(mime==null)mime="application/octet-stream";
-                JSONObject start=TrgConnectClient.request("POST","/api/rooms/"+transferRoom+"/files/start",TrgConnectClient.object("name",name,"size",String.valueOf(bytes.length),"contentType",mime),transferToken);
+                JSONObject start=AxolotlConnectClient.request("POST","/api/rooms/"+transferRoom+"/files/start",AxolotlConnectClient.object("name",name,"size",String.valueOf(bytes.length),"contentType",mime),transferToken);
                 String fileId=start.getString("fileId");int chunkSize=start.optInt("chunkSize",49152),count=start.optInt("chunkCount");
-                for(int i=0;i<count;i++){int from=i*chunkSize,to=Math.min(bytes.length,from+chunkSize);byte[] part=Arrays.copyOfRange(bytes,from,to);JSONObject chunk=new JSONObject();chunk.put("data",Base64.encodeToString(part,Base64.NO_WRAP));TrgConnectClient.request("POST","/api/rooms/"+transferRoom+"/files/chunk/"+fileId+"/"+i,chunk,transferToken);}
-                TrgConnectClient.request("POST","/api/rooms/"+transferRoom+"/files/finish",TrgConnectClient.object("fileId",fileId),transferToken);
-                runOnUiThread(()->{Toast.makeText(this,"File sent to the room: "+name,Toast.LENGTH_LONG).show();trgConnectShowSharedFiles();});
+                for(int i=0;i<count;i++){int from=i*chunkSize,to=Math.min(bytes.length,from+chunkSize);byte[] part=Arrays.copyOfRange(bytes,from,to);JSONObject chunk=new JSONObject();chunk.put("data",Base64.encodeToString(part,Base64.NO_WRAP));AxolotlConnectClient.request("POST","/api/rooms/"+transferRoom+"/files/chunk/"+fileId+"/"+i,chunk,transferToken);}
+                AxolotlConnectClient.request("POST","/api/rooms/"+transferRoom+"/files/finish",AxolotlConnectClient.object("fileId",fileId),transferToken);
+                runOnUiThread(()->{Toast.makeText(this,"File sent to the room: "+name,Toast.LENGTH_LONG).show();axolotlConnectShowSharedFiles();});
             }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"File transfer failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}
         }).start();
     }
 
-    private void trgConnectShowSharedFiles() {
-        new Thread(()->{try{JSONObject response=TrgConnectClient.request("GET","/api/rooms/"+trgConnectRoomId+"/files/list",null,trgConnectParticipantToken);JSONArray files=response.optJSONArray("files");runOnUiThread(()->{
+    private void axolotlConnectShowSharedFiles() {
+        new Thread(()->{try{JSONObject response=AxolotlConnectClient.request("GET","/api/rooms/"+axolotlConnectRoomId+"/files/list",null,axolotlConnectParticipantToken);JSONArray files=response.optJSONArray("files");runOnUiThread(()->{
             Dialog dialog=new Dialog(this);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(18),dp(20),dp(18),dp(16));page.setBackgroundColor(Color.rgb(15,11,26));
             TextView title=new TextView(this);title.setText("SHARED FILES");title.setTextColor(Color.WHITE);title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
             TextView subtitle=new TextView(this);subtitle.setText("Files shared with everyone in this room · 10 MB maximum per file");subtitle.setTextColor(Color.LTGRAY);subtitle.setPadding(0,dp(6),0,dp(12));page.addView(subtitle);
             ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-            if(files==null||files.length()==0){TextView empty=new TextView(this);empty.setText("No shared files yet. Use SEND FILE TO ROOM to upload one.");empty.setTextColor(Color.LTGRAY);empty.setPadding(dp(8),dp(18),dp(8),dp(18));list.addView(empty);}else for(int i=0;i<files.length();i++){JSONObject file=files.optJSONObject(i);if(file==null)continue;String fileId=file.optString("id"),fileName=file.optString("name");long size=file.optLong("size");String detail=fileName+"\n"+String.format(Locale.ROOT,"%.1f KB",size/1024.0)+" · "+file.optString("uploadedBy");list.addView(trgConnectUiButton(detail,()->trgConnectSharedFileActions(fileId,fileName)));}
-            page.addView(trgConnectUiButton("SEND ANOTHER FILE",()->{dialog.dismiss();trgConnectPickSharedFile();}));page.addView(trgConnectUiButton("CLOSE",dialog::dismiss));dialog.setContentView(page);dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+            if(files==null||files.length()==0){TextView empty=new TextView(this);empty.setText("No shared files yet. Use SEND FILE TO ROOM to upload one.");empty.setTextColor(Color.LTGRAY);empty.setPadding(dp(8),dp(18),dp(8),dp(18));list.addView(empty);}else for(int i=0;i<files.length();i++){JSONObject file=files.optJSONObject(i);if(file==null)continue;String fileId=file.optString("id"),fileName=file.optString("name");long size=file.optLong("size");String detail=fileName+"\n"+String.format(Locale.ROOT,"%.1f KB",size/1024.0)+" · "+file.optString("uploadedBy");list.addView(axolotlConnectUiButton(detail,()->axolotlConnectSharedFileActions(fileId,fileName)));}
+            page.addView(axolotlConnectUiButton("SEND ANOTHER FILE",()->{dialog.dismiss();axolotlConnectPickSharedFile();}));page.addView(axolotlConnectUiButton("CLOSE",dialog::dismiss));dialog.setContentView(page);dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
         });}catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
 
-    private void trgConnectSharedFileActions(String fileId,String fileName) {
-        new AlertDialog.Builder(this).setTitle(fileName).setItems(new String[]{"Download","Delete"},(d,w)->{if(w==0)trgConnectDownloadSharedFile(fileId,fileName);else new AlertDialog.Builder(this).setTitle("Delete shared file?").setMessage("This removes the file for everyone in the room.").setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(x,y)->new Thread(()->{try{TrgConnectClient.request("POST","/api/rooms/"+trgConnectRoomId+"/files/delete",TrgConnectClient.object("fileId",fileId),trgConnectParticipantToken);runOnUiThread(this::trgConnectShowSharedFiles);}catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show();}).show();
+    private void axolotlConnectSharedFileActions(String fileId,String fileName) {
+        new AlertDialog.Builder(this).setTitle(fileName).setItems(new String[]{"Download","Delete"},(d,w)->{if(w==0)axolotlConnectDownloadSharedFile(fileId,fileName);else new AlertDialog.Builder(this).setTitle("Delete shared file?").setMessage("This removes the file for everyone in the room.").setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(x,y)->new Thread(()->{try{AxolotlConnectClient.request("POST","/api/rooms/"+axolotlConnectRoomId+"/files/delete",AxolotlConnectClient.object("fileId",fileId),axolotlConnectParticipantToken);runOnUiThread(this::axolotlConnectShowSharedFiles);}catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show();}).show();
     }
 
-    private void trgConnectDownloadSharedFile(String fileId,String fileName) {
-        final String transferRoom=trgConnectRoomId, transferToken=trgConnectParticipantToken;
+    private void axolotlConnectDownloadSharedFile(String fileId,String fileName) {
+        final String transferRoom=axolotlConnectRoomId, transferToken=axolotlConnectParticipantToken;
         Toast.makeText(this,"Preparing download…",Toast.LENGTH_SHORT).show();
-        new Thread(()->{try{JSONObject list=TrgConnectClient.request("GET","/api/rooms/"+transferRoom+"/files/list",null,transferToken);JSONArray files=list.optJSONArray("files");long size=0;for(int i=0;files!=null&&i<files.length();i++){JSONObject f=files.optJSONObject(i);if(f!=null&&fileId.equals(f.optString("id")))size=f.optLong("size");}if(size<=0||size>10*1024*1024)throw new IOException("File size is invalid.");int count=(int)((size+49151)/49152);ByteArrayOutputStream out=new ByteArrayOutputStream();for(int i=0;i<count;i++){JSONObject chunk=TrgConnectClient.request("GET","/api/rooms/"+transferRoom+"/files/get/"+fileId+"/"+i,null,transferToken);out.write(Base64.decode(chunk.getString("data"),Base64.DEFAULT));}byte[] bytes=out.toByteArray();if(bytes.length!=size)throw new IOException("Downloaded file size does not match.");runOnUiThread(()->{trgConnectPendingDownload=bytes;trgConnectPendingDownloadName=fileName;Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);save.addCategory(Intent.CATEGORY_OPENABLE);save.setType("*/*");save.putExtra(Intent.EXTRA_TITLE,fileName);startActivityForResult(save,REQUEST_CONNECT_FILE_SAVE);});}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Download failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+        new Thread(()->{try{JSONObject list=AxolotlConnectClient.request("GET","/api/rooms/"+transferRoom+"/files/list",null,transferToken);JSONArray files=list.optJSONArray("files");long size=0;for(int i=0;files!=null&&i<files.length();i++){JSONObject f=files.optJSONObject(i);if(f!=null&&fileId.equals(f.optString("id")))size=f.optLong("size");}if(size<=0||size>10*1024*1024)throw new IOException("File size is invalid.");int count=(int)((size+49151)/49152);ByteArrayOutputStream out=new ByteArrayOutputStream();for(int i=0;i<count;i++){JSONObject chunk=AxolotlConnectClient.request("GET","/api/rooms/"+transferRoom+"/files/get/"+fileId+"/"+i,null,transferToken);out.write(Base64.decode(chunk.getString("data"),Base64.DEFAULT));}byte[] bytes=out.toByteArray();if(bytes.length!=size)throw new IOException("Downloaded file size does not match.");runOnUiThread(()->{axolotlConnectPendingDownload=bytes;axolotlConnectPendingDownloadName=fileName;Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT);save.addCategory(Intent.CATEGORY_OPENABLE);save.setType("*/*");save.putExtra(Intent.EXTRA_TITLE,fileName);startActivityForResult(save,REQUEST_CONNECT_FILE_SAVE);});}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Download failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
 
-    private void trgConnectProjectPathDialog(Dialog parent, boolean createFile) {
-        EditText input=trgConnectInput(createFile?"src/main.axo":"src");
+    private void axolotlConnectProjectPathDialog(Dialog parent, boolean createFile) {
+        EditText input=axolotlConnectInput(createFile?"src/main.axo":"src");
         LinearLayout field=new LinearLayout(this);
         field.setOrientation(LinearLayout.VERTICAL);
         field.setPadding(dp(8),dp(4),dp(8),dp(2));
@@ -4413,83 +4413,83 @@ public final class MainActivity extends Activity {
             .setNegativeButton("CANCEL",null)
             .setPositiveButton("CREATE",(d,w)->{
                 String path=input.getText().toString().trim();
-                trgConnectProjectCommand(createFile?"file_create":"folder_create",path,"");
+                axolotlConnectProjectCommand(createFile?"file_create":"folder_create",path,"");
                 parent.dismiss();
                 parent.getWindow();
-                showTrgConnectProjectFiles();
+                showAxolotlConnectProjectFiles();
             }).show();
     }
 
-    private void trgConnectOpenProjectPath(String path) {
-        JSONObject item=trgConnectProject.optJSONObject(path);
+    private void axolotlConnectOpenProjectPath(String path) {
+        JSONObject item=axolotlConnectProject.optJSONObject(path);
         if(item==null){Toast.makeText(this,"Project entry is unavailable.",Toast.LENGTH_SHORT).show();return;}
         if(!"file".equals(item.optString("type"))){Toast.makeText(this,"Folder: "+path,Toast.LENGTH_SHORT).show();return;}
         currentDocumentName=path;sourceText=item.optString("content","");openDocuments.put(currentDocumentName,sourceText);
         if(editor!=null && !editor.getText().toString().equals(sourceText)) preserveEditorRecovery(editor.getText().toString());
-        trgConnectRemoteApplying=true;
+        axolotlConnectRemoteApplying=true;
         if(editor!=null){editor.setText(sourceText);editor.setSelection(0);}
-        trgConnectRemoteApplying=false;refreshFileTabs();showCodeScreen();
+        axolotlConnectRemoteApplying=false;refreshFileTabs();showCodeScreen();
         status.setText("Phexora Connect · Editing "+path);
     }
 
-    private void trgConnectProjectCommand(String type,String path,String text) {
+    private void axolotlConnectProjectCommand(String type,String path,String text) {
         if(path.isEmpty()||path.startsWith("/")||path.contains("..")){Toast.makeText(this,"Use a safe relative project path.",Toast.LENGTH_LONG).show();return;}
-        WebSocket socket=trgConnectSocket;if(socket==null){Toast.makeText(this,"Room is not connected.",Toast.LENGTH_SHORT).show();return;}
+        WebSocket socket=axolotlConnectSocket;if(socket==null){Toast.makeText(this,"Room is not connected.",Toast.LENGTH_SHORT).show();return;}
         try{JSONObject payload=new JSONObject();payload.put("path",path);payload.put("text",text);JSONObject packet=new JSONObject();packet.put("type",type);packet.put("payload",payload);socket.send(packet.toString());
-            JSONObject item=new JSONObject();item.put("type","file_delete".equals(type)?"deleted":"folder_create".equals(type)?"folder":"file");item.put("content",text);if("file_delete".equals(type))trgConnectProject.remove(path);else trgConnectProject.put(path,item);}
+            JSONObject item=new JSONObject();item.put("type","file_delete".equals(type)?"deleted":"folder_create".equals(type)?"folder":"file");item.put("content",text);if("file_delete".equals(type))axolotlConnectProject.remove(path);else axolotlConnectProject.put(path,item);}
         catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}
     }
 
-    private void trgConnectRefreshProject() {
-        String id=trgConnectRoomId, token=trgConnectParticipantToken;
-        new Thread(()->{try{JSONObject result=TrgConnectClient.request("GET","/api/rooms/"+id+"/data",null,token);JSONObject project=result.optJSONObject("project");runOnUiThread(()->{if(project!=null){trgConnectProject=project;trgConnectLoadProjectDocument(project);Toast.makeText(this,"Project refreshed.",Toast.LENGTH_SHORT).show();}});}
+    private void axolotlConnectRefreshProject() {
+        String id=axolotlConnectRoomId, token=axolotlConnectParticipantToken;
+        new Thread(()->{try{JSONObject result=AxolotlConnectClient.request("GET","/api/rooms/"+id+"/data",null,token);JSONObject project=result.optJSONObject("project");runOnUiThread(()->{if(project!=null){axolotlConnectProject=project;axolotlConnectLoadProjectDocument(project);Toast.makeText(this,"Project refreshed.",Toast.LENGTH_SHORT).show();}});}
             catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
     }
 
-    private void trgConnectStartProjectPolling(String roomId, int generation) {
-        if (trgConnectProjectPollRunnable != null) trgConnectHandler.removeCallbacks(trgConnectProjectPollRunnable);
-        trgConnectProjectPollRunnable = new Runnable() {
+    private void axolotlConnectStartProjectPolling(String roomId, int generation) {
+        if (axolotlConnectProjectPollRunnable != null) axolotlConnectHandler.removeCallbacks(axolotlConnectProjectPollRunnable);
+        axolotlConnectProjectPollRunnable = new Runnable() {
             @Override public void run() {
-                if (generation != trgConnectSocketGeneration || !roomId.equals(trgConnectRoomId)
-                        || trgConnectParticipantToken.isEmpty() || isFinishing() || isDestroyed()) return;
-                final String token = trgConnectParticipantToken;
+                if (generation != axolotlConnectSocketGeneration || !roomId.equals(axolotlConnectRoomId)
+                        || axolotlConnectParticipantToken.isEmpty() || isFinishing() || isDestroyed()) return;
+                final String token = axolotlConnectParticipantToken;
                 new Thread(() -> {
                     try {
-                        JSONObject result = TrgConnectClient.request("GET", "/api/rooms/" + roomId + "/data", null, token);
+                        JSONObject result = AxolotlConnectClient.request("GET", "/api/rooms/" + roomId + "/data", null, token);
                         JSONObject project = result.optJSONObject("project");
                         if (project != null) runOnUiThread(() -> {
-                            if (generation != trgConnectSocketGeneration || !roomId.equals(trgConnectRoomId)) return;
-                            trgConnectProject = project;
+                            if (generation != axolotlConnectSocketGeneration || !roomId.equals(axolotlConnectRoomId)) return;
+                            axolotlConnectProject = project;
                             JSONObject current = project.optJSONObject(currentDocumentName);
                             if (current != null && "file".equals(current.optString("type"))
-                                    && editor != null && System.currentTimeMillis() - trgConnectLastLocalEditAt > 1800L) {
+                                    && editor != null && System.currentTimeMillis() - axolotlConnectLastLocalEditAt > 1800L) {
                                 String serverText = current.optString("content", "");
-                                if (!editor.getText().toString().equals(serverText)) trgConnectApplyRemoteText(serverText);
+                                if (!editor.getText().toString().equals(serverText)) axolotlConnectApplyRemoteText(serverText);
                             }
                         });
                     } catch (Exception ignored) { }
-                    trgConnectHandler.postDelayed(this, 4000L);
-                }, "trg-connect-project-poll").start();
+                    axolotlConnectHandler.postDelayed(this, 4000L);
+                }, "axolotl-connect-project-poll").start();
             }
         };
-        trgConnectHandler.postDelayed(trgConnectProjectPollRunnable, 4000L);
+        axolotlConnectHandler.postDelayed(axolotlConnectProjectPollRunnable, 4000L);
     }
 
-    private void trgConnectLeaveRoom() {
-        trgConnectSocketGeneration++;
-        trgConnectHandler.removeCallbacks(trgConnectPresenceHeartbeat);
-        if(trgConnectProjectPollRunnable!=null){trgConnectHandler.removeCallbacks(trgConnectProjectPollRunnable);trgConnectProjectPollRunnable=null;}
-        if(trgConnectReconnectRunnable!=null){trgConnectHandler.removeCallbacks(trgConnectReconnectRunnable);trgConnectReconnectRunnable=null;}
-        if(trgConnectSocket!=null){trgConnectSocket.close(1000,"Left room");trgConnectSocket=null;}
-        trgConnectRoomId="";trgConnectParticipantToken="";trgConnectSetEditPermission(true);trgConnectRemoteCursors.clear();
-        if(trgConnectCursorOverlay!=null)trgConnectCursorOverlay.removeAllViews();
+    private void axolotlConnectLeaveRoom() {
+        axolotlConnectSocketGeneration++;
+        axolotlConnectHandler.removeCallbacks(axolotlConnectPresenceHeartbeat);
+        if(axolotlConnectProjectPollRunnable!=null){axolotlConnectHandler.removeCallbacks(axolotlConnectProjectPollRunnable);axolotlConnectProjectPollRunnable=null;}
+        if(axolotlConnectReconnectRunnable!=null){axolotlConnectHandler.removeCallbacks(axolotlConnectReconnectRunnable);axolotlConnectReconnectRunnable=null;}
+        if(axolotlConnectSocket!=null){axolotlConnectSocket.close(1000,"Left room");axolotlConnectSocket=null;}
+        axolotlConnectRoomId="";axolotlConnectParticipantToken="";axolotlConnectSetEditPermission(true);axolotlConnectRemoteCursors.clear();
+        if(axolotlConnectCursorOverlay!=null)axolotlConnectCursorOverlay.removeAllViews();
         status.setText("Phexora Connect · Disconnected"); Toast.makeText(this,"Left collaboration room.",Toast.LENGTH_SHORT).show();
     }
 
     private void dispatchStudioAction(String action) {
         switch (action) {
             case "connect":
-                showTrgConnectDialog();
+                showAxolotlConnectDialog();
                 break;
             case "menu":
                 showStudioMenu();
@@ -4531,7 +4531,7 @@ public final class MainActivity extends Activity {
                 createDocument(currentDocumentName, REQUEST_EXPORT);
                 break;
             case "package":
-                createDocument("program.trgpack", REQUEST_PACKAGE);
+                createDocument("program.axolotlpack", REQUEST_PACKAGE);
                 break;
             case "preview":
                 status.setText("Program UI preview is temporarily disabled in Axolotl Studio.");
@@ -4589,7 +4589,7 @@ public final class MainActivity extends Activity {
             case "closemenu":
                 break;
             default:
-                if (action.regionMatches(true, 0, "media:", 0, 6)) displayTrgMedia(action);
+                if (action.regionMatches(true, 0, "media:", 0, 6)) displayAxolotlMedia(action);
                 else if (action.regionMatches(true, 0, "wasm:", 0, 5)) displayWebAssembly(action.substring(5));
                 else if (action.regionMatches(true, 0, "webpage:", 0, 8)) displayWebPage(action.substring(8));
                 else showError("Unknown Axolotl Studio action", new IllegalArgumentException(action));
@@ -4613,11 +4613,11 @@ public final class MainActivity extends Activity {
                     stream.write(source.getBytes(StandardCharsets.UTF_8));
                 }
                 result = nativeCompileBytecode(sourceFile.getAbsolutePath(), bytecodeFile.getAbsolutePath());
-                if (execute && result.startsWith("Compiled TRG bytecode:")) {
+                if (execute && result.startsWith("Compiled Axolotl bytecode:")) {
                     result += "\n\n" + nativeRunBytecode(bytecodeFile.getAbsolutePath());
                 }
             } catch (Exception error) {
-                result = "TRGVM error: " + error.getMessage();
+                result = "AXOLOTLVM error: " + error.getMessage();
             }
             final String displayed = result;
             runOnUiThread(() -> {
@@ -4627,8 +4627,8 @@ public final class MainActivity extends Activity {
                 editorSurface.setVisibility(View.GONE);
                 outputScreen.setVisibility(View.VISIBLE);
                 output.setText(displayed);
-                status.setText(execute ? "TRGVM bytecode run  |  " + currentDocumentName
-                        : "TRGVM bytecode compiled  |  " + currentDocumentName);
+                status.setText(execute ? "AXOLOTLVM bytecode run  |  " + currentDocumentName
+                        : "AXOLOTLVM bytecode compiled  |  " + currentDocumentName);
             });
         });
     }
@@ -4667,7 +4667,7 @@ public final class MainActivity extends Activity {
                         android.content.res.ColorStateList.valueOf(
                                 Color.argb(42, 220, 195, 255)), null, null));
             }
-            control.setOnClickListener(view -> onTrgStudioAction(action));
+            control.setOnClickListener(view -> onAxolotlStudioAction(action));
             LinearLayout.LayoutParams params =
                     new LinearLayout.LayoutParams(0, -1, 1f);
             params.setMargins(dp(4), dp(1), dp(4), dp(1));
@@ -4707,7 +4707,7 @@ public final class MainActivity extends Activity {
                         android.content.res.ColorStateList.valueOf(
                                 Color.argb(42, 220, 195, 255)), null, null));
             }
-            control.setOnClickListener(view -> onTrgStudioAction(action));
+            control.setOnClickListener(view -> onAxolotlStudioAction(action));
             LinearLayout.LayoutParams params =
                     new LinearLayout.LayoutParams(0, -1, 1f);
             params.setMargins(dp(3), dp(1), dp(3), dp(1));
@@ -4771,7 +4771,7 @@ public final class MainActivity extends Activity {
 
     private void showStudioMenu(View anchor) {
         // The menu is core editor navigation. Render it directly with native
-        // Android controls instead of executing a TRG asset on the shared
+        // Android controls instead of executing a Axolotl asset on the shared
         // interpreter thread. This avoids menu lockups after long editor sessions,
         // scheduled callbacks, or an earlier native execution.
         if (studioMenuDialog != null) {
@@ -4787,7 +4787,7 @@ public final class MainActivity extends Activity {
     private void showNativeStudioMenuFallback() {
         final String[] labels = {
                 "RUN PROGRAM", "WORKSPACE MODE SETTINGS", "BACK TO CODE", "LOAD EXAMPLE",
-                "IMPORT FILE", "EXPORT SOURCE", "CREATE TRGPACK", "COMMAND DICTIONARY",
+                "IMPORT FILE", "EXPORT SOURCE", "CREATE AxolotlPACK", "COMMAND DICTIONARY",
                 "EDITOR SETTINGS", "PROJECT MANAGER", "GIT WORKSPACE", "DEBUG CODE",
                 "COMPILE BYTECODE", "RUN BYTECODE", "CHECK FOR INTERPRETER UPDATES", "RECOVER PREVIOUS CODE"
         };
@@ -4879,7 +4879,7 @@ public final class MainActivity extends Activity {
     }
 
     private void installStudioMenuHitTargets(FrameLayout surface, JSONObject menuState, Dialog dialog) {
-        // Keep the TRG-rendered menu, but give each visible button a native
+        // Keep the Axolotl-rendered menu, but give each visible button a native
         // Android hit target. This avoids missed taps caused by preview scaling,
         // canvas coordinate conversion, or stale button-order metadata.
         surface.post(() -> {
@@ -4905,7 +4905,7 @@ public final class MainActivity extends Activity {
                 hitTarget.setFocusable(false);
                 hitTarget.setContentDescription(button.optString("label", action));
                 hitTarget.setOnClickListener(view -> {
-                    if (studioMenuDialog == dialog) onTrgStudioAction(action);
+                    if (studioMenuDialog == dialog) onAxolotlStudioAction(action);
                 });
                 FrameLayout.LayoutParams targetParams =
                         new FrameLayout.LayoutParams(width, height);
@@ -4937,7 +4937,7 @@ public final class MainActivity extends Activity {
         try (InputStream input = getAssets().open("dictionary.txt")) {
             return readText(input);
         } catch (Exception exception) {
-            android.util.Log.e("TRGEditor", "Could not read the bundled TRG dictionary", exception);
+            android.util.Log.e("AxolotlEditor", "Could not read the bundled Axolotl dictionary", exception);
             return "AXOLOTL-LANG DICTIONARY\\n\\nThe bundled dictionary.txt asset could not be loaded.";
         }
     }
@@ -5063,7 +5063,7 @@ public final class MainActivity extends Activity {
             addEditorBackgroundSlider(content, "BLUR", 100, Math.round(editorBackgroundBlur), value -> editorBackgroundBlur = value);
             addEditorBackgroundSlider(content, "DARKNESS", 100, Math.round(editorBackgroundDarkness), value -> editorBackgroundDarkness = value);
             addEditorBackgroundSlider(content, "OPACITY", 100, Math.round(editorBackgroundOpacity), value -> editorBackgroundOpacity = value);
-            TextView resetBackground = settingsButton("RESET TO TRG PURPLE", false);
+            TextView resetBackground = settingsButton("RESET TO Axolotl PURPLE", false);
             resetBackground.setOnClickListener(v -> {
                 editorBackgroundType = "color"; editorBackgroundUri = ""; editorBackgroundColor = Color.rgb(16, 12, 27);
                 editorBackgroundBlur = 0; editorBackgroundDarkness = 35; editorBackgroundOpacity = 100;
@@ -5207,7 +5207,7 @@ public final class MainActivity extends Activity {
             copy.setOnClickListener(v -> {
                 String value = formattedColor(selected[0], formats[formatIndex[0]], usePrefix[0]);
                 ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("TRG color", value));
+                if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Axolotl color", value));
                 status.setText("Copied " + value);
             });
             content.addView(copy, new LinearLayout.LayoutParams(-1, dp(52)));
@@ -5418,7 +5418,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Commit project changes")
                 .setView(message).setNegativeButton("CANCEL", null)
                 .setPositiveButton("COMMIT", (d, w) -> runGitTask("Commit", () -> {
-                    GitWorkspace.commit(projectRootDirectory(), message.getText().toString(), "Axolotl Studio", "studio@trg.local");
+                    GitWorkspace.commit(projectRootDirectory(), message.getText().toString(), "Axolotl Studio", "studio@axolotl.local");
                     return "Changes committed.";
                 })).show();
     }
@@ -5664,7 +5664,7 @@ public final class MainActivity extends Activity {
         String kind = target.isDirectory() ? "folder" : "file";
         new AlertDialog.Builder(this)
                 .setTitle("Delete " + kind + "?")
-                .setMessage("Move '" + target.getName() + "' to the TRG trash? You can restore it with Undo.")
+                .setMessage("Move '" + target.getName() + "' to the Axolotl trash? You can restore it with Undo.")
                 .setNegativeButton("CANCEL", null)
                 .setPositiveButton("DELETE", (dialog, which) -> archiveProjectItem(target))
                 .show();
@@ -6066,7 +6066,7 @@ public final class MainActivity extends Activity {
             if (label.length() > 15) label = label.substring(0, 12) + "...";
             String style = names.get(i).equals(currentDocumentName) ? "tab-active" : "tab-idle";
             script.append("button style ").append(style).append(" name tab_").append(i)
-                    .append(" label ").append(trgQuote(label))
+                    .append(" label ").append(axolotlQuote(label))
                     .append(" x ").append(tabX).append(" y 10 w ").append(tabW)
                     .append(" h 80\n");
             script.append("button style tab-close name close_").append(i)
@@ -6080,7 +6080,7 @@ public final class MainActivity extends Activity {
             try {
                 raw = nativeRun(script.toString());
             } catch (RuntimeException exception) {
-                android.util.Log.e("TRGStudio", "Axolotl file tabs failed to render", exception);
+                android.util.Log.e("AxolotlStudio", "Axolotl file tabs failed to render", exception);
                 return;
             }
             runOnUiThread(() -> {
@@ -6092,7 +6092,7 @@ public final class MainActivity extends Activity {
                     studioTabsView.removeViews(0, studioTabsView.getChildCount());
                     studioTabsView.post(() -> installStudioTabHitTargets(state, names, revision));
                 } catch (JSONException | RuntimeException exception) {
-                    android.util.Log.e("TRGStudio", "Could not install Axolotl file tabs", exception);
+                    android.util.Log.e("AxolotlStudio", "Could not install Axolotl file tabs", exception);
                 }
             });
         });
@@ -6143,7 +6143,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private String trgQuote(String value) {
+    private String axolotlQuote(String value) {
         return "\"" + value.replace("\\", "\\\\")
                 .replace("\"", "\\\"")
                 .replace("\n", " ").replace("\r", " ") + "\"";
@@ -6216,7 +6216,7 @@ public final class MainActivity extends Activity {
     private void confirmDeleteDocument(String name) {
         new AlertDialog.Builder(this)
                 .setTitle("Delete " + new File(name).getName() + "?")
-                .setMessage("This moves the project source file to TRG trash. Use Undo to restore it. Closing a tab does not delete it.")
+                .setMessage("This moves the project source file to Axolotl trash. Use Undo to restore it. Closing a tab does not delete it.")
                 .setNegativeButton("CANCEL", null)
                 .setPositiveButton("DELETE", (dialog, which) -> deleteDocument(name))
                 .show();
@@ -6470,14 +6470,14 @@ public final class MainActivity extends Activity {
         programPreview.invalidate();
     }
 
-    // Receives interleaved stereo PCM directly from the native TRG synthesizer.
+    // Receives interleaved stereo PCM directly from the native Axolotl synthesizer.
     // The final empty chunk drains the stream and releases the output device.
-    public synchronized void onTrgAudio(short[] samples, boolean finished) {
+    public synchronized void onAxolotlAudio(short[] samples, boolean finished) {
         if (finished) {
-            AudioTrack track = trgSynthAudioTrack;
+            AudioTrack track = axolotlSynthAudioTrack;
             if (track != null) {
                 try {
-                    final long targetFrames = trgSynthFramesWritten;
+                    final long targetFrames = axolotlSynthFramesWritten;
                     final long deadline = android.os.SystemClock.elapsedRealtime() + 65000L;
                     while (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING
                             && (((long) track.getPlaybackHeadPosition()) & 0xffffffffL) < targetFrames
@@ -6492,40 +6492,40 @@ public final class MainActivity extends Activity {
                 } catch (IllegalStateException ignored) {
                 } finally {
                     track.release();
-                    trgSynthAudioTrack = null;
-                    trgSynthFramesWritten = 0L;
+                    axolotlSynthAudioTrack = null;
+                    axolotlSynthFramesWritten = 0L;
                 }
             }
             return;
         }
         if (samples == null || samples.length == 0) return;
-        if (trgSynthAudioTrack == null) {
+        if (axolotlSynthAudioTrack == null) {
             int minimum = AudioTrack.getMinBufferSize(44100, AudioFormat.CHANNEL_OUT_STEREO,
                     AudioFormat.ENCODING_PCM_16BIT);
             if (minimum <= 0) throw new IllegalStateException("Android audio output is unavailable");
             int bufferBytes = Math.max(minimum * 2, 16384);
-            trgSynthAudioTrack = new AudioTrack(AudioManager.STREAM_MUSIC, 44100,
+            axolotlSynthAudioTrack = new AudioTrack(AudioManager.STREAM_MUSIC, 44100,
                     AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT,
                     bufferBytes, AudioTrack.MODE_STREAM);
-            if (trgSynthAudioTrack.getState() != AudioTrack.STATE_INITIALIZED) {
-                trgSynthAudioTrack.release();
-                trgSynthAudioTrack = null;
+            if (axolotlSynthAudioTrack.getState() != AudioTrack.STATE_INITIALIZED) {
+                axolotlSynthAudioTrack.release();
+                axolotlSynthAudioTrack = null;
                 throw new IllegalStateException("Could not initialize Android audio output");
             }
-            trgSynthFramesWritten = 0L;
-            trgSynthAudioTrack.play();
+            axolotlSynthFramesWritten = 0L;
+            axolotlSynthAudioTrack.play();
         }
         int offset = 0;
         while (offset < samples.length) {
-            int written = trgSynthAudioTrack.write(samples, offset, samples.length - offset,
+            int written = axolotlSynthAudioTrack.write(samples, offset, samples.length - offset,
                     AudioTrack.WRITE_BLOCKING);
             if (written <= 0) throw new IllegalStateException("Android audio stream stopped");
             offset += written;
         }
-        trgSynthFramesWritten += samples.length / 2L;
+        axolotlSynthFramesWritten += samples.length / 2L;
     }
 
-    private void displayTrgMedia(String action) {
+    private void displayAxolotlMedia(String action) {
         String[] parts = action.split(":", 3);
         if (parts.length != 3) { showError("Media command failed", new IllegalArgumentException("Expected media type and file path.")); return; }
         String type = parts[1].toLowerCase(Locale.ROOT);
@@ -6552,7 +6552,7 @@ public final class MainActivity extends Activity {
             if (activeAudio == null) { showError("Audio could not be opened", new IllegalArgumentException(file.getName())); return; }
             MediaPlayer player = activeAudio;
             AlertDialog dialog = new AlertDialog.Builder(this).setTitle(file.getName())
-                    .setMessage("Playing audio from the TRG project folder.")
+                    .setMessage("Playing audio from the Axolotl project folder.")
                     .setPositiveButton("Close", null).create();
             dialog.setOnDismissListener(ignored -> {
                 if (activeAudio == player) { player.release(); activeAudio = null; }
@@ -6573,9 +6573,9 @@ public final class MainActivity extends Activity {
             String encoded = Base64.encodeToString(bytes, Base64.NO_WRAP);
             String html = "<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'>"
                     + "<body style='margin:0;background:#111;color:#eee;font:16px sans-serif;padding:20px'>"
-                    + "<h2>TRG WebAssembly</h2><p>" + module.getName() + "</p><pre id='status'>Loading module…</pre>"
+                    + "<h2>Axolotl WebAssembly</h2><p>" + module.getName() + "</p><pre id='status'>Loading module…</pre>"
                     + "<script>try{const b=Uint8Array.from(atob('" + encoded + "'),c=>c.charCodeAt(0));"
-                    + "WebAssembly.instantiate(b,{env:{}}).then(r=>{window.trgWasm=r.instance;"
+                    + "WebAssembly.instantiate(b,{env:{}}).then(r=>{window.axolotlWasm=r.instance;"
                     + "document.getElementById('status').textContent='Module loaded and its start function ran.';})"
                     + ".catch(e=>document.getElementById('status').textContent='Module error: '+e); }"
                     + "catch(e){document.getElementById('status').textContent='Module error: '+e}</script></body>";
@@ -6638,7 +6638,7 @@ public final class MainActivity extends Activity {
         window.setStatusBarColor(Color.TRANSPARENT);
         window.setNavigationBarColor(Color.TRANSPARENT);
         // Do not let Android add a contrast-protection scrim over the top of
-        // fullscreen TRG previews. The preview must own the complete canvas.
+        // fullscreen Axolotl previews. The preview must own the complete canvas.
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             window.setStatusBarContrastEnforced(false);
             window.setNavigationBarContrastEnforced(false);
@@ -6955,7 +6955,7 @@ public final class MainActivity extends Activity {
                 for (String line : lines) if (line.startsWith("ERROR")) { lastRunError = line; break; }
                 status.setText("Error: " + state.optInt("errors") + " issue(s)");
             } else if (!showingOutput) {
-                status.setText("Ready  |  TRG C++ interpreter");
+                status.setText("Ready  |  Axolotl C++ interpreter");
             } else if (state.optJSONArray("every") != null && state.optJSONArray("every").length() > 0) {
                 status.setText("Running  |  repeating game/update code");
             } else {
@@ -6996,12 +6996,12 @@ public final class MainActivity extends Activity {
                 }
             }
         } catch (JSONException exception) {
-            android.util.Log.e("TRGStudio", "Could not apply scheduled frame state", exception);
+            android.util.Log.e("AxolotlStudio", "Could not apply scheduled frame state", exception);
         }
     }
 
 
-    private static String trgControlForAndroidKey(int keyCode) {
+    private static String axolotlControlForAndroidKey(int keyCode) {
         if (keyCode >= android.view.KeyEvent.KEYCODE_A && keyCode <= android.view.KeyEvent.KEYCODE_Z)
             return "key_" + (char) ('a' + keyCode - android.view.KeyEvent.KEYCODE_A);
         if (keyCode >= android.view.KeyEvent.KEYCODE_0 && keyCode <= android.view.KeyEvent.KEYCODE_9)
@@ -7053,7 +7053,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private static float[] trgApplyStickDeadzone(float x, float y) {
+    private static float[] axolotlApplyStickDeadzone(float x, float y) {
         float magnitude = (float) Math.hypot(x, y);
         final float deadzone = 0.18f;
         if (magnitude <= deadzone) return new float[]{0f, 0f};
@@ -7063,7 +7063,7 @@ public final class MainActivity extends Activity {
                 Math.max(-1f, Math.min(1f, y * factor))};
     }
 
-    private static String trgControllerDpadForAndroidKey(int keyCode) {
+    private static String axolotlControllerDpadForAndroidKey(int keyCode) {
         switch (keyCode) {
             case android.view.KeyEvent.KEYCODE_DPAD_UP: return "controller_dpad_up";
             case android.view.KeyEvent.KEYCODE_DPAD_DOWN: return "controller_dpad_down";
@@ -7073,7 +7073,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private static float trgTriggerAxis(MotionEvent event, int primary, int fallback) {
+    private static float axolotlTriggerAxis(MotionEvent event, int primary, int fallback) {
         float value = event.getAxisValue(primary);
         if (Math.abs(value) < 0.0001f) value = event.getAxisValue(fallback);
         return value < 0f ? (value + 1f) * 0.5f : Math.min(1f, value);
@@ -7081,12 +7081,12 @@ public final class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent event) {
-        String control = trgControlForAndroidKey(event.getKeyCode());
+        String control = axolotlControlForAndroidKey(event.getKeyCode());
         if (!control.isEmpty() && (event.getAction() == android.view.KeyEvent.ACTION_DOWN ||
                 event.getAction() == android.view.KeyEvent.ACTION_UP)) {
             String state = event.getAction() == android.view.KeyEvent.ACTION_DOWN ? "press" : "released";
             nativeSetMobileInput(control, state);
-            String dpad = trgControllerDpadForAndroidKey(event.getKeyCode());
+            String dpad = axolotlControllerDpadForAndroidKey(event.getKeyCode());
             if (!dpad.isEmpty()) nativeSetMobileInput(dpad, state);
             if (control.startsWith("controller_") || !dpad.isEmpty())
                 nativeSetMobileInput("controller_connected", "press");
@@ -7098,21 +7098,21 @@ public final class MainActivity extends Activity {
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
         if ((event.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) ==
                 android.view.InputDevice.SOURCE_JOYSTICK && event.getAction() == MotionEvent.ACTION_MOVE) {
-            float[] left = trgApplyStickDeadzone(event.getAxisValue(MotionEvent.AXIS_X),
+            float[] left = axolotlApplyStickDeadzone(event.getAxisValue(MotionEvent.AXIS_X),
                     -event.getAxisValue(MotionEvent.AXIS_Y));
             float rightX = event.getAxisValue(MotionEvent.AXIS_RX);
             float rightY = event.getAxisValue(MotionEvent.AXIS_RY);
             if (Math.abs(rightX) < 0.0001f) rightX = event.getAxisValue(MotionEvent.AXIS_Z);
             if (Math.abs(rightY) < 0.0001f) rightY = event.getAxisValue(MotionEvent.AXIS_RZ);
-            float[] right = trgApplyStickDeadzone(rightX, -rightY);
+            float[] right = axolotlApplyStickDeadzone(rightX, -rightY);
             nativeSetMobileAxis("controller_left_stick_x", left[0]);
             nativeSetMobileAxis("controller_left_stick_y", left[1]);
             nativeSetMobileAxis("controller_right_stick_x", right[0]);
             nativeSetMobileAxis("controller_right_stick_y", right[1]);
             nativeSetMobileAxis("controller_left_stick_magnitude", (float) Math.hypot(left[0], left[1]));
             nativeSetMobileAxis("controller_right_stick_magnitude", (float) Math.hypot(right[0], right[1]));
-            nativeSetMobileAxis("controller_left_trigger", trgTriggerAxis(event, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE));
-            nativeSetMobileAxis("controller_right_trigger", trgTriggerAxis(event, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS));
+            nativeSetMobileAxis("controller_left_trigger", axolotlTriggerAxis(event, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE));
+            nativeSetMobileAxis("controller_right_trigger", axolotlTriggerAxis(event, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS));
             nativeSetMobileInput("controller_connected", "press");
         }
         return super.dispatchGenericMotionEvent(event);
@@ -7122,17 +7122,17 @@ public final class MainActivity extends Activity {
         return Uri.decode(value == null ? "" : value);
     }
 
-    public void registerTrgAdProvider(String name, TrgMonetization.AdProvider provider) {
-        if (trgMonetization != null) trgMonetization.registerProvider(name, provider);
+    public void registerAxolotlAdProvider(String name, AxolotlMonetization.AdProvider provider) {
+        if (axolotlMonetization != null) axolotlMonetization.registerProvider(name, provider);
     }
 
-    public String queryTrgAndroid(String query) {
+    public String queryAxolotlAndroid(String query) {
         if (query == null) return "";
         String[] parts = query.split("\\|", -1);
         String operation = parts.length == 0 ? "" : parts[0];
         String argument = parts.length > 1 ? decodeAndroidArgument(parts[1]) : "";
         if ("monetize".equals(operation))
-            return trgMonetization == null ? "error:monetization_unavailable" : trgMonetization.execute(query);
+            return axolotlMonetization == null ? "error:monetization_unavailable" : axolotlMonetization.execute(query);
         try {
             if ("apps".equals(operation)) {
                 Intent launcher = new Intent(Intent.ACTION_MAIN);
@@ -7172,9 +7172,9 @@ public final class MainActivity extends Activity {
     private void postAndroidNotification(String title, String message) {
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager == null) return;
-        String channelId = "trg_script_notifications";
+        String channelId = "axolotl_script_notifications";
         if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(new NotificationChannel(channelId, "TRG notifications",
+            manager.createNotificationChannel(new NotificationChannel(channelId, "Axolotl notifications",
                     NotificationManager.IMPORTANCE_DEFAULT));
         }
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
@@ -7291,37 +7291,37 @@ public final class MainActivity extends Activity {
         }
     }
 
-    public String requestTrgInput(String prompt) {
+    public String requestAxolotlInput(String prompt) {
         CountDownLatch completed = new CountDownLatch(1);
         String[] answer = new String[1];
         runOnUiThread(() -> {
-            if (trgInputRow == null || trgInputField == null || trgInputSubmit == null) {
+            if (axolotlInputRow == null || axolotlInputField == null || axolotlInputSubmit == null) {
                 completed.countDown();
                 return;
             }
-            trgInputPrompt.setText(prompt == null ? "" : prompt);
-            trgInputField.setText("");
-            trgInputRow.setVisibility(View.VISIBLE);
-            trgInputSubmit.setOnClickListener(view -> {
+            axolotlInputPrompt.setText(prompt == null ? "" : prompt);
+            axolotlInputField.setText("");
+            axolotlInputRow.setVisibility(View.VISIBLE);
+            axolotlInputSubmit.setOnClickListener(view -> {
                 if (completed.getCount() == 0) return;
-                answer[0] = trgInputField.getText().toString();
+                answer[0] = axolotlInputField.getText().toString();
                 completed.countDown();
                 InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-                if (keyboard != null) keyboard.hideSoftInputFromWindow(trgInputField.getWindowToken(), 0);
-                trgInputRow.setVisibility(View.GONE);
+                if (keyboard != null) keyboard.hideSoftInputFromWindow(axolotlInputField.getWindowToken(), 0);
+                axolotlInputRow.setVisibility(View.GONE);
             });
-            trgInputField.setOnEditorActionListener((view, actionId, event) -> {
+            axolotlInputField.setOnEditorActionListener((view, actionId, event) -> {
                 if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
                         (event != null && event.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER &&
                          event.getAction() == android.view.KeyEvent.ACTION_UP)) {
-                    trgInputSubmit.performClick();
+                    axolotlInputSubmit.performClick();
                     return true;
                 }
                 return false;
             });
-            trgInputField.requestFocus();
+            axolotlInputField.requestFocus();
             InputMethodManager keyboard = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-            if (keyboard != null) keyboard.showSoftInput(trgInputField, InputMethodManager.SHOW_IMPLICIT);
+            if (keyboard != null) keyboard.showSoftInput(axolotlInputField, InputMethodManager.SHOW_IMPLICIT);
             runtimeOutputScroll.post(() -> runtimeOutputScroll.fullScroll(View.FOCUS_DOWN));
         });
         try {
@@ -7331,7 +7331,7 @@ public final class MainActivity extends Activity {
             return null;
         } finally {
             runOnUiThread(() -> {
-                if (trgInputRow != null) trgInputRow.setVisibility(View.GONE);
+                if (axolotlInputRow != null) axolotlInputRow.setVisibility(View.GONE);
             });
         }
         return answer[0];
@@ -7366,8 +7366,8 @@ public final class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
-        if(requestCode==REQUEST_CONNECT_FILE_PICK){trgConnectUploadSharedFile(uri);return;}
-        if(requestCode==REQUEST_CONNECT_FILE_SAVE){try(OutputStream output=getContentResolver().openOutputStream(uri)){if(output==null)throw new IOException("Could not create the destination file.");output.write(trgConnectPendingDownload);output.flush();Toast.makeText(this,"File downloaded: "+trgConnectPendingDownloadName,Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Could not save file: "+e.getMessage(),Toast.LENGTH_LONG).show();}finally{trgConnectPendingDownload=null;trgConnectPendingDownloadName="download.bin";}return;}
+        if(requestCode==REQUEST_CONNECT_FILE_PICK){axolotlConnectUploadSharedFile(uri);return;}
+        if(requestCode==REQUEST_CONNECT_FILE_SAVE){try(OutputStream output=getContentResolver().openOutputStream(uri)){if(output==null)throw new IOException("Could not create the destination file.");output.write(axolotlConnectPendingDownload);output.flush();Toast.makeText(this,"File downloaded: "+axolotlConnectPendingDownloadName,Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Could not save file: "+e.getMessage(),Toast.LENGTH_LONG).show();}finally{axolotlConnectPendingDownload=null;axolotlConnectPendingDownloadName="download.bin";}return;}
         if (requestCode == REQUEST_BACKGROUND_IMAGE || requestCode == REQUEST_BACKGROUND_VIDEO) {
             try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) {}
             editorBackgroundUri=uri.toString(); editorBackgroundType=requestCode==REQUEST_BACKGROUND_VIDEO?"video":"image";
@@ -7403,7 +7403,7 @@ public final class MainActivity extends Activity {
                 status.setText("Imported project asset: " + projectCopy.getName());
                 return;
             }
-            boolean packaged = displayName.toLowerCase(Locale.ROOT).endsWith(".trgpack");
+            boolean packaged = displayName.toLowerCase(Locale.ROOT).endsWith(".axolotlpack");
             sourceText = packaged ? readPackagedSource(input) : readText(input);
             currentDocumentName = normalizeSourceName(packaged ? "program.axo" : displayName);
             openDocuments.put(currentDocumentName, sourceText);
@@ -7441,7 +7441,7 @@ public final class MainActivity extends Activity {
         // Only Axolotl-LANG source and project packages are source imports. Everything
         // else (images, audio, models, fonts, data files, and unknown assets)
         // belongs in the project's assets folder.
-        return !lowerName.endsWith(".axo") && !lowerName.endsWith(".trg") && !lowerName.endsWith(".trgpack");
+        return !lowerName.endsWith(".axo") && !lowerName.endsWith(".trg") && !lowerName.endsWith(".axolotlpack");
     }
 
     private String readPackagedSource(InputStream input) throws Exception {
@@ -7490,11 +7490,11 @@ public final class MainActivity extends Activity {
                 zip.write(source);
                 zip.closeEntry();
                 zip.putNextEntry(new ZipEntry("README.txt"));
-                zip.write(("Axolotl-LANG source package. Import this .trgpack in Axolotl Studio to edit or run it.\n"
+                zip.write(("Axolotl-LANG source package. Import this .axolotlpack in Axolotl Studio to edit or run it.\n"
                         + "This is not a standalone native executable or APK.\n").getBytes(StandardCharsets.UTF_8));
                 zip.closeEntry();
             }
-            status.setText("Importable .trgpack created. It is not a standalone native executable.");
+            status.setText("Importable .axolotlpack created. It is not a standalone native executable.");
         } catch (Exception exception) {
             showError("Packaging failed", exception);
         }
@@ -8148,9 +8148,9 @@ public final class MainActivity extends Activity {
                     : "DRAG OBJECT  •  TWO FINGERS: ORBIT + ZOOM", dp(12), hintY, paint);
         }
 
-        // Render widgets from TRG's canonical shared WidgetTree snapshot.
+        // Render widgets from Axolotl's canonical shared WidgetTree snapshot.
         // Legacy blocks/buttons/texts keep their richer platform-specific
-        // drawing paths; this handles native TRG UI controls that have no
+        // drawing paths; this handles native Axolotl UI controls that have no
         // legacy object counterpart, so the preview is not limited to the
         // older arrays.
         private void drawSharedWidgetTree(Canvas canvas, float width, float height) {
@@ -8270,7 +8270,7 @@ public final class MainActivity extends Activity {
             paint.clearShadowLayer();
         }
 
-        // TRG UI uses a width-based coordinate unit on both axes. On a
+        // Axolotl UI uses a width-based coordinate unit on both axes. On a
         // portrait display, Y=100 is around the vertical midpoint; the usable
         // Y range grows with the screen's height/width ratio.
         // Android Canvas uses a top-left origin, so convert from bottom-left.
@@ -8907,7 +8907,7 @@ public final class MainActivity extends Activity {
                         for (int i = 0; i < toolbarButtons.length(); i++) {
                             JSONObject item = toolbarButtons.optJSONObject(i);
                             if (item != null && item.optInt("index", i) == tappedButton) {
-                                onTrgStudioAction(item.optString("name", "menu"));
+                                onAxolotlStudioAction(item.optString("name", "menu"));
                                 break;
                             }
                         }
@@ -8931,7 +8931,7 @@ public final class MainActivity extends Activity {
                 if (buttonIndex >= 0 && studioMenuPreview == this) {
                     String action = buttonName(buttonIndex);
                     nativeSetMobileInput("mobile_tap", "released");
-                    if (!action.isEmpty()) onTrgStudioAction(action);
+                    if (!action.isEmpty()) onAxolotlStudioAction(action);
                     postDelayed(() -> {
                         if (sequence == touchSequence) releaseSwipes();
                     }, 150);
@@ -9268,8 +9268,8 @@ public final class MainActivity extends Activity {
             code = (editor3D ? "add (3d)\n" : "add (ui)\n") + code;
             ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("TRG object source", code));
-                Toast.makeText(MainActivity.this, "TRG creation code copied", Toast.LENGTH_SHORT).show();
+                clipboard.setPrimaryClip(ClipData.newPlainText("Axolotl object source", code));
+                Toast.makeText(MainActivity.this, "Axolotl creation code copied", Toast.LENGTH_SHORT).show();
             }
         }
 
@@ -9394,7 +9394,7 @@ public final class MainActivity extends Activity {
                     int green = (int) (channels & 255);
                     parsed = Color.rgb(red, green, blue);
                 } else if (source.startsWith("#") && source.length() == 9) {
-                    // TRG treats #RRGGBBAA as RGB with trailing alpha metadata;
+                    // Axolotl treats #RRGGBBAA as RGB with trailing alpha metadata;
                     // Android parses eight digits as AARRGGBB, so decode the
                     // first six digits explicitly to keep the channel order.
                     long channels = Long.parseLong(source.substring(1, 7), 16);

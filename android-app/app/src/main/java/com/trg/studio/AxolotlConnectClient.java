@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 import okhttp3.*;
 
-final class TrgConnectClient {
+final class AxolotlConnectClient {
     static final String BASE = "https://axolotl-connect-relay.axolotlconnectstudio.workers.dev";
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
@@ -19,7 +19,7 @@ final class TrgConnectClient {
         void onClosed(String reason);
         void onFailure(String message);
     }
-    private TrgConnectClient() {}
+    private AxolotlConnectClient() {}
     static JSONObject request(String method, String path, JSONObject data, String token) throws Exception {
         HttpURLConnection c=(HttpURLConnection)new URL(BASE+path).openConnection();
         c.setRequestMethod(method); c.setConnectTimeout(10000); c.setReadTimeout(15000);
