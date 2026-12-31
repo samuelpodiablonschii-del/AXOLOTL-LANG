@@ -44,6 +44,7 @@ HINTERNET g_socket=nullptr;
 std::string g_lastSent;
 std::string g_inFlightText,g_inFlightOperationId;
 std::uint64_t g_revision=0,g_operationCounter=0;
+ULONGLONG g_lastHeartbeat=0;
 bool g_hasBaseline=false,g_inFlight=false;
 std::mutex g_syncMutex;
 std::atomic<bool> g_syncConflict{false};
@@ -222,6 +223,7 @@ void socketLoop(std::string room,std::string access) {
         return;
     }
     { std::lock_guard<std::mutex> lock(g_socketMutex); g_socket=ws; }
+    g_lastHeartbeat=0;
     postStatus("CONNECTED: Live project sync is active.");
     std::string messageBuffer;
     while(!g_socketStop) {
@@ -486,7 +488,11 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
     if(msg==WM_SIZE){layout(w);return 0;}
     if(msg==WM_SEND_SNAPSHOT){sendSnapshot("snapshot");return 0;}
     if(msg==WM_TIMER&&wp==1) {
-        if(!g_socketStop) sendSnapshot("edit");
+        if(!g_socketStop) {
+            sendSnapshot("edit");
+            const ULONGLONG now=GetTickCount64();
+            if(now-g_lastHeartbeat>=15000&&sendSocket("{\"type\":\"heartbeat\"}"))g_lastHeartbeat=now;
+        }
         return 0;
     }
     if(msg==WM_REMOTE_TEXT) {
