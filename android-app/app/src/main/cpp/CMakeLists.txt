@@ -19,19 +19,12 @@ target_compile_definitions(axolotl PRIVATE AXOLOTLVM_EMBEDDED=1)
 # Release builds retain size optimization and stripping, but skip LTO because its
 # extra whole-program pass makes Android builds unnecessarily slow.
 target_compile_options(axolotl PRIVATE
-    -Wall
-    -Wextra
-    -Wno-unused-parameter
-    "$<$<CONFIG:Debug>:-O0>"
-    "$<$<CONFIG:Debug>:-g0>"
-    "$<$<NOT:$<CONFIG:Debug>>:-Oz>"
-    -ffunction-sections
-    -fdata-sections
+    "$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-Wall>"
+    "$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-Wextra>"
+    "$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-Wno-unused-parameter>"
+    "$<$<AND:$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>,$<CONFIG:Debug>>:-O0>"
+    "$<$<AND:$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>,$<CONFIG:Debug>>:-g0>"
+    "$<$<AND:$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>,$<NOT:$<CONFIG:Debug>>>:-Oz>"
+    "$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-ffunction-sections>"
+    "$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-fdata-sections>"
 )
-
-target_link_options(axolotl PRIVATE
-    -Wl,--gc-sections
-    "$<$<NOT:$<CONFIG:Debug>>:-Wl,--strip-all>"
-)
-
-target_link_libraries(axolotl PRIVATE log)
