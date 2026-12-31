@@ -7,7 +7,7 @@ Axolotl should be predictable: a learner learns one way to name things, assign v
 
 ## 1. Canonical spelling
 - Keywords, command names, library names, and properties are lowercase.
-- Use one canonical spelling for each operation. Existing aliases remain accepted for compatibility, but new examples and autocomplete prefer the canonical spelling.
+- Use one canonical spelling for each operation. Deprecated grammar aliases are rejected; there is no silent fallback to another command.
 - Multiword properties use the established hyphenated spelling where the runtime supports it; do not invent a second spelling in a new library.
 - Names are case-insensitive only where the existing runtime already guarantees that behaviour. Do not silently change identifier semantics as part of a syntax cleanup.
 
@@ -19,10 +19,10 @@ num score = 10
 toggle ready = true
 ```
 - `word` is text, `num` is numeric, and `toggle` is boolean.
-- `var` remains a supported inference-style declaration where the runtime supports it; do not replace it with `let`.
-- Assignment always uses `=`.
+- Declare values with `word`, `num`, `toggle`, `color`, `list`, or `code`; use an existing name directly when assigning again.
+- Assignment always uses `NAME = EXPRESSION`. Do not use `set`, `+=`, `-=`, `*=`, `/=`, `++`, `--`, `increase`, or `decrease` as assignment shortcuts. Write the full expression, for example `score = score + 1`.
 - Arithmetic uses `+`, `-`, `*`, and `/`.
-- Literal text passed to `say` must be quoted. An unquoted identifier in `say` must resolve to a declared variable; an unknown identifier contributes no output and produces a warning with a line number and a spelling suggestion when available.
+- `say` is the only output command. `print` is rejected; `show` is reserved for showing UI elements and is never an output alias. Literal text passed to `say` must be quoted. An unquoted identifier in `say` must resolve to a declared variable; an unknown identifier contributes no output and produces a warning with a line number and a spelling suggestion when available.
 - Numeric and boolean literals remain valid unquoted values in `say`.
 - Use commas to separate output values with one space: `say "Hello", playerName`. A period inserts a newline. Adjacent values concatenate directly; `/` is division, not a text separator. The `+` operator is arithmetic, not text joining. Unquoted words are never implicit string literals in `say`.
 
@@ -47,7 +47,7 @@ Object declarations use the object name first, then a creation expression, then 
 art player = create circle x 100 y 100 w 50 h 50 color #FF0000
 art ground = create square x 0 y 400 w 800 h 50 color #00FF00
 ```
-UI and art libraries should converge on this object/property model. Existing shorthand remains compatible until an explicit migration is shipped.
+UI and art libraries should converge on this object/property model. `struct` is the only declaration keyword for user-defined record types; `record` and `class` are not declaration aliases.
 
 ## 5. Blocks and control flow
 All multi-statement blocks use parentheses. Braces are not part of canonical Axolotl syntax.
@@ -72,7 +72,7 @@ at 60fps (
 )
 ```
 - The opening parenthesis may follow the header or appear on the next line, consistently.
-- `else if` and `else` attach to the preceding conditional.\n- `at RATEfps ( ... )` schedules a repeating block at a target rate using the same cooperative scheduler as `every`.
+- `loop` is not a command; use `while` for condition-controlled repetition.\n- `else if` and `else` attach to the preceding conditional.\n- `at RATEfps ( ... )` schedules a repeating block at a target rate using the same cooperative scheduler as `every`.
 - `repeat 3 ( ... )` executes a block a fixed number of times. If the count is a simple numeric variable (for example `repeat x`), that variable is the live counter: its current value is visible inside the block and it is decremented by one after each completed iteration.
 - Indentation is for readability; parentheses define the block.
 - Conditions use the same comparison and logical operators everywhere: `=`, `==`, `!=`/`â‰ `, `<`, `<=`, `>`, `>=`, `and`, `or`, `not`.
@@ -90,7 +90,7 @@ A library may add commands, properties, and values, but must follow sections 1â€
 ## 7. Errors and tooling contract
 - Parser, interpreter, VM, native compiler, and C runtime must agree on accepted syntax and evaluation.
 - Errors identify the source line and column, the unexpected token, and a concise correction where possible.
-- Studio autocomplete, syntax highlighting, snippets, and validation use the same canonical vocabulary as the manual. Autocomplete must include command names, subcommands, properties, keywords, and valid values; aliases may be offered as secondary completions.
+- Studio autocomplete, syntax highlighting, snippets, and validation use the same canonical vocabulary as the manual. Autocomplete must include command names, subcommands, properties, keywords, and valid values; deprecated aliases must not appear as completions.
 - A syntax feature is not complete until it has parser/runtime tests and editor vocabulary coverage.
 - Do not silently reinterpret valid existing programs. Compatibility aliases are deprecated only through a documented migration, never removed as part of a consistency-only change.
 
@@ -106,9 +106,9 @@ Do not introduce:
 
 ## 9. Definition of done for syntax changes
 1. The canonical grammar is documented here.
-2. Existing valid programs continue to work unless a separately approved breaking migration says otherwise.
+2. This syntax standard is a deliberate breaking cleanup: deprecated aliases are rejected and must be rewritten to the canonical form.
 3. Interpreter and VM tests cover the feature.
 4. C frontend tests cover it when the C frontend claims support.
 5. Desktop and Android Studio autocomplete/highlighting are updated in the same change.
-6. `manual.txt`, `code.txt` command reference, and examples agree with the implementation.
+6. `manual.txt`, `code.txt` command reference, examples, desktop autocomplete, and Android autocomplete agree with the implementation.
 7. Build and regression results are recorded; unrun tests are never described as passing.
