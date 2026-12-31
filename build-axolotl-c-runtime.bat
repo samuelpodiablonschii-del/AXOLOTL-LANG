@@ -10,6 +10,7 @@ if errorlevel 1 (
 if not exist build\axolotl-c-runtime mkdir build\axolotl-c-runtime
 for /f "delims=" %%M in ('gcc.exe -dumpmachine') do set TARGET_MACHINE=%%M
 set ASM_DEFINE=
+set FAST_ASM=
 if "%TARGET_MACHINE:~0,6%"=="x86_64" set ASM_DEFINE=-DAXOLOTL_HAVE_ASM=1
 if "%TARGET_MACHINE:~0,4%"=="i686" set ASM_DEFINE=-DAXOLOTL_HAVE_ASM=1
 if "%TARGET_MACHINE:~0,4%"=="i386" set ASM_DEFINE=-DAXOLOTL_HAVE_ASM=1
