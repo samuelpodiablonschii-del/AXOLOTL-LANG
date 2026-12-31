@@ -6,7 +6,7 @@ Cloudflare Worker + SQLite Durable Objects backend for TRG Studio collaboration.
 
 - Base URL: https://trg-connect-relay.trgconnectstudio.workers.dev
 - Health: GET /health
-- Protocol version: 2
+- Protocol version: 3 (revision-aware collaboration)
 
 ## Accounts
 
@@ -40,14 +40,18 @@ Messages use the envelope:
 
 `{ "type": "edit|snapshot|cursor|presence|file_create|file_delete|folder_create", "payload": { ... } }`
 
-- The Durable Object stores project file contents and sends the current project in the initial `connected` message.
-- Edits and snapshots are persisted before being relayed to other participants.
-- Cursor and presence messages identify the participant and cursor color.
-- The relay assigns increasing sequence numbers to collaboration messages.
+- The Durable Object stores project file contents and sends the authoritative project in the initial `connected` message. File records include a monotonically increasing per-file `revision`.
+- Protocol v3 document writes (`edit` and `snapshot`) include `baseRevision` and a unique `operationId`. The server accepts a write only when its base revision matches the current revision, persists the new content, increments the revision and sequence, then returns an `ack`.
+- Duplicate operation IDs are acknowledged idempotently for a bounded recent-operation window. A stale base revision returns a `conflict` message containing the current room copy; stale writes are not silently accepted.
+- Clients must keep local edits when a conflict is reported. Android offers an explicit keep-mine/use-room-version choice. Windows preserves the local file and writes the room copy to a sibling `.room-conflict` file for manual merging.
+- Cursor and presence messages identify the participant and cursor color. The relay assigns increasing sequence numbers to collaboration messages.
 - `file_create`, `file_delete`, and `folder_create` synchronise project-tree changes. Windows Connect currently supports sending individual files up to 48 KiB and live synchronisation of the active source file.
-- The Worker rejects oversized messages.
+- Project paths are validated and messages larger than 64 KiB are rejected.
+- Legacy clients that omit `baseRevision` remain compatible, but do not receive stale-write protection. All current Android and Windows editor clients should use protocol v3.
 
-The Android editor applies incoming document updates while suppressing echo broadcasts, and sends local text and cursor changes over the authenticated WebSocket.
+The Android editor uses debounced revision-aware writes, acknowledgements, exponential reconnect backoff, heartbeat presence, and a project polling fallback. It does not blindly publish a full snapshot on every reconnect. Windows uses a single in-flight document write, revision acknowledgements, exponential reconnect backoff, and conflict-copy preservation.
+
+**Reliability boundary:** this protocol provides optimistic concurrency control and explicit conflict detection, not a CRDT or character-level operational transform. Simultaneous edits to the same document are protected from silent overwrites, but require a user to resolve the conflict.
 
 ## Deploy/update
 
