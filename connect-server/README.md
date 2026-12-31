@@ -58,6 +58,13 @@ The Android editor uses debounced revision-aware writes, acknowledgements, expon
 
 This Worker uses the existing SQLite-backed `TrgConnectRoom` Durable Object namespace. Keep the existing binding and declarative export in `wrangler.toml` when deploying updates.
 
+Run the local protocol regression tests before deployment (Node.js 18 or newer):
+
+```sh
+cd connect-server
+npm run test:collaboration
+```
+
 From the repository root, deploy the backend separately from the Android APK:
 
 ```sh
