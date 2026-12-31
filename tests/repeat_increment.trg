@@ -25,6 +25,14 @@ repeat 2
 
 test begin "repeat and increment"
 test equal score 3
+num arithmetic = 12
+arithmetic -= 2
+arithmetic *= 3
+arithmetic /= 2
+test equal arithmetic 15
+num squared = 7
+squared**
+test equal squared 49
 test equal repetitions 10
 test equal fixed_three 3
 test equal nested 6
