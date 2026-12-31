@@ -365,7 +365,7 @@ export class TrgConnectRoom{
  const payload=d.payload&&typeof d.payload==="object"?d.payload:{};
  if(["edit","snapshot","file_create","file_delete","folder_create"].includes(d.type)){
   const path=String(payload.path||"");
-  if(!path||path.length>240||path.startsWith("/")||path.includes("\\\\")||path.split("/").some(part=>!part||part==="."||part==="..")){
+  if(!path||path.length>240||path.startsWith("/")||path.includes("\\")||path.split("/").some(part=>!part||part==="."||part==="..")){
    try{ws.send(JSON.stringify({type:"protocol_error",error:"Invalid project path",payload:{path}}));}catch{}return;
   }
   if((d.type==="edit"||d.type==="snapshot"||d.type==="file_create")&&typeof payload.text!=="string"){
