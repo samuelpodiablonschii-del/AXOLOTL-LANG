@@ -16,6 +16,7 @@ if "%TARGET_MACHINE:~0,4%"=="i386" set ASM_DEFINE=-DAXOLOTL_HAVE_ASM=1
 if "%TARGET_MACHINE:~0,7%"=="aarch64" set ASM_DEFINE=-DAXOLOTL_HAVE_ASM=1
 if "%TARGET_MACHINE:~0,3%"=="arm" set ASM_DEFINE=-DAXOLOTL_HAVE_ASM=1
 set SOURCES=axolotl-c\runtime\src\axolotl_memory.c axolotl-c\runtime\src\axolotl_string.c axolotl-c\runtime\src\axolotl_value.c axolotl-c\runtime\src\axolotl_diagnostic.c axolotl-c\runtime\src\axolotl_platform.c axolotl-c\runtime\src\axolotl_lexer.c axolotl-c\runtime\src\axolotl_parser.c axolotl-c\runtime\src\axolotl_safety.c axolotl-c\runtime\src\axolotl_vm.c axolotl-c\runtime\src\axolotl_regex.c axolotl-c\runtime\src\axolotl_database.c axolotl-c\runtime\src\axolotl_network.c axolotl-c\runtime\src\axolotl_fast.c
+if defined ASM_DEFINE set SOURCES=%SOURCES% axolotl-c\runtime\src\axolotl_fast_arch.S
 
 gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic %ASM_DEFINE% -Iaxolotl-c\runtime\include %SOURCES% axolotl-c\runtime\tests\runtime_smoke.c -lm -o build\axolotl-c-runtime\runtime-smoke.exe
 if errorlevel 1 ( echo C runtime build failed. & popd & exit /b 1 )
@@ -27,27 +28,27 @@ if errorlevel 1 ( echo Fast primitive build failed. & popd & exit /b 1 )
 build\axolotl-c-runtime\fast-smoke.exe
 if errorlevel 1 ( echo Fast primitive tests failed. & popd & exit /b 1 )
 
-gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic -Iaxolotl-c\runtime\include %SOURCES% axolotl-c\runtime\tests\lexer_smoke.c -lm -o build\axolotl-c-runtime\lexer-smoke.exe
+gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic %ASM_DEFINE% -Iaxolotl-c\runtime\include %SOURCES% axolotl-c\runtime\tests\lexer_smoke.c -lm -o build\axolotl-c-runtime\lexer-smoke.exe
 if errorlevel 1 ( echo Lexer test build failed. & popd & exit /b 1 )
 build\axolotl-c-runtime\lexer-smoke.exe
 if errorlevel 1 ( echo Lexer tests failed. & popd & exit /b 1 )
 
-gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic -Iaxolotl-c\runtime\include %SOURCES% axolotl-c\runtime\tests\parser_smoke.c -lm -o build\axolotl-c-runtime\parser-smoke.exe
+gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic %ASM_DEFINE% -Iaxolotl-c\runtime\include %SOURCES% axolotl-c\runtime\tests\parser_smoke.c -lm -o build\axolotl-c-runtime\parser-smoke.exe
 if errorlevel 1 ( echo Parser test build failed. & popd & exit /b 1 )
 build\axolotl-c-runtime\parser-smoke.exe
 if errorlevel 1 ( echo Parser tests failed. & popd & exit /b 1 )
 
-gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic -Iaxolotl-c\runtime\include %SOURCES% axolotl-c\runtime\tests\safety_smoke.c -lm -o build\axolotl-c-runtime\safety-smoke.exe
+gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic %ASM_DEFINE% -Iaxolotl-c\runtime\include %SOURCES% axolotl-c\runtime\tests\safety_smoke.c -lm -o build\axolotl-c-runtime\safety-smoke.exe
 if errorlevel 1 ( echo Safety test build failed. & popd & exit /b 1 )
 build\axolotl-c-runtime\safety-smoke.exe
 if errorlevel 1 ( echo Safety tests failed. & popd & exit /b 1 )
 
-gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic -Iaxolotl-c\runtime\include %SOURCES% axolotl-c\runtime\tests\vm_smoke.c -lm -o build\axolotl-c-runtime\vm-smoke.exe
+gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic %ASM_DEFINE% -Iaxolotl-c\runtime\include %SOURCES% axolotl-c\runtime\tests\vm_smoke.c -lm -o build\axolotl-c-runtime\vm-smoke.exe
 if errorlevel 1 ( echo VM test build failed. & popd & exit /b 1 )
 build\axolotl-c-runtime\vm-smoke.exe
 if errorlevel 1 ( echo VM tests failed. & popd & exit /b 1 )
 
-gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic -Iaxolotl-c\runtime\include %SOURCES% axolotl-c\runtime\src\axolotl_cli.c -lm -o build\axolotl-c-runtime\axolotl-c.exe
+gcc.exe -std=c11 -O2 -Wall -Wextra -Wpedantic %ASM_DEFINE% -Iaxolotl-c\runtime\include %SOURCES% axolotl-c\runtime\src\axolotl_cli.c -lm -o build\axolotl-c-runtime\axolotl-c.exe
 if errorlevel 1 ( echo Axolotl-C CLI build failed. & popd & exit /b 1 )
 build\axolotl-c-runtime\axolotl-c.exe --version
 if errorlevel 1 ( echo Axolotl-C CLI version test failed. & popd & exit /b 1 )
