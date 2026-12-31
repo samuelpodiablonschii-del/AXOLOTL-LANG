@@ -10,6 +10,7 @@ add_library(axolotl SHARED
 if(ANDROID_ABI MATCHES "^(armeabi-v7a|arm64-v8a|x86|x86_64)$")
     target_compile_definitions(axolotl PRIVATE AXOLOTL_HAVE_ASM=1)
 endif()
+target_include_directories(axolotl PRIVATE ../../../../../axolotl-c/runtime/include)
 target_compile_features(axolotl PRIVATE cxx_std_17)
 target_compile_definitions(axolotl PRIVATE AXOLOTLVM_EMBEDDED=1)
 
