@@ -5,6 +5,14 @@ command -v cc >/dev/null 2>&1 || { echo "Missing required C compiler: cc" >&2; e
 mkdir -p build/axolotl-c-runtime
 
 flags=(-std=c11 -O2 -Wall -Wextra -Wpedantic)
+target_machine="$(cc -dumpmachine 2>/dev/null || true)"
+case "$target_machine" in
+  x86_64-*|i?86-*|aarch64-*|arm*-*)
+    flags+=(-DAXOLOTL_HAVE_ASM=1)
+    asm_source=axolotl-c/runtime/src/axolotl_fast_arch.S
+    ;;
+  *) asm_source= ;;
+esac
 if [[ "${AXOLOTL_SANITIZE:-0}" == "1" ]]; then
     flags+=(-g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer)
 fi
@@ -22,11 +30,15 @@ runtime_sources=(
   axolotl-c/runtime/src/axolotl_regex.c
   axolotl-c/runtime/src/axolotl_database.c
   axolotl-c/runtime/src/axolotl_network.c
+  axolotl-c/runtime/src/axolotl_fast.c
 )
 
 cc "${flags[@]}" -Iaxolotl-c/runtime/include "${runtime_sources[@]}" \
   axolotl-c/runtime/tests/runtime_smoke.c -lm -o build/axolotl-c-runtime/runtime-smoke
 ./build/axolotl-c-runtime/runtime-smoke
+
+cc "${flags[@]}" -Iaxolotl-c/runtime/include axolotl-c/runtime/src/axolotl_fast.c ${asm_source:+"$asm_source"} axolotl-c/runtime/tests/fast_smoke.c -o build/axolotl-c-runtime/fast-smoke
+./build/axolotl-c-runtime/fast-smoke
 
 cc "${flags[@]}" -Iaxolotl-c/runtime/include "${runtime_sources[@]}" \
   axolotl-c/runtime/tests/lexer_smoke.c -lm -o build/axolotl-c-runtime/lexer-smoke
@@ -68,4 +80,7 @@ if [[ "$standalone_output" != "23" ]]; then
 fi
 rm -f build/axolotl-c-runtime/standalone
 
-echo "Axolotl C runtime, frontend, bytecode VM and CLI tests passed."
+cc -std=c89 -pedantic -Wall -Wextra -Iaxolotl-tiny axolotl-tiny/axolotl_tiny.c axolotl-tiny/tests/tiny_smoke.c -o build/axolotl-c-runtime/tiny-smoke
+./build/axolotl-c-runtime/tiny-smoke
+
+echo "Axolotl C runtime, fast primitives, tiny runtime, frontend, bytecode VM and CLI tests passed."
