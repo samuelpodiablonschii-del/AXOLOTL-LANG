@@ -33,6 +33,23 @@ axolotl_fast_mul_i32:
     imull %esi, %eax
     ret
 #endif
+#elif defined(__i386__) && defined(_WIN32)
+.text
+.globl _axolotl_fast_add_i32
+.globl _axolotl_fast_sub_i32
+.globl _axolotl_fast_mul_i32
+_axolotl_fast_add_i32:
+    movl 4(%esp), %eax
+    addl 8(%esp), %eax
+    ret
+_axolotl_fast_sub_i32:
+    movl 4(%esp), %eax
+    subl 8(%esp), %eax
+    ret
+_axolotl_fast_mul_i32:
+    movl 4(%esp), %eax
+    imull 8(%esp), %eax
+    ret
 #elif defined(__i386__)
 .text
 .globl axolotl_fast_add_i32
