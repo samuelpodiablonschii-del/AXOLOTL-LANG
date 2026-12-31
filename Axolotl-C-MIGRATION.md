@@ -3,6 +3,18 @@
 ## Goal
 Move the Axolotl language implementation to portable C without changing the language's established syntax or silently dropping features. The existing C++ interpreter remains available as the compatibility reference while the C implementation is built and validated. Production cutover happens only after feature parity and regression testing.
 
+## Multi-language and small-target runtime
+
+The runtime is split by responsibility rather than duplicating the full interpreter:
+
+- C++ remains the full-featured interpreter and desktop/Android host integration.
+- C11 supplies the portable runtime, lexer, parser, bytecode VM, and CLI.
+- A small C ABI in `axolotl-c/runtime/include/axolotl_fast.h` provides wrapping 32-bit add/subtract/multiply primitives. GNU-style assembly implementations are selected for x86, x86-64, ARM32, and ARM64; the defined C implementation is used on all other targets and when assembly is unavailable. These are integer primitives for native components, not a replacement for Axolotl's floating-point expression semantics.
+- Android's native CMake target now compiles C, C++, and the architecture-selected assembly module together. The standalone C runtime CMake target selects assembly when a supported assembler and CPU target are available.
+- `axolotl-tiny/` is a separate C89 runtime for constrained byte-addressable 8/16-bit-class systems. It uses fixed storage and no heap or OS services. It supports numeric declarations, integer assignment, `+=`, `-=`, `say`, quoted output, and `stop`/`exit`. It is intentionally not feature-equivalent to the main interpreter. A 1-bit machine cannot run a conventional byte-addressed software runtime.
+
+The assembly path is deliberately limited to small, well-defined integer operations. Compiler-generated code remains preferable for the full expression engine unless profiling demonstrates a measurable benefit.
+
 ## Phase tracking
 
 | Phase | Scope | Status |
@@ -17,7 +29,7 @@ Move the Axolotl language implementation to portable C without changing the lang
 | 8 | Toolchain and compilation | Partial: C CLI source runner and versioned `.axolotlc` bytecode compile/run; standalone native launcher packaging embeds validated source in the C runtime executable; ahead-of-time native code generation remains |
 | 9 | Compatibility and regression testing | Regression tests authored for runtime, frontend, VM, callbacks, CSV dataframes, structs, executable code variables, pixel buffers, regex, database persistence, async HTTP invalid-URL handling, import aliases with exported-global dictionaries and function-bearing modules, wait timing and `.axolotlc` v4 round-trip; local execution and C++ differential testing pending |
 | 10 | Final migration and C++ production removal | Not started |
-| 11 | Rust-inspired strict safety profile (typed semantic IR, ownership, borrow/lifetime checking, thread-safety and audited library effects) | Initial opt-in primitive type-analysis pass integrated into C VM; simple mixed-operand checks added for arithmetic, comparisons and boolean expressions, with negative smoke tests authored; ownership/borrowing/lifetimes/concurrency still not implemented |
+| 12 | C/C++/assembly multi-architecture primitives and a separate C89 tiny runtime | Implemented; host tests authored; target cross-builds pending |\n| 11 | Rust-inspired strict safety profile (typed semantic IR, ownership, borrow/lifetime checking, thread-safety and audited library effects) | Initial opt-in primitive type-analysis pass integrated into C VM; simple mixed-operand checks added for arithmetic, comparisons and boolean expressions, with negative smoke tests authored; ownership/borrowing/lifetimes/concurrency still not implemented |
 
 The existing C++ AXOLOTLVM is not the C implementation. Its C-compatible embedding header does not mean its implementation has been migrated.
 
@@ -105,7 +117,7 @@ ctest --test-dir build/axolotl-c-runtime-cmake --output-on-failure
 - [x] Optional GCC/Clang AddressSanitizer and UndefinedBehaviorSanitizer build mode.
 - [ ] Execute the C build and smoke tests on Windows and Linux; record actual compiler versions and results.
 - [x] Integrate the runtime foundation into the C lexer, parser, bytecode VM and CLI layers.
-- [ ] Execute the runtime, frontend and VM build/tests on Windows and Linux.
+- [ ] Execute the runtime, frontend, VM, assembly primitive and tiny runtime tests on Windows and Linux.\n- [ ] Cross-build and run assembly checks for x86, x86-64, ARM32 and ARM64.\n- [ ] Validate the C89 tiny runtime with a real 16-bit compiler/target.
 
 A checked box records implementation in the repository, not a claim that the code has been compiled or tested. No build/test success is claimed until the scripts are actually run.
 
