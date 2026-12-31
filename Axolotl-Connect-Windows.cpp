@@ -27,7 +27,7 @@
 #pragma comment(lib, "comctl32.lib")
 
 namespace {
-constexpr wchar_t kHost[] = L"axolotl-connect-relay.axolotlconnectstudio.workers.dev";
+constexpr wchar_t kHost[] = L"trg-connect-relay.trgconnectstudio.workers.dev";
 constexpr int ID_USER=101, ID_PASS=102, ID_TOTP=103, ID_REGISTER=104, ID_LOGIN=105;
 constexpr int ID_ROOM_NAME=110, ID_VISIBILITY=111, ID_CREATE=112, ID_REFRESH=113, ID_ROOMS=114, ID_JOIN=115, ID_ROOM_PASS=116, ID_ROOM_CODE=117, ID_RENAME=118, ID_SHARE=119;
 constexpr int ID_PATH=120, ID_OPEN=121, ID_SAVE=122, ID_EDITOR=123, ID_STATUS=124;
@@ -42,7 +42,11 @@ std::atomic<bool> g_socketStop{false};
 std::mutex g_socketMutex;
 HINTERNET g_socket=nullptr;
 std::string g_lastSent;
+std::string g_inFlightText,g_inFlightOperationId;
+std::uint64_t g_revision=0,g_operationCounter=0;
+bool g_hasBaseline=false,g_inFlight=false;
 std::mutex g_syncMutex;
+std::atomic<bool> g_syncConflict{false};
 bool g_applyingRemote=false;
 
 std::wstring wide(const std::string& s) {
@@ -77,6 +81,12 @@ std::string jsonEscape(const std::string& s) {
         default: if(c<32) { char b[7]; std::snprintf(b,sizeof(b),"\\u%04x",c); o+=b; } else o+=(char)c; }
     }
     return o;
+}
+bool jsonNumber(const std::string& src,const std::string& key,std::uint64_t& value,size_t from=0) {
+    const std::string needle="\""+key+"\""; size_t p=src.find(needle,from); if(p==std::string::npos)return false;
+    p=src.find(':',p+needle.size()); if(p==std::string::npos)return false; ++p;
+    while(p<src.size()&&(src[p]==' '||src[p]=='\t'))++p; size_t end=p; while(end<src.size()&&src[end]>='0'&&src[end]<='9')++end;
+    if(end==p)return false; try{value=std::stoull(src.substr(p,end-p));return true;}catch(...){return false;}
 }
 bool jsonString(const std::string& src,const std::string& key,std::string& value,size_t from=0) {
     const std::string needle="\""+key+"\"";
@@ -164,14 +174,16 @@ bool sendSocket(const std::string& packet) {
         (PVOID)packet.data(),(DWORD)packet.size())==NO_ERROR;
 }
 void sendSnapshot(const char* type) {
-    if(g_socketStop) return;
-    std::string path=g_file.empty()?"main.axo":g_file.filename().u8string();
-    std::string text=controlText(g_editor);
+    if(g_socketStop||g_syncConflict) return;
+    const std::string path=g_file.empty()?"main.axo":g_file.filename().u8string();
+    const std::string text=controlText(g_editor);
     std::lock_guard<std::mutex> syncLock(g_syncMutex);
-    if(std::string(type)=="edit" && text==g_lastSent) return;
+    if(g_inFlight||text==g_lastSent) return;
+    const std::string operation="win-"+std::to_string(++g_operationCounter);
     std::string packet="{\"type\":\""+std::string(type)+"\",\"payload\":{\"path\":\""+
-        jsonEscape(path)+"\",\"text\":\""+jsonEscape(text)+"\"}}";
-    if(sendSocket(packet)) g_lastSent=text;
+        jsonEscape(path)+"\",\"text\":\""+jsonEscape(text)+"\",\"baseRevision\":"+std::to_string(g_revision)+
+        ",\"operationId\":\""+operation+"\"}}";
+    if(sendSocket(packet)){g_inFlight=true;g_inFlightText=text;g_inFlightOperationId=operation;}
 }
 void socketLoop(std::string room,std::string access) {
     HINTERNET session=WinHttpOpen(L"Axolotl-Connect/1.0",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
@@ -228,10 +240,45 @@ void socketLoop(std::string room,std::string access) {
             std::string content;
             const std::string current=g_file.empty()?"main.axo":g_file.filename().u8string();
             const size_t fileEntry=packet.find("\""+jsonEscape(current)+"\"");
-            if(fileEntry!=std::string::npos && jsonString(packet,"content",content,fileEntry)) {
-                PostMessageW(g_window,WM_REMOTE_TEXT,1,(LPARAM)new std::string(content));
-                { std::lock_guard<std::mutex> lock(g_syncMutex); g_lastSent=content; }
-            } else if (g_window) PostMessageW(g_window, WM_SEND_SNAPSHOT, 0, 0);
+            std::uint64_t remoteRevision=0;
+            const bool hasRemote=fileEntry!=std::string::npos&&jsonString(packet,"content",content,fileEntry);
+            if(hasRemote)jsonNumber(packet,"revision",remoteRevision,fileEntry);
+            const std::string local=controlText(g_editor);
+            bool sendLocal=false,applyRemote=false,conflict=false;
+            {
+                std::lock_guard<std::mutex> lock(g_syncMutex);
+                const bool localChanged=g_hasBaseline&&local!=g_lastSent;
+                const bool remoteChanged=g_hasBaseline&&hasRemote&&content!=g_lastSent;
+                if(!g_hasBaseline) {
+                    if(!hasRemote||content.empty()){g_lastSent=content;g_hasBaseline=true;g_revision=remoteRevision;sendLocal=!local.empty();}
+                    else if(local.empty()||local==content){g_lastSent=content;g_hasBaseline=true;g_revision=remoteRevision;applyRemote=local!=content;}
+                    else {conflict=true;g_syncConflict=true;g_revision=remoteRevision;}
+                } else if(localChanged&&remoteChanged&&local!=content){conflict=true;g_syncConflict=true;g_revision=remoteRevision;}
+                else if(localChanged&&!remoteChanged){g_revision=remoteRevision;sendLocal=true;}
+                else {g_lastSent=hasRemote?content:"";g_hasBaseline=true;g_revision=remoteRevision;applyRemote=local!=g_lastSent;}
+                g_inFlight=false;g_inFlightOperationId.clear();g_inFlightText.clear();
+            }
+            if(conflict) {
+                if(hasRemote&&!g_file.empty()){std::ofstream backup(g_file.string()+".room-conflict",std::ios::binary|std::ios::trunc);backup.write(content.data(),(std::streamsize)content.size());}
+                postStatus("SYNC CONFLICT: Your local file is preserved. The room copy was saved beside it as .room-conflict.");
+            } else if(applyRemote) PostMessageW(g_window,WM_REMOTE_TEXT,1,(LPARAM)new std::string(content));
+            else if(sendLocal&&g_window) PostMessageW(g_window,WM_SEND_SNAPSHOT,0,0);
+        } else if(kind=="ack") {
+            std::string operation; std::uint64_t revision=0;
+            jsonString(packet,"operationId",operation); jsonNumber(packet,"revision",revision);
+            std::lock_guard<std::mutex> lock(g_syncMutex);
+            if(g_inFlight&&operation==g_inFlightOperationId){g_revision=revision;g_lastSent=g_inFlightText;g_hasBaseline=true;g_inFlight=false;g_inFlightOperationId.clear();g_inFlightText.clear();}
+        } else if(kind=="conflict") {
+            std::string path,text; std::uint64_t revision=0;
+            if(jsonString(packet,"path",path)&&jsonString(packet,"content",text)) {
+                jsonNumber(packet,"revision",revision);
+                const std::string current=g_file.empty()?"main.axo":g_file.filename().u8string();
+                if(path==current){
+                    {std::lock_guard<std::mutex> lock(g_syncMutex);g_revision=revision;g_inFlight=false;g_inFlightOperationId.clear();g_inFlightText.clear();g_syncConflict=true;}
+                    if(!g_file.empty()){std::ofstream backup(g_file.string()+".room-conflict",std::ios::binary|std::ios::trunc);backup.write(text.data(),(std::streamsize)text.size());}
+                    postStatus("SYNC CONFLICT: Local edits kept; room version saved as .room-conflict. Resolve manually before continuing.");
+                }
+            }
         } else if(kind=="file_create") {
             std::string incomingPath,text;
             if(jsonString(packet,"path",incomingPath)&&jsonString(packet,"text",text)) {
@@ -246,7 +293,16 @@ void socketLoop(std::string room,std::string access) {
             std::string incomingPath,text;
             if(jsonString(packet,"path",incomingPath)&&jsonString(packet,"text",text)) {
                 std::string current=g_file.empty()?"main.axo":g_file.filename().u8string();
-                if(incomingPath==current) { { std::lock_guard<std::mutex> lock(g_syncMutex); g_lastSent=text; } PostMessageW(g_window,WM_REMOTE_TEXT,1,(LPARAM)new std::string(text)); }
+                if(incomingPath==current) {
+                    std::uint64_t revision=0; jsonNumber(packet,"revision",revision);
+                    bool apply=false,conflict=false;
+                    {std::lock_guard<std::mutex> lock(g_syncMutex);
+                     const std::string local=controlText(g_editor);
+                     if(g_hasBaseline&&local!=g_lastSent&&local!=text){g_syncConflict=true;conflict=true;g_revision=revision;}
+                     else {g_revision=revision;g_lastSent=text;g_hasBaseline=true;apply=local!=text;}}
+                    if(conflict){if(!g_file.empty()){std::ofstream backup(g_file.string()+".room-conflict",std::ios::binary|std::ios::trunc);backup.write(text.data(),(std::streamsize)text.size());}postStatus("SYNC CONFLICT: Local edits kept; room version saved as .room-conflict.");}
+                    else if(apply)PostMessageW(g_window,WM_REMOTE_TEXT,1,(LPARAM)new std::string(text));
+                }
             }
         }
     }
@@ -259,7 +315,16 @@ void startSocket() {
     if(g_socketThread.joinable()) { g_socketStop=true; g_socketThread.join(); }
     g_socketStop=false;
     const std::string room=g_roomId,token=g_roomToken;
-    g_socketThread=std::thread([room,token]{socketLoop(room,token);});
+    g_socketThread=std::thread([room,token]{
+        unsigned attempt=0;
+        while(!g_socketStop){
+            socketLoop(room,token);
+            if(g_socketStop)break;
+            const DWORD delay=std::min<DWORD>(30000,1000u<<std::min<unsigned>(attempt++,5));
+            postStatus("DISCONNECTED: Reconnecting securely…");
+            for(DWORD elapsed=0;elapsed<delay&&!g_socketStop;elapsed+=100)Sleep(100);
+        }
+    });
 }
 void refreshRooms() {
     std::string response=http(L"GET","/api/rooms/list");
@@ -309,7 +374,9 @@ void createRoom() {
     if(hasError(response,error)){setStatus(error);return;}
     std::string id,owner;
     if(!jsonString(response,"roomId",id)||!jsonString(response,"ownerToken",owner)){setStatus("Room creation returned incomplete data.");return;}
-    g_roomId=id;g_roomToken=owner;startSocket();
+    g_roomId=id;g_roomToken=owner;
+    {std::lock_guard<std::mutex> lock(g_syncMutex);g_revision=0;g_lastSent.clear();g_hasBaseline=false;g_inFlight=false;g_inFlightOperationId.clear();g_syncConflict=false;}
+    startSocket();
     setStatus("Created room "+id+". Connecting live sync...");
     refreshRooms();
 }
@@ -330,7 +397,9 @@ void joinRoom() {
     if(hasError(response,error)){setStatus(error);return;}
     std::string participant;
     if(!jsonString(response,"participantToken",participant)){setStatus("Join response did not contain a participant token.");return;}
-    g_roomId=id;g_roomToken=participant;startSocket();
+    g_roomId=id;g_roomToken=participant;
+    {std::lock_guard<std::mutex> lock(g_syncMutex);g_revision=0;g_lastSent.clear();g_hasBaseline=false;g_inFlight=false;g_inFlightOperationId.clear();g_syncConflict=false;}
+    startSocket();
     setStatus("Joined room "+id+". Connecting live sync...");
 }
 void shareFile() {
@@ -423,7 +492,8 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         std::unique_ptr<std::string> value((std::string*)lp);
         if(!value)return 0;
         if(wp==1) {
-            g_applyingRemote=true;SetWindowTextW(g_editor,wide(*value).c_str());g_applyingRemote=false;{ std::lock_guard<std::mutex> lock(g_syncMutex); g_lastSent=*value; }
+            g_applyingRemote=true;SetWindowTextW(g_editor,wide(*value).c_str());g_applyingRemote=false;
+            { std::lock_guard<std::mutex> lock(g_syncMutex); g_lastSent=*value;g_hasBaseline=true; }
             if(!g_file.empty()) {std::ofstream out(g_file,std::ios::binary|std::ios::trunc);out.write(value->data(),(std::streamsize)value->size());}
         } else setStatus(*value);
         return 0;
