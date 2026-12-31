@@ -18,6 +18,7 @@ on:
       - "3DEditor.trg"
       - "resource.h"
       - "tools/generate-studio-icon.cpp"
+      - "android-app/app/src/main/assets/axolotl-icon.png"
       - "android-app/app/src/main/assets/axolotl-icon.svg"
       - ".github/workflows/windows-build.yml"
   workflow_dispatch:
