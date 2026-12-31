@@ -12,6 +12,7 @@ for /f "delims=" %%M in ('gcc.exe -dumpmachine') do set TARGET_MACHINE=%%M
 set ASM_DEFINE=
 if "%TARGET_MACHINE:~0,6%"=="x86_64" set ASM_DEFINE=-DAXOLOTL_HAVE_ASM=1
 if "%TARGET_MACHINE:~0,4%"=="i686" set ASM_DEFINE=-DAXOLOTL_HAVE_ASM=1
+if "%TARGET_MACHINE:~0,4%"=="i386" set ASM_DEFINE=-DAXOLOTL_HAVE_ASM=1
 if "%TARGET_MACHINE:~0,7%"=="aarch64" set ASM_DEFINE=-DAXOLOTL_HAVE_ASM=1
 if "%TARGET_MACHINE:~0,3%"=="arm" set ASM_DEFINE=-DAXOLOTL_HAVE_ASM=1
 set SOURCES=axolotl-c\runtime\src\axolotl_memory.c axolotl-c\runtime\src\axolotl_string.c axolotl-c\runtime\src\axolotl_value.c axolotl-c\runtime\src\axolotl_diagnostic.c axolotl-c\runtime\src\axolotl_platform.c axolotl-c\runtime\src\axolotl_lexer.c axolotl-c\runtime\src\axolotl_parser.c axolotl-c\runtime\src\axolotl_safety.c axolotl-c\runtime\src\axolotl_vm.c axolotl-c\runtime\src\axolotl_regex.c axolotl-c\runtime\src\axolotl_database.c axolotl-c\runtime\src\axolotl_network.c axolotl-c\runtime\src\axolotl_fast.c
