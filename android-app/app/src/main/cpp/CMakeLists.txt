@@ -1,7 +1,15 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(axolotl_android LANGUAGES CXX)
+project(axolotl_android LANGUAGES C CXX ASM)
 
-add_library(axolotl SHARED native_bridge.cpp ../../../../../Axolotl-VM.cpp)
+add_library(axolotl SHARED
+    native_bridge.cpp
+    ../../../../../Axolotl-VM.cpp
+    ../../../../../axolotl-c/runtime/src/axolotl_fast.c
+    ../../../../../axolotl-c/runtime/src/axolotl_fast_arch.S
+)
+if(ANDROID_ABI MATCHES "^(armeabi-v7a|arm64-v8a|x86|x86_64)$")
+    target_compile_definitions(axolotl PRIVATE AXOLOTL_HAVE_ASM=1)
+endif()
 target_compile_features(axolotl PRIVATE cxx_std_17)
 target_compile_definitions(axolotl PRIVATE AXOLOTLVM_EMBEDDED=1)
 
