@@ -166,8 +166,6 @@ MATH AND NUMBERS
   subtract_numbers
   multiply_numbers
   divide_numbers
-  increase
-  decrease
   random
   absolute_number
   square_root
@@ -244,9 +242,7 @@ TEXT AND DATA
   index
   table
   row
-  record
   struct
-  class
 FILES, PROJECTS AND SYSTEM
   git
   batch
@@ -539,7 +535,7 @@ DATA AND AI TEACHING NOTES
 - ai evaluate MODEL ACCURACY_RESULT MSE_RESULT reports training-set accuracy and mean squared error;
   it does not replace a held-out validation or test set.
 - ai save MODEL FILE and ai load FILE MODEL persist validated versioned model data inside the project.
-- ask PROMPT_WORDS... DESTINATION_VARIABLE: every word after ask except the final word is the prompt; the final word receives the response. Example: ask variable / variable1 test.
+- ask "Prompt text" DESTINATION_VARIABLE: the prompt must be one quoted string, followed by one destination variable.
 - For platform UI work, verify the same widget behavior on Windows and Android instead of assuming parity.
 - Teach add (memory) as bounded byte storage with opaque handles, not unrestricted raw pointers.
 - Explain that pointer/offset handles are checked; memory_address is informational and does not enable arbitrary dereferencing.
@@ -588,8 +584,7 @@ Do not treat this section as Axolotl syntax; it is guidance for the teaching AI.
 4. RESPECT Axolotl STYLE AND CONVENTIONS
 - Prefer typed declarations: num, word, toggle, color, and code.
 - Use explicit types for every declared variable.
-- Use say for normal Axolotl output; do not substitute print as the preferred
-  teaching style.
+- Use say as the only output command. print is rejected; show is reserved for UI visibility.
 - Put literal text in speech marks in say commands.
 - In say, commas insert one space and periods insert line breaks.
 - Adjacent say values concatenate directly; / is division.
@@ -780,7 +775,7 @@ Use parentheses around every loop body. Nested while blocks are supported.
 Example using while:
 num index = 0
 while index < 3 (
-    increase index
+    index = index + 1
     say index
 )
 The condition-controlled example:
@@ -1966,7 +1961,7 @@ object rock (
 )
 ```
 
-Properties are available as qualified values such as `rock.toughness`, `rock.h`, and `rock.w`. Numeric values and percentages are stored as numbers (the percent sign is syntax, not a fractional conversion); `true` and `false` become toggles; other values are words. Objects are a core language feature and are not restricted to the squishy library. Existing `record` / `new` declarations remain supported.
+Properties are available as qualified values such as `rock.toughness`, `rock.h`, and `rock.w`. Numeric values and percentages are stored as numbers (the percent sign is syntax, not a fractional conversion); `true` and `false` become toggles; other values are words. Objects are a core language feature and are not restricted to the squishy library. `struct` / `new` declarations define and create user-defined structured values; `record` and `class` are not type-declaration aliases.
 
 When an object is declared with the same name as an existing physics body, the material fields `toughness`, `durability`, `fragmentation`, `fragment-max`, `fragment-min`, `smoothness`, `max-sides`, and `min-sides` are copied into that body's material settings. This adds material data plumbing; automatic break-apart fragment simulation is not yet implemented.
 
