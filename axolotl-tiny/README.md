@@ -19,4 +19,4 @@ cc -std=c89 -pedantic -Wall -Wextra -Iaxolotl-tiny \
 ./axolotl-tiny-smoke
 ```
 
-For 16-bit DOS targets, compile the same C sources with a 16-bit C89 compiler such as Open Watcom in its 16-bit memory model. No assembly is required by this reduced runtime; the main runtime's architecture-specific assembly is separate. A 1-bit machine cannot execute a conventional software runtime; this tiny profile targets byte-addressable 8/16-bit CPUs and similarly constrained microcontrollers.
+For 16-bit DOS targets, run `build-16bit.bat` from an Open Watcom-configured command prompt. It emits `build/axolotl_tiny.obj` using the 16-bit DOS small memory model. The same source can be built with other C89 compilers for byte-addressable 8-bit MCUs. No assembly is required by this reduced runtime; the main runtime's architecture-specific assembly is separate. A 1-bit machine cannot execute a conventional software runtime; this tiny profile targets byte-addressable 8/16-bit CPUs and similarly constrained microcontrollers.
