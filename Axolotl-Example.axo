@@ -64,23 +64,23 @@ button name defaults label "Groups + defaults" x 50 y 7 w 22 h 12 (
     say "A normal num still defaults to:" standard_score
 )
 
-button name functions label "Functions + loops" x 74 y 7 w 22 h 12 (
-    say "define creates a reusable function; loop repeats while its condition is true."
+button name functions label "Functions + while" x 74 y 7 w 22 h 12 (
+    say "define creates a reusable function; while repeats while its condition is true."
     say "Code: greet \"Axolotl learner\""
     greet "Axolotl learner"
-    say "Code: loop loop_index < 3 ( loop_index = loop_index + 1; say loop_index )"
-    num loop_index = 0
-    loop loop_index < 5 (
-        loop_index = loop_index + 1
-        if loop_index = 2 (
+    say "Code: while index < 3 ( index = index + 1; say index )"
+    num index = 0
+    while index < 5 (
+        index = index + 1
+        if index = 2 (
             continue
         )
-        say "Loop pass:" loop_index
-        if loop_index = 4 (
+        say "While pass:" index
+        if index = 4 (
             break
         )
     )
-    say "The loop used continue at 2 and break at 4."
+    say "The while block uses continue at 2 and break at 4."
 )
 
 button name stop label "Stop / exit" x 2 y 43 w 22 h 12 (
