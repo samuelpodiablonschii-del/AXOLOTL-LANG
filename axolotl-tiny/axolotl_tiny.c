@@ -120,8 +120,9 @@ int axotiny_execute_line(axotiny_state *state, const char *line,
     }
     if (*p == '=') {
         p = skip_space(p + 1);
+        errno = 0;
         value = strtol(p, &end, 10);
-        if (end == p || *skip_space(end)) return 0;
+        if (end == p || errno == ERANGE || *skip_space(end)) return 0;
         state->variables[index].value = value;
         return 1;
     }
