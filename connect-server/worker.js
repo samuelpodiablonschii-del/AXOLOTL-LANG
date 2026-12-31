@@ -360,8 +360,9 @@ export class TrgConnectRoom{
  if(!d||typeof d.type!=="string")return;
  if(d.type==="heartbeat"){attachment.lastSeenAt=Date.now();ws.serializeAttachment(attachment);await this.refreshPresence();return;}
  if(JSON.stringify(d).length>65536){ws.close(1009,"Message exceeds 64 KiB");return;}
- const allowed=["edit","cursor","presence","file_create","file_delete","folder_create","snapshot"];
+ const allowed=["edit","cursor","presence","file_create","file_delete","folder_create","snapshot","resync"];
  if(!allowed.includes(d.type))return;
+ if(d.type==="resync"){try{ws.send(JSON.stringify({type:"connected",canEdit:true,participants:this.participants(),project:await this.ctx.storage.get("project")||{}}));}catch{}return;}
  const payload=d.payload&&typeof d.payload==="object"?d.payload:{};
  if(["edit","snapshot","file_create","file_delete","folder_create"].includes(d.type)){
   const path=String(payload.path||"");
