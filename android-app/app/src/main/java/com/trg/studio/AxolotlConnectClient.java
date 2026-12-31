@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit;
 import okhttp3.*;
 
 final class AxolotlConnectClient {
-    static final String BASE = "https://trg-connect-relay.axolotlconnectstudio.workers.dev";
+    static final String BASE = "https://trg-connect-relay.trgconnectstudio.workers.dev";
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
             .pingInterval(25, TimeUnit.SECONDS).build();
@@ -29,7 +29,7 @@ final class AxolotlConnectClient {
         int status=c.getResponseCode();InputStream in=status>=400?c.getErrorStream():c.getInputStream();
         ByteArrayOutputStream b=new ByteArrayOutputStream();if(in!=null){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)b.write(buf,0,n);in.close();}
         c.disconnect();JSONObject result=new JSONObject(b.toString("UTF-8"));
-        if(status>=400)throw new IOException(result.optString("error","Phexora Connect request failed ("+status+")"));
+        if(status>=400)throw new IOException(result.optString("error","Axolotl Connect request failed ("+status+")"));
         return result;
     }
     static WebSocket connectRoom(String roomId, String participantToken, SocketEvents events) {
