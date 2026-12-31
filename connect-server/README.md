@@ -50,7 +50,7 @@ Messages use the envelope:
 - Project paths are validated and messages larger than 64 KiB are rejected.
 - Legacy clients that omit `baseRevision` remain compatible, but do not receive stale-write protection. All current Android and Windows editor clients should use protocol v3.
 
-The Android editor uses debounced revision-aware writes, acknowledgements, exponential reconnect backoff, heartbeat presence, and a project polling fallback. It does not blindly publish a full snapshot on every reconnect. Windows uses a single in-flight document write, revision acknowledgements, exponential reconnect backoff, and conflict-copy preservation.
+The Android editor uses debounced revision-aware writes, acknowledgements, exponential reconnect backoff, heartbeat presence, and a project polling fallback. It does not blindly publish a full snapshot on every reconnect. Windows uses a single in-flight document write, revision acknowledgements, 15-second presence heartbeats, exponential reconnect backoff, conflict-copy preservation, and an explicit publish action after manual merging.
 
 **Reliability boundary:** this protocol provides optimistic concurrency control and explicit conflict detection, not a CRDT or character-level operational transform. Simultaneous edits to the same document are protected from silent overwrites, but require a user to resolve the conflict.
 
