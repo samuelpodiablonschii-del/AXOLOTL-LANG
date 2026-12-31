@@ -37,5 +37,12 @@ repeat remaining (
 
 test equal remaining 0
 test equal variable_runs 5
+num fast_count
+repeat 10000
+(
+    fast_count += 1
+)
+
+test equal fast_count 10000
 say "TRG_REPEAT_INCREMENT_PASSED"
 test summary
