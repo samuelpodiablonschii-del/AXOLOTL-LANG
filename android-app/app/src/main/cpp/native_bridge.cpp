@@ -421,7 +421,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_axolotl_studio_MainActivity_nativeInitialize(JNIEnv* env, jclass, jobject activity) {
+Java_com_trg_studio_MainActivity_nativeInitialize(JNIEnv* env, jclass, jobject activity) {
     if (axolotlActivity) env->DeleteGlobalRef(axolotlActivity);
     axolotlActivity = env->NewGlobalRef(activity);
     jclass activityClass = env->GetObjectClass(activity);
@@ -442,7 +442,7 @@ Java_com_axolotl_studio_MainActivity_nativeInitialize(JNIEnv* env, jclass, jobje
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_axolotl_studio_MainActivity_nativeDebugConfigure(JNIEnv* env, jclass, jstring breakpoints) {
+Java_com_trg_studio_MainActivity_nativeDebugConfigure(JNIEnv* env, jclass, jstring breakpoints) {
     std::lock_guard<std::mutex> lock(axolotlStudioDebugMutex);
     axolotlStudioBreakpoints.clear();
     std::stringstream input(fromJavaString(env, breakpoints));
@@ -455,17 +455,17 @@ Java_com_axolotl_studio_MainActivity_nativeDebugConfigure(JNIEnv* env, jclass, j
     axolotlStudioDebugEnabled = !axolotlStudioBreakpoints.empty();
 }
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_axolotl_studio_MainActivity_nativeDebugPaused(JNIEnv*, jclass) {
+Java_com_trg_studio_MainActivity_nativeDebugPaused(JNIEnv*, jclass) {
     std::lock_guard<std::mutex> lock(axolotlStudioDebugMutex);
     return axolotlStudioDebugPaused ? JNI_TRUE : JNI_FALSE;
 }
 extern "C" JNIEXPORT jint JNICALL
-Java_com_axolotl_studio_MainActivity_nativeDebugCurrentLine(JNIEnv*, jclass) {
+Java_com_trg_studio_MainActivity_nativeDebugCurrentLine(JNIEnv*, jclass) {
     std::lock_guard<std::mutex> lock(axolotlStudioDebugMutex);
     return static_cast<jint>(axolotlStudioDebugCurrentLine);
 }
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_axolotl_studio_MainActivity_nativeDebugSnapshot(JNIEnv* env, jclass) {
+Java_com_trg_studio_MainActivity_nativeDebugSnapshot(JNIEnv* env, jclass) {
     std::lock_guard<std::mutex> lock(axolotlStudioDebugMutex);
     std::string result = "Execution paused at source line " + std::to_string(axolotlStudioDebugCurrentLine) + "\n\nVariables:\n";
     std::vector<std::string> names;
@@ -477,7 +477,7 @@ Java_com_axolotl_studio_MainActivity_nativeDebugSnapshot(JNIEnv* env, jclass) {
     return toJavaString(env, result);
 }
 extern "C" JNIEXPORT void JNICALL
-Java_com_axolotl_studio_MainActivity_nativeDebugResume(JNIEnv*, jclass, jint mode) {
+Java_com_trg_studio_MainActivity_nativeDebugResume(JNIEnv*, jclass, jint mode) {
     {
         std::lock_guard<std::mutex> lock(axolotlStudioDebugMutex);
         axolotlStudioDebugStepMode = std::clamp(static_cast<int>(mode), 0, 3);
@@ -487,7 +487,7 @@ Java_com_axolotl_studio_MainActivity_nativeDebugResume(JNIEnv*, jclass, jint mod
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_axolotl_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) {
+Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) {
     androidOutput.clear();
     // Error counts are per execution. A previous run (or Studio toolbar render)
     // must not make a clean run appear to have failed.
@@ -546,7 +546,7 @@ Java_com_axolotl_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring sour
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_axolotl_studio_MainActivity_nativeRunEvery(JNIEnv* env, jclass, jint index) {
+Java_com_trg_studio_MainActivity_nativeRunEvery(JNIEnv* env, jclass, jint index) {
     androidOutput.clear();
     if (!androidStopRequested.load() && index >= 0 && static_cast<std::size_t>(index) < everyTasks.size()) {
         EveryTask& scheduled = everyTasks[static_cast<std::size_t>(index)];
@@ -593,7 +593,7 @@ Java_com_axolotl_studio_MainActivity_nativeRunEvery(JNIEnv* env, jclass, jint in
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_axolotl_studio_MainActivity_nativeSetFocusedWidget(JNIEnv* env, jclass, jstring name) {
+Java_com_trg_studio_MainActivity_nativeSetFocusedWidget(JNIEnv* env, jclass, jstring name) {
     const std::string requested = fromJavaString(env, name);
     const axolotl::ui::WidgetTree sharedUi = buildSharedUiTree();
     const auto order = sharedUi.focusOrder();
@@ -606,7 +606,7 @@ Java_com_axolotl_studio_MainActivity_nativeSetFocusedWidget(JNIEnv* env, jclass,
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_axolotl_studio_MainActivity_nativeSetInputValue(JNIEnv* env, jclass, jstring nameValue, jstring valueValue) {
+Java_com_trg_studio_MainActivity_nativeSetInputValue(JNIEnv* env, jclass, jstring nameValue, jstring valueValue) {
     const std::string name = fromJavaString(env, nameValue);
     const std::string value = fromJavaString(env, valueValue);
     auto input = std::find_if(uiTexts.begin(), uiTexts.end(),
@@ -624,7 +624,7 @@ Java_com_axolotl_studio_MainActivity_nativeSetInputValue(JNIEnv* env, jclass, js
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_axolotl_studio_MainActivity_nativeClickButton(JNIEnv* env, jclass, jint index) {
+Java_com_trg_studio_MainActivity_nativeClickButton(JNIEnv* env, jclass, jint index) {
     androidOutput.clear();
     if (index < 0 || static_cast<std::size_t>(index) >= uiButtons.size()) {
         appendOutput("ERROR: The selected UI button does not exist.\n");
@@ -650,7 +650,7 @@ Java_com_axolotl_studio_MainActivity_nativeClickButton(JNIEnv* env, jclass, jint
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_axolotl_studio_MainActivity_nativeSetMobileInput(JNIEnv* env, jclass, jstring name,
+Java_com_trg_studio_MainActivity_nativeSetMobileInput(JNIEnv* env, jclass, jstring name,
                                                        jstring state) {
     const std::string control = fromJavaString(env, name);
     const std::string value = fromJavaString(env, state);
@@ -663,7 +663,7 @@ Java_com_axolotl_studio_MainActivity_nativeSetMobileInput(JNIEnv* env, jclass, j
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_axolotl_studio_MainActivity_nativeResetMobileControls(JNIEnv*, jclass) {
+Java_com_trg_studio_MainActivity_nativeResetMobileControls(JNIEnv*, jclass) {
     std::lock_guard<std::mutex> lock(androidInputMutex);
     androidActivePointerIds.clear();
     for (auto& control : androidMobileInputs) {
@@ -687,7 +687,7 @@ Java_com_axolotl_studio_MainActivity_nativeResetMobileControls(JNIEnv*, jclass) 
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_axolotl_studio_MainActivity_nativeSetMobileAxis(JNIEnv* env, jclass, jstring name, jfloat value) {
+Java_com_trg_studio_MainActivity_nativeSetMobileAxis(JNIEnv* env, jclass, jstring name, jfloat value) {
     const std::string control = fromJavaString(env, name);
     if (!std::isfinite(static_cast<double>(value))) return;
     std::lock_guard<std::mutex> lock(androidInputMutex);
@@ -698,7 +698,7 @@ Java_com_axolotl_studio_MainActivity_nativeSetMobileAxis(JNIEnv* env, jclass, js
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_axolotl_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerId,
+Java_com_trg_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint pointerId,
     jfloat x, jfloat y, jboolean down) {
     // Axolotl uses width-based units on both axes. A portrait screen is
     // therefore taller than 100 Y units (e.g. 200 units at a 2:1 ratio).
@@ -765,7 +765,7 @@ Java_com_axolotl_studio_MainActivity_nativeSetPointer(JNIEnv*, jclass, jint poin
     }
 }
 extern "C" JNIEXPORT void JNICALL
-Java_com_axolotl_studio_MainActivity_nativeSetScreenSize(JNIEnv*, jclass, jint width, jint height) {
+Java_com_trg_studio_MainActivity_nativeSetScreenSize(JNIEnv*, jclass, jint width, jint height) {
     axolotlScreenWidth = std::max(1, static_cast<int>(width));
     axolotlScreenHeight = std::max(1, static_cast<int>(height));
     refreshDisplayVariables(uiVariables, uiTypes);
@@ -837,7 +837,7 @@ static void syncMobile3DInspector(const std::string& name) {
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_axolotl_studio_MainActivity_nativeSetEditorSelection(JNIEnv* env, jclass, jstring nameValue) {
+Java_com_trg_studio_MainActivity_nativeSetEditorSelection(JNIEnv* env, jclass, jstring nameValue) {
     const std::string name = fromJavaString(env, nameValue);
     if (!name.empty()) {
         syncMobile3DInspector(name);
@@ -847,7 +847,7 @@ Java_com_axolotl_studio_MainActivity_nativeSetEditorSelection(JNIEnv* env, jclas
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_axolotl_studio_MainActivity_nativeTransformEditorObject(JNIEnv* env, jclass, jstring kindValue,
+Java_com_trg_studio_MainActivity_nativeTransformEditorObject(JNIEnv* env, jclass, jstring kindValue,
                                                               jstring nameValue, jfloat dx, jfloat dy, jfloat dz) {
     const std::string kind = fromJavaString(env, kindValue);
     const std::string name = fromJavaString(env, nameValue);
@@ -878,7 +878,7 @@ Java_com_axolotl_studio_MainActivity_nativeTransformEditorObject(JNIEnv* env, jc
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_axolotl_studio_MainActivity_nativeScaleEditorObject(JNIEnv* env, jclass, jstring kindValue,
+Java_com_trg_studio_MainActivity_nativeScaleEditorObject(JNIEnv* env, jclass, jstring kindValue,
                                                           jstring nameValue, jfloat factor) {
     const std::string kind = fromJavaString(env, kindValue);
     const std::string name = fromJavaString(env, nameValue);
@@ -912,12 +912,12 @@ Java_com_axolotl_studio_MainActivity_nativeScaleEditorObject(JNIEnv* env, jclass
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_axolotl_studio_MainActivity_nativeStop(JNIEnv*, jclass) {
+Java_com_trg_studio_MainActivity_nativeStop(JNIEnv*, jclass) {
     androidStopRequested.store(true);
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_axolotl_studio_MainActivity_nativeCompileBytecode(JNIEnv* env, jclass, jstring sourcePathValue,
+Java_com_trg_studio_MainActivity_nativeCompileBytecode(JNIEnv* env, jclass, jstring sourcePathValue,
                                                         jstring bytecodePathValue) {
     const std::string sourcePath = fromJavaString(env, sourcePathValue);
     const std::string bytecodePath = fromJavaString(env, bytecodePathValue);
@@ -929,7 +929,7 @@ Java_com_axolotl_studio_MainActivity_nativeCompileBytecode(JNIEnv* env, jclass, 
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_axolotl_studio_MainActivity_nativeRunBytecode(JNIEnv* env, jclass, jstring bytecodePathValue) {
+Java_com_trg_studio_MainActivity_nativeRunBytecode(JNIEnv* env, jclass, jstring bytecodePathValue) {
     const std::string bytecodePath = fromJavaString(env, bytecodePathValue);
     std::string output(65536, '\0');
     char error[2048] = {};
