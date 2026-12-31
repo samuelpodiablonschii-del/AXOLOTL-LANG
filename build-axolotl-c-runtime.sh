@@ -31,8 +31,8 @@ runtime_sources=(
   axolotl-c/runtime/src/axolotl_database.c
   axolotl-c/runtime/src/axolotl_network.c
   axolotl-c/runtime/src/axolotl_fast.c
-  axolotl-c/runtime/src/axolotl_fast_arch.S
 )
+if [[ -n "$asm_source" ]]; then runtime_sources+=("$asm_source"); fi
 
 cc "${flags[@]}" -Iaxolotl-c/runtime/include "${runtime_sources[@]}" \
   axolotl-c/runtime/tests/runtime_smoke.c -lm -o build/axolotl-c-runtime/runtime-smoke
@@ -40,6 +40,10 @@ cc "${flags[@]}" -Iaxolotl-c/runtime/include "${runtime_sources[@]}" \
 
 cc "${flags[@]}" -Iaxolotl-c/runtime/include axolotl-c/runtime/src/axolotl_fast.c ${asm_source:+"$asm_source"} axolotl-c/runtime/tests/fast_smoke.c -o build/axolotl-c-runtime/fast-smoke
 ./build/axolotl-c-runtime/fast-smoke
+
+# Always test the portable C implementation, even on assembly-capable hosts.
+cc -std=c11 -O2 -Wall -Wextra -Wpedantic -Iaxolotl-c/runtime/include axolotl-c/runtime/src/axolotl_fast.c axolotl-c/runtime/tests/fast_smoke.c -o build/axolotl-c-runtime/fast-fallback-smoke
+./build/axolotl-c-runtime/fast-fallback-smoke
 
 cc "${flags[@]}" -Iaxolotl-c/runtime/include "${runtime_sources[@]}" \
   axolotl-c/runtime/tests/lexer_smoke.c -lm -o build/axolotl-c-runtime/lexer-smoke
