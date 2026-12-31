@@ -1,0 +1,8 @@
+{
+  "name": "axolotl-connect-relay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:collaboration": "node --test tests/collaboration-protocol.test.mjs"
+  }
+}
