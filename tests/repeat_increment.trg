@@ -31,8 +31,8 @@ arithmetic *= 3
 arithmetic /= 2
 test equal arithmetic 15
 num squared = 7
-squared**
-test equal squared 49
+num square_result = squared**
+test equal square_result 49
 test equal repetitions 10
 test equal fixed_three 3
 test equal nested 6
