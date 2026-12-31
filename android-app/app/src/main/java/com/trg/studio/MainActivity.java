@@ -574,6 +574,7 @@ public final class MainActivity extends Activity {
     private int axolotlConnectSocketGeneration = 0;
     private volatile long axolotlConnectLastLocalEditAt = 0L;
     private long axolotlConnectDocumentRevision = 0L;
+    private String axolotlConnectRevisionPath = "";
     private String axolotlConnectLastSyncedText = "";
     private String axolotlConnectInFlightOperationId = "";
     private String axolotlConnectInFlightText = "";
@@ -3503,6 +3504,7 @@ public final class MainActivity extends Activity {
         axolotlConnectProject = joined.optJSONObject("project");
         if (axolotlConnectProject == null) axolotlConnectProject = new JSONObject();
         axolotlConnectDocumentRevision = 0L;
+        axolotlConnectRevisionPath = currentDocumentName;
         axolotlConnectLastSyncedText = "";
         axolotlConnectSyncConflict = false;
         axolotlConnectInFlightOperationId = "";
@@ -3601,6 +3603,7 @@ public final class MainActivity extends Activity {
         if (item == null || !"file".equals(item.optString("type"))) return;
         String text = item.optString("content", "");
         axolotlConnectDocumentRevision = Math.max(0L, item.optLong("revision", 0L));
+        axolotlConnectRevisionPath = chosen;
         axolotlConnectLastSyncedText = text;
         axolotlConnectSyncConflict = false;
         axolotlConnectInFlightOperationId = "";
@@ -3622,6 +3625,16 @@ public final class MainActivity extends Activity {
     private void axolotlConnectSendDocument(String type, boolean force) {
         WebSocket socket = axolotlConnectSocket;
         if (socket == null || editor == null || axolotlConnectSyncConflict || !axolotlConnectCanEdit) return;
+        if (!currentDocumentName.equals(axolotlConnectRevisionPath)) {
+            axolotlConnectRevisionPath = currentDocumentName;
+            axolotlConnectDocumentRevision = 0L;
+            axolotlConnectLastSyncedText = "";
+            axolotlConnectInFlightOperationId = "";
+            axolotlConnectInFlightText = "";
+            try { JSONObject request = new JSONObject(); request.put("type", "resync"); socket.send(request.toString()); }
+            catch (Exception e) { android.util.Log.w("AxolotlConnect", "Could not request document resync", e); }
+            return;
+        }
         String text = editor.getText().toString();
         if (!force && text.equals(axolotlConnectLastSyncedText)) return;
         if (!axolotlConnectInFlightOperationId.isEmpty()) return;
@@ -3776,6 +3789,7 @@ public final class MainActivity extends Activity {
                     boolean localChanged = !localText.equals(axolotlConnectLastSyncedText);
                     boolean remoteChanged = !remoteText.equals(axolotlConnectLastSyncedText);
                     axolotlConnectDocumentRevision = remoteRevision;
+                    axolotlConnectRevisionPath = currentDocumentName;
                     if (localChanged && remoteChanged && !localText.equals(remoteText)) {
                         axolotlConnectShowConflict(remoteText, remoteRevision);
                     } else if (localChanged && !remoteChanged) {
