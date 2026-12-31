@@ -3,7 +3,6 @@
 #include <stdio.h>
 #include <string.h>
 
-static char output_buffer[64];
 static void capture(void *context, const char *text) {
     char *out = (char *)context;
     if (out[0]) strcat(out, "|");
