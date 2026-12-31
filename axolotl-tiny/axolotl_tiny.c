@@ -1,6 +1,7 @@
 #include "axolotl_tiny.h"
 #include <ctype.h>
 #include <stdio.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -11,7 +12,7 @@ static char *skip_space(char *p) {
 
 static int valid_name(const char *name) {
     const char *p;
-    if (!name || !(*name) || !isalpha((unsigned char)*name) && *name != '_')
+    if (!name || !(*name) || (!isalpha((unsigned char)*name) && *name != '_'))
         return 0;
     for (p = name; *p; ++p)
         if (!isalnum((unsigned char)*p) && *p != '_') return 0;
@@ -100,6 +101,8 @@ int axotiny_execute_line(axotiny_state *state, const char *line,
         p = skip_space(p + 2);
         value = strtol(p, &end, 10);
         if (end == p || *skip_space(end)) return 0;
+        if ((value > 0L && state->variables[index].value > LONG_MAX - value) ||
+            (value < 0L && state->variables[index].value < LONG_MIN - value)) return 0;
         state->variables[index].value += value;
         return 1;
     }
@@ -107,6 +110,8 @@ int axotiny_execute_line(axotiny_state *state, const char *line,
         p = skip_space(p + 2);
         value = strtol(p, &end, 10);
         if (end == p || *skip_space(end)) return 0;
+        if ((value < 0L && state->variables[index].value > LONG_MAX + value) ||
+            (value > 0L && state->variables[index].value < LONG_MIN + value)) return 0;
         state->variables[index].value -= value;
         return 1;
     }
