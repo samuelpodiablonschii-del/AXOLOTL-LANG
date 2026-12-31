@@ -30,7 +30,7 @@ namespace {
 constexpr wchar_t kHost[] = L"trg-connect-relay.trgconnectstudio.workers.dev";
 constexpr int ID_USER=101, ID_PASS=102, ID_TOTP=103, ID_REGISTER=104, ID_LOGIN=105;
 constexpr int ID_ROOM_NAME=110, ID_VISIBILITY=111, ID_CREATE=112, ID_REFRESH=113, ID_ROOMS=114, ID_JOIN=115, ID_ROOM_PASS=116, ID_ROOM_CODE=117, ID_RENAME=118, ID_SHARE=119;
-constexpr int ID_PATH=120, ID_OPEN=121, ID_SAVE=122, ID_EDITOR=123, ID_STATUS=124;
+constexpr int ID_PATH=120, ID_OPEN=121, ID_SAVE=122, ID_EDITOR=123, ID_STATUS=124, ID_RESOLVE=125;
 constexpr UINT WM_REMOTE_TEXT=WM_APP+77;
 constexpr UINT WM_SEND_SNAPSHOT=WM_APP+78;
 HWND g_window=nullptr, g_user=nullptr, g_pass=nullptr, g_totp=nullptr, g_roomName=nullptr;
@@ -252,8 +252,8 @@ void socketLoop(std::string room,std::string access) {
                 if(!g_hasBaseline) {
                     if(!hasRemote||content.empty()){g_lastSent=content;g_hasBaseline=true;g_revision=remoteRevision;sendLocal=!local.empty();}
                     else if(local.empty()||local==content){g_lastSent=content;g_hasBaseline=true;g_revision=remoteRevision;applyRemote=local!=content;}
-                    else {conflict=true;g_syncConflict=true;g_revision=remoteRevision;}
-                } else if(localChanged&&remoteChanged&&local!=content){conflict=true;g_syncConflict=true;g_revision=remoteRevision;}
+                    else {conflict=true;g_syncConflict=true;g_revision=remoteRevision;g_lastSent=content;g_hasBaseline=true;}
+                } else if(localChanged&&remoteChanged&&local!=content){conflict=true;g_syncConflict=true;g_revision=remoteRevision;g_lastSent=content;g_hasBaseline=true;}
                 else if(localChanged&&!remoteChanged){g_revision=remoteRevision;sendLocal=true;}
                 else {g_lastSent=hasRemote?content:"";g_hasBaseline=true;g_revision=remoteRevision;applyRemote=local!=g_lastSent;}
                 g_inFlight=false;g_inFlightOperationId.clear();g_inFlightText.clear();
@@ -274,7 +274,7 @@ void socketLoop(std::string room,std::string access) {
                 jsonNumber(packet,"revision",revision);
                 const std::string current=g_file.empty()?"main.axo":g_file.filename().u8string();
                 if(path==current){
-                    {std::lock_guard<std::mutex> lock(g_syncMutex);g_revision=revision;g_inFlight=false;g_inFlightOperationId.clear();g_inFlightText.clear();g_syncConflict=true;}
+                    {std::lock_guard<std::mutex> lock(g_syncMutex);g_revision=revision;g_lastSent=text;g_hasBaseline=true;g_inFlight=false;g_inFlightOperationId.clear();g_inFlightText.clear();g_syncConflict=true;}
                     if(!g_file.empty()){std::ofstream backup(g_file.string()+".room-conflict",std::ios::binary|std::ios::trunc);backup.write(text.data(),(std::streamsize)text.size());}
                     postStatus("SYNC CONFLICT: Local edits kept; room version saved as .room-conflict. Resolve manually before continuing.");
                 }
@@ -298,7 +298,7 @@ void socketLoop(std::string room,std::string access) {
                     bool apply=false,conflict=false;
                     {std::lock_guard<std::mutex> lock(g_syncMutex);
                      const std::string local=controlText(g_editor);
-                     if(g_hasBaseline&&local!=g_lastSent&&local!=text){g_syncConflict=true;conflict=true;g_revision=revision;}
+                     if(g_hasBaseline&&local!=g_lastSent&&local!=text){g_syncConflict=true;conflict=true;g_revision=revision;g_lastSent=text;g_hasBaseline=true;}
                      else {g_revision=revision;g_lastSent=text;g_hasBaseline=true;apply=local!=text;}}
                     if(conflict){if(!g_file.empty()){std::ofstream backup(g_file.string()+".room-conflict",std::ios::binary|std::ios::trunc);backup.write(text.data(),(std::streamsize)text.size());}postStatus("SYNC CONFLICT: Local edits kept; room version saved as .room-conflict.");}
                     else if(apply)PostMessageW(g_window,WM_REMOTE_TEXT,1,(LPARAM)new std::string(text));
@@ -437,7 +437,7 @@ void layout(HWND w) {
     MoveWindow(g_rooms,m,170,340,108,TRUE);
     MoveWindow(g_roomCode,m,284,120,26,TRUE);MoveWindow(GetDlgItem(w,ID_JOIN),m+128,284,100,28,TRUE);
     MoveWindow(g_path,m+360,170,std::max(100,width-m-370),25,TRUE);
-    MoveWindow(GetDlgItem(w,ID_OPEN),m+360,201,80,28,TRUE);MoveWindow(GetDlgItem(w,ID_SAVE),m+448,201,80,28,TRUE);MoveWindow(GetDlgItem(w,ID_SHARE),m+536,201,100,28,TRUE);
+    MoveWindow(GetDlgItem(w,ID_OPEN),m+360,201,80,28,TRUE);MoveWindow(GetDlgItem(w,ID_SAVE),m+448,201,80,28,TRUE);MoveWindow(GetDlgItem(w,ID_SHARE),m+536,201,100,28,TRUE);MoveWindow(GetDlgItem(w,ID_RESOLVE),m+644,201,150,28,TRUE);
     const int editorHeight = std::max<int>(100, static_cast<int>(r.bottom) - 286);
     MoveWindow(g_editor,m+360,236,std::max(100,width-m-370),editorHeight,TRUE);
     MoveWindow(g_status,m,324,std::max(100,width-2*m),25,TRUE);
@@ -476,6 +476,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         make(0,L"BUTTON",L"Open",BS_PUSHBUTTON,ID_OPEN);
         make(0,L"BUTTON",L"Save",BS_PUSHBUTTON,ID_SAVE);
         make(0,L"BUTTON",L"Share file",BS_PUSHBUTTON,ID_SHARE);
+        make(0,L"BUTTON",L"Keep local & publish",BS_PUSHBUTTON,ID_RESOLVE);
         g_editor=make(WS_EX_CLIENTEDGE,L"EDIT",L"",ES_MULTILINE|ES_AUTOVSCROLL|ES_AUTOHSCROLL|WS_VSCROLL|WS_HSCROLL,ID_EDITOR);
         SendMessageW(g_editor,EM_SETLIMITTEXT,8*1024*1024,0);
         g_status=make(0,L"STATIC",L"Sign in to Axolotl Connect. The editor syncs the active file with your room.",SS_LEFT,ID_STATUS);
@@ -515,9 +516,17 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         case ID_OPEN:{
             wchar_t path[MAX_PATH]{};OPENFILENAMEW ofn{};ofn.lStructSize=sizeof(ofn);ofn.hwndOwner=w;
             ofn.lpstrFilter=L"Axolotl source (*.axo;*.trg)\0*.axo;*.trg\0All files (*.*)\0*.*\0";ofn.lpstrFile=path;ofn.nMaxFile=MAX_PATH;ofn.Flags=OFN_FILEMUSTEXIST;
-            if(GetOpenFileNameW(&ofn)){g_file=path;loadFile();}return 0;}
+            if(GetOpenFileNameW(&ofn)){
+                g_file=path;loadFile();
+                {std::lock_guard<std::mutex> lock(g_syncMutex);g_revision=0;g_lastSent.clear();g_hasBaseline=false;g_inFlight=false;g_inFlightOperationId.clear();g_syncConflict=false;}
+                if(!g_roomId.empty())sendSocket("{\"type\":\"resync\"}");
+            }return 0;}
         case ID_SAVE:saveFile();return 0;
         case ID_SHARE:shareFile();return 0;
+        case ID_RESOLVE:{
+            {std::lock_guard<std::mutex> lock(g_syncMutex);if(!g_syncConflict){setStatus("There is no unresolved room conflict.");return 0;}g_syncConflict=false;}
+            sendSnapshot("edit");setStatus("Publishing your local merged version…");return 0;
+        }
         case ID_EDITOR:
             if(HIWORD(wp)==EN_CHANGE&&!g_applyingRemote)SetTimer(w,1,700,nullptr);
             return 0;
