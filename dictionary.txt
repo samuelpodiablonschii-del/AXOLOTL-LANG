@@ -184,6 +184,7 @@ LISTS, DICTIONARIES, SETS, STACKS AND QUEUES
   get
   insert
   remove
+  replace_at
   sort
   reverse
   split
