@@ -354,8 +354,69 @@ export class TrgConnectRoom{
  if(path==="delete"&&req.method==="POST"){if(auth(req)!==meta.ownerToken||meta.ownerBanned)return json({error:"Only an active room owner can delete this room."},403);await this.ctx.storage.deleteAll();return json({deleted:true});}
  return json({error:"Not found"},404);
  }
- async webSocketMessage(ws,msg){const a=ws.deserializeAttachment()||{};let d;try{d=JSON.parse(typeof msg==="string"?msg:new TextDecoder().decode(msg));}catch{return;}if(!d||typeof d.type!=="string")return;if(d.type==="heartbeat"){a.lastSeenAt=Date.now();ws.serializeAttachment(a);await this.refreshPresence();return;}if(JSON.stringify(d).length>65536){ws.close(1009,"Too large");return;}const allowed=["edit","cursor","presence","file_create","file_delete","folder_create","snapshot"];if(!allowed.includes(d.type))return;const seq=(await this.ctx.storage.get("seq")||0)+1;await this.ctx.storage.put("seq",seq);if(["file_create","file_delete","folder_create","snapshot","edit"].includes(d.type)){const docs=await this.ctx.storage.get("project")||{};if(d.type==="snapshot"&&typeof d.payload?.text==="string"){const path=String(d.payload.path||"main.trg");docs[path]={type:"file",content:d.payload.text,updatedAt:Date.now()};}if(d.type==="edit"&&typeof d.payload?.path==="string"&&typeof d.payload?.text==="string")docs[d.payload.path]={type:"file",content:d.payload.text,updatedAt:Date.now()};if(d.type==="file_create"&&typeof d.payload?.path==="string")docs[d.payload.path]={type:"file",content:String(d.payload.text||""),updatedAt:Date.now()};if(d.type==="folder_create"&&typeof d.payload?.path==="string")docs[d.payload.path]={type:"folder",updatedAt:Date.now()};if(d.type==="file_delete"&&typeof d.payload?.path==="string")delete docs[d.payload.path];await this.ctx.storage.put("project",docs);}const packet={type:d.type,sequence:seq,sender:a.username,color:a.color||"#b197fc",payload:d.payload};for(const peer of this.ctx.getWebSockets())if(peer!==ws)try{peer.send(JSON.stringify(packet));}catch{}}
- async webSocketClose(ws){await this.refreshPresence();}
+ async webSocketMessage(ws,msg){
+ const attachment=ws.deserializeAttachment()||{};let d;
+ try{d=JSON.parse(typeof msg==="string"?msg:new TextDecoder().decode(msg));}catch{try{ws.send(JSON.stringify({type:"protocol_error",error:"Invalid JSON message"}));}catch{}return;}
+ if(!d||typeof d.type!=="string")return;
+ if(d.type==="heartbeat"){attachment.lastSeenAt=Date.now();ws.serializeAttachment(attachment);await this.refreshPresence();return;}
+ if(JSON.stringify(d).length>65536){ws.close(1009,"Message exceeds 64 KiB");return;}
+ const allowed=["edit","cursor","presence","file_create","file_delete","folder_create","snapshot"];
+ if(!allowed.includes(d.type))return;
+ const payload=d.payload&&typeof d.payload==="object"?d.payload:{};
+ if(["edit","snapshot","file_create","file_delete","folder_create"].includes(d.type)){
+  const path=String(payload.path||"");
+  if(!path||path.length>240||path.startsWith("/")||path.includes("\\\\")||path.split("/").some(part=>!part||part==="."||part==="..")){
+   try{ws.send(JSON.stringify({type:"protocol_error",error:"Invalid project path",payload:{path}}));}catch{}return;
+  }
+  if((d.type==="edit"||d.type==="snapshot"||d.type==="file_create")&&typeof payload.text!=="string"){
+   try{ws.send(JSON.stringify({type:"protocol_error",error:"Document content must be text",payload:{path}}));}catch{}return;
+  }
+  const docs=await this.ctx.storage.get("project")||{};
+  if(d.type==="edit"||d.type==="snapshot"){
+   const current=docs[path]&&docs[path].type==="file"?docs[path]:{type:"file",content:"",revision:0};
+   const revision=Math.max(0,Number(current.revision)||0);
+   const hasRevision=Number.isSafeInteger(payload.baseRevision)&&payload.baseRevision>=0;
+   const operationId=typeof payload.operationId==="string"?payload.operationId.slice(0,80):"";
+   const opKey=operationId?String(attachment.username||"anonymous")+":"+operationId:"";
+   const previousAcks=await this.ctx.storage.get("operationAcks")||{};
+   if(opKey&&previousAcks[opKey]){
+    try{ws.send(JSON.stringify({type:"ack",operationId,revision:previousAcks[opKey].revision,sequence:previousAcks[opKey].sequence,duplicate:true}));}catch{}return;
+   }
+   if(hasRevision&&payload.baseRevision!==revision){
+    try{ws.send(JSON.stringify({type:"conflict",payload:{path,content:String(current.content||""),revision,baseRevision:payload.baseRevision,operationId}}));}catch{}return;
+   }
+   const nextRevision=revision+1;
+   const seq=(Number(await this.ctx.storage.get("seq"))||0)+1;
+   docs[path]={type:"file",content:payload.text,revision:nextRevision,updatedAt:Date.now()};
+   await this.ctx.storage.put("project",docs);
+   await this.ctx.storage.put("seq",seq);
+   if(opKey){
+    previousAcks[opKey]={revision:nextRevision,sequence:seq};
+    const keys=Object.keys(previousAcks);
+    for(let i=0;i<keys.length-512;i++)delete previousAcks[keys[i]];
+    await this.ctx.storage.put("operationAcks",previousAcks);
+   }
+   const packet={type:"edit",sequence:seq,revision:nextRevision,sender:attachment.username,color:attachment.color||"#b197fc",payload:{path,text:payload.text,revision:nextRevision}};
+   for(const peer of this.ctx.getWebSockets())if(peer!==ws)try{peer.send(JSON.stringify(packet));}catch{}
+   try{ws.send(JSON.stringify({type:"ack",operationId,revision:nextRevision,sequence:seq}));}catch{}
+   return;
+  }
+  const seq=(Number(await this.ctx.storage.get("seq"))||0)+1;
+  if(d.type==="file_create")docs[path]={type:"file",content:payload.text,revision:0,updatedAt:Date.now()};
+  else if(d.type==="folder_create")docs[path]={type:"folder",updatedAt:Date.now()};
+  else if(d.type==="file_delete")delete docs[path];
+  await this.ctx.storage.put("project",docs);
+  await this.ctx.storage.put("seq",seq);
+  const packet={type:d.type,sequence:seq,sender:attachment.username,color:attachment.color||"#b197fc",payload};
+  for(const peer of this.ctx.getWebSockets())if(peer!==ws)try{peer.send(JSON.stringify(packet));}catch{}
+  try{ws.send(JSON.stringify({type:"ack",operationId:payload.operationId||"",revision:0,sequence:seq}));}catch{}
+  return;
+ }
+ const seq=(Number(await this.ctx.storage.get("seq"))||0)+1;
+ await this.ctx.storage.put("seq",seq);
+ const packet={type:d.type,sequence:seq,sender:attachment.username,color:attachment.color||"#b197fc",payload};
+ for(const peer of this.ctx.getWebSockets())if(peer!==ws)try{peer.send(JSON.stringify(packet));}catch{}
+ } async webSocketClose(ws){await this.refreshPresence();}
  async webSocketError(ws){try{ws.close();}catch{}}
  participants(){const byAccount=new Map(),now=Date.now();for(const socket of this.ctx.getWebSockets()){if(socket.readyState!==1)continue;const attachment=socket.deserializeAttachment();if(!attachment||!attachment.username)continue;const lastSeen=Number(attachment.lastSeenAt||attachment.connectedAt||0);if(lastSeen&&now-lastSeen>45000)continue;const key=String(attachment.username).trim().toLocaleLowerCase();if(!key)continue;const current=byAccount.get(key);if(!current||Number(attachment.connectedAt||0)<current.connectedAt)byAccount.set(key,{username:String(attachment.username).trim(),color:attachment.color||"#b197fc",connectedAt:Number(attachment.connectedAt||0)});}return Array.from(byAccount.values()).map(({username,color})=>({username,color}));}
  async refreshPresence(){const current=JSON.stringify(this.participants()),previous=await this.ctx.storage.get("presenceSnapshot")||"";if(current!==previous){await this.ctx.storage.put("presenceSnapshot",current);this.broadcast({type:"presence",participants:JSON.parse(current)});}}
