@@ -110,8 +110,9 @@ int axotiny_execute_line(axotiny_state *state, const char *line,
     }
     if (strncmp(p, "-=", 2) == 0) {
         p = skip_space(p + 2);
+        errno = 0;
         value = strtol(p, &end, 10);
-        if (end == p || *skip_space(end)) return 0;
+        if (end == p || errno == ERANGE || *skip_space(end)) return 0;
         if ((value < 0L && state->variables[index].value > LONG_MAX + value) ||
             (value > 0L && state->variables[index].value < LONG_MIN + value)) return 0;
         state->variables[index].value -= value;
