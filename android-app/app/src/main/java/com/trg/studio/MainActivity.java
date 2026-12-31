@@ -2967,7 +2967,7 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new android.webkit.WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 android.net.Uri uri = android.net.Uri.parse(url);
-                return !"https".equalsIgnoreCase(uri.getScheme()) || !"axolotl-connect-relay.axolotlconnectstudio.workers.dev".equalsIgnoreCase(uri.getHost());
+                return !"https".equalsIgnoreCase(uri.getScheme()) || !"trg-connect-relay.trgconnectstudio.workers.dev".equalsIgnoreCase(uri.getHost());
             }
         });
         web.loadUrl(AxolotlConnectClient.BASE + "/app");
@@ -3552,8 +3552,9 @@ public final class MainActivity extends Activity {
             @Override public void onFailure(String message) {
                 runOnUiThread(() -> {
                     if (generation != axolotlConnectSocketGeneration || !roomId.equals(axolotlConnectRoomId)) return;
-                    axolotlConnectSetEditPermission(false);
-                    status.setText("Phexora Connect · Reconnecting…");
+                    // A network interruption must not disable local editing. The
+                    // revision handshake on reconnect decides whether queued work is safe.
+                    status.setText("Axolotl Connect · Reconnecting…");
                     axolotlConnectScheduleReconnect(roomId);
                 });
             }
