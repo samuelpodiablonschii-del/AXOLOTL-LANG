@@ -72,7 +72,9 @@ at 60fps (
 )
 ```
 - The opening parenthesis may follow the header or appear on the next line, consistently.
-- `loop` is not a command; use `while` for condition-controlled repetition.\n- `else if` and `else` attach to the preceding conditional.\n- `at RATEfps ( ... )` schedules a repeating block at a target rate using the same cooperative scheduler as `every`.
+- `loop` is not a command; use `while` for condition-controlled repetition.
+- `else if` and `else` attach to the preceding conditional.
+- `at RATEfps ( ... )` schedules a repeating block at a target rate using the same cooperative scheduler as `every`.
 - `repeat 3 ( ... )` executes a block a fixed number of times. If the count is a simple numeric variable (for example `repeat x`), that variable is the live counter: its current value is visible inside the block and it is decremented by one after each completed iteration.
 - Indentation is for readability; parentheses define the block.
 - Conditions use the same comparison and logical operators everywhere: `=`, `==`, `!=`/`≠`, `<`, `<=`, `>`, `>=`, `and`, `or`, `not`.
