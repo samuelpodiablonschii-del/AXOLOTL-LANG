@@ -31,6 +31,7 @@ runtime_sources=(
   axolotl-c/runtime/src/axolotl_database.c
   axolotl-c/runtime/src/axolotl_network.c
   axolotl-c/runtime/src/axolotl_fast.c
+  axolotl-c/runtime/src/axolotl_fast_arch.S
 )
 
 cc "${flags[@]}" -Iaxolotl-c/runtime/include "${runtime_sources[@]}" \
