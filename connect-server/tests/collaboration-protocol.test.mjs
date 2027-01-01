@@ -153,3 +153,25 @@ test("revoked credentials cannot continue sending heartbeat messages", async () 
   await h.room.webSocketMessage(alice, JSON.stringify({ type: "heartbeat" }));
   assert.equal(alice.closed.code, 4003);
 });
+
+
+test("valid heartbeats extend an active room session beyond its original join date", async () => {
+  const h = makeHarness(), alice = h.socket("Alice");
+  const participants = await h.ctx.storage.get("participants");
+  participants["token-Alice"].joinedAt = Date.now() - 8 * 24 * 60 * 60 * 1000;
+  participants["token-Alice"].lastSeenAt = Date.now() - 15000;
+  await h.ctx.storage.put("participants", participants);
+  await h.room.webSocketMessage(alice, JSON.stringify({ type: "heartbeat" }));
+  const refreshed = await h.ctx.storage.get("participants");
+  assert.ok(refreshed["token-Alice"].lastSeenAt >= participants["token-Alice"].lastSeenAt);
+  assert.equal(alice.closed, undefined);
+});
+
+test("unknown room credentials cannot open a live WebSocket", async () => {
+  const h = makeHarness();
+  await h.ctx.storage.put("meta", { id: "ROOM1234", owner: "Owner", ownerToken: "owner-secret" });
+  const response = await h.room.fetch(new Request("https://room/ws", {
+    headers: { Upgrade: "websocket", Authorization: "Bearer forged-token" }
+  }));
+  assert.equal(response.status, 401);
+});
