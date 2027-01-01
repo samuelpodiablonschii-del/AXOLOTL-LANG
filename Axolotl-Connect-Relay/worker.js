@@ -27,6 +27,7 @@ if(p[0]==="api"&&p[1]==="chat")return global.fetch(new Request("https://global/c
 if(p[0]==="api"&&p[1]==="account"&&p[2]==="delete")return global.fetch(new Request("https://global/account/delete/"+(p[3]||"prepare"),req));
 if(p[0]==="api"&&p[1]==="users")return global.fetch(new Request("https://global/users/"+p.slice(2).join("/")+u.search,req));
 if(p[0]==="api"&&p[1]==="profile")return global.fetch(new Request("https://global/profile/"+p.slice(2).join("/")+u.search,req));
+if(p[0]==="api"&&p[1]==="stats")return global.fetch(new Request("https://global/stats/"+p.slice(2).join("/")+u.search,req));
 if(p[0]==="api"&&p[1]==="connect"&&p[2]==="config"&&req.method==="GET")return global.fetch("https://global/connect/config");
 if(p[0]==="api"&&p[1]==="security")return global.fetch(new Request("https://global/security/"+p.slice(2).join("/"),req));
 if(p[0]==="api"&&p[1]==="admin")return global.fetch(new Request("https://global/admin/"+p.slice(2).join("/"),req));
@@ -167,7 +168,8 @@ export class TrgConnectRoom{
  if(path==="profile/me"&&req.method==="GET"){
   if(!username)return json({error:"Sign in required."},401);
   const users=await this.ctx.storage.get("users")||{},user=users[username.toLowerCase()];
-  return json({profile:{username:user.username,accountId:user.accountId||"",displayName:user.displayName||user.username,bio:user.bio||"",email:user.email||"",avatarUrl:user.avatarUrl||"",admin:user.role==="admin",twoFactorEnabled:!!user.twoFactor?.enabled}});
+  const month=new Date().toISOString().slice(0,7),stats=user.codingStats||{},monthly=stats.months?.[month]||{seconds:0,characters:0,lines:0};
+  return json({profile:{username:user.username,accountId:user.accountId||"",displayName:user.displayName||user.username,bio:user.bio||"",email:user.email||"",avatarUrl:user.avatarUrl||"",admin:user.role==="admin",twoFactorEnabled:!!user.twoFactor?.enabled,codingStats:{month,monthly,allTime:{seconds:Number(stats.totalSeconds)||0,characters:Number(stats.totalCharacters)||0,lines:Number(stats.totalLines)||0}}}});
  }
  if(path==="profile/view"&&req.method==="GET"){
   const key=String(new URL(req.url).searchParams.get("username")||username||"").toLowerCase(),users=await this.ctx.storage.get("users")||{},user=users[key];
@@ -183,6 +185,35 @@ export class TrgConnectRoom{
   if(avatarUrl&&(!/^https:\/\//i.test(avatarUrl)))return json({error:"Profile image URL must use HTTPS."},400);
   user.displayName=displayName;user.bio=bio;user.email=email;user.avatarUrl=avatarUrl;await this.ctx.storage.put("users",users);
   return json({saved:true,profile:{username:user.username,displayName,bio,avatarUrl}});
+ }
+ if(path==="stats/record"&&req.method==="POST"){
+  if(!username)return json({error:"Sign in required."},401);
+  const users=await this.ctx.storage.get("users")||{},user=users[username.toLowerCase()];
+  if(!user||accountBanned(user))return json({error:"Account unavailable."},403);
+  const seconds=Math.max(0,Math.min(60,Math.floor(Number(d.seconds)||0)));
+  const characters=Math.max(0,Math.min(100000,Math.floor(Number(d.characters)||0)));
+  const lines=Math.max(0,Math.min(10000,Math.floor(Number(d.lines)||0)));
+  if(!seconds&&!characters&&!lines)return json({recorded:true});
+  const now=new Date(),month=now.toISOString().slice(0,7);
+  const stats=user.codingStats||(user.codingStats={totalSeconds:0,totalCharacters:0,totalLines:0,months:{}});
+  stats.totalSeconds=(Number(stats.totalSeconds)||0)+seconds;
+  stats.totalCharacters=(Number(stats.totalCharacters)||0)+characters;
+  stats.totalLines=(Number(stats.totalLines)||0)+lines;
+  const monthly=stats.months[month]||(stats.months[month]={seconds:0,characters:0,lines:0});
+  monthly.seconds=(Number(monthly.seconds)||0)+seconds;
+  monthly.characters=(Number(monthly.characters)||0)+characters;
+  monthly.lines=(Number(monthly.lines)||0)+lines;
+  await this.ctx.storage.put("users",users);
+  return json({recorded:true,month,monthly,allTime:{seconds:stats.totalSeconds,characters:stats.totalCharacters,lines:stats.totalLines}});
+ }
+ if(path==="stats/leaderboard"&&req.method==="GET"){
+  if(!username)return json({error:"Sign in required."},401);
+  const metric=String(new URL(req.url).searchParams.get("metric")||"seconds");
+  const field=metric==="characters"?"totalCharacters":metric==="lines"?"totalLines":"totalSeconds";
+  const users=await this.ctx.storage.get("users")||{};
+  const entries=Object.values(users).filter(user=>user&&!accountBanned(user)).map(user=>({username:user.username,displayName:user.displayName||user.username,value:Number(user.codingStats?.[field])||0}));
+  entries.sort((a,b)=>b.value-a.value||a.username.localeCompare(b.username));
+  return json({metric,entries:entries.slice(0,50)});
  }
  if(path==="security/2fa/setup"&&req.method==="POST"){
   if(!username)return json({error:"Sign in required."},401);
