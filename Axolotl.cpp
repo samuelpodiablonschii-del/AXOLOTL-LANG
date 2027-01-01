@@ -26633,6 +26633,45 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                                 }
                             }
                         }
+                        // Fast path for a single self-referential integer assignment,
+                        // e.g. "x = x - 1". This is equivalent to repeating the
+                        // operation when the body has no other observable effects.
+                        if(!repeatOptimized&&!hasOtherStatement&&!simpleStatement.empty()){
+                            const std::size_t equalAt=simpleStatement.find('=');
+                            if(equalAt!=std::string::npos&&
+                               (equalAt==0||std::string("!<>=").find(simpleStatement[equalAt-1])==std::string::npos)&&
+                               (equalAt+1>=simpleStatement.size()||simpleStatement[equalAt+1]!='=')){
+                                const std::string targetName=trim(simpleStatement.substr(0,equalAt));
+                                std::string rhs=trim(simpleStatement.substr(equalAt+1));
+                                auto target=variables.find(targetName);
+                                if(validName(targetName)&&target!=variables.end()&&isNumericValue(target->second)&&
+                                   rhs.size()>targetName.size()&&rhs.compare(0,targetName.size(),targetName)==0&&
+                                   std::isspace(static_cast<unsigned char>(rhs[targetName.size()]))){
+                                    rhs=trim(rhs.substr(targetName.size()));
+                                    if(rhs.size()>=2&&(rhs[0]=='+'||rhs[0]=='-')){
+                                        const char operation=rhs[0];
+                                        double step=0.0;
+                                        if(parseNumber(trim(rhs.substr(1)),step)&&std::isfinite(step)&&std::floor(step)==step){
+                                            const double initial=numericValue(target->second);
+                                            const double delta=(operation=='+'?step:-step)*static_cast<double>(repeatCount);
+                                            const double result=initial+delta;
+                                            const double exactLimit=std::holds_alternative<float>(target->second.value)?16777216.0:9007199254740992.0;
+                                            if(std::floor(initial)==initial&&std::floor(result)==result&&
+                                               std::isfinite(result)&&std::fabs(result)<=exactLimit){
+                                                #ifdef __ANDROID__
+                                                if(androidStopRequested.load()){
+                                                    flow.stopped=true;
+                                                    return;
+                                                }
+                                                #endif
+                                                target->second=result;
+                                                repeatOptimized=true;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     if(!repeatOptimized){
                         for(std::uint64_t iteration=0;iteration<effectiveRepeatCount;++iteration){
