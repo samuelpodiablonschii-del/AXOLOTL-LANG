@@ -223,7 +223,8 @@ export class TrgConnectRoom{
  if(path==="profile/view"&&req.method==="GET"){
   const key=String(new URL(req.url).searchParams.get("username")||username||"").toLowerCase(),users=await this.ctx.storage.get("users")||{},user=users[key];
   if(!user||accountBanned(user))return json({error:"Profile not found."},404);
-  return json({profile:{username:user.username,accountId:user.accountId||"",displayName:user.displayName||user.username,bio:user.bio||"",avatarUrl:user.avatarUrl||"",createdAt:user.createdAt,admin:user.role==="admin"}});
+  const month=new Date().toISOString().slice(0,7),stats=user.codingStats||{},monthly=stats.months?.[month]||{seconds:0,characters:0,lines:0};
+  return json({profile:{username:user.username,accountId:user.accountId||"",displayName:user.displayName||user.username,bio:user.bio||"",avatarUrl:user.avatarUrl||"",createdAt:user.createdAt,admin:user.role==="admin",codingStats:{month,monthly,allTime:{seconds:Number(stats.totalSeconds)||0,characters:Number(stats.totalCharacters)||0,lines:Number(stats.totalLines)||0}}}});
  }
  if(path==="profile/update"&&req.method==="POST"){
   if(!username)return json({error:"Sign in required."},401);
