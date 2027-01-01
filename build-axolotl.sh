@@ -18,7 +18,6 @@ printf '%s\n' '============================================'
 
 need git
 need java
-need studio
 
 # Prefer the repository containing this script. This also supports running a
 # copied build script from Download/Axolotl-code with a separate source checkout.
@@ -80,7 +79,7 @@ if [[ -z "${ANDROID_SDK_ROOT:-}" && -d "$HOME/android-sdk/platforms" ]]; then
 fi
 if [[ -n "${ANDROID_SDK_ROOT:-}" ]]; then
     export ANDROID_HOME="$ANDROID_SDK_ROOT"
-    [[ -d "$ANDROID_SDK_ROOT/ndk/28.2.13676358" ]] || studio ndk install 28.2.13676358
+    [[ -d "$ANDROID_SDK_ROOT/ndk/28.2.13676358" ]] || fail "Android NDK 28.2.13676358 is missing from $ANDROID_SDK_ROOT/ndk. Install it with the Android SDK package manager, then rerun this script."
 fi
 
 # Refresh the mobile editor dictionary BEFORE Gradle packages the app.
@@ -90,7 +89,7 @@ cp -f "$SOURCE/dictionary.txt" "$STUDIO_PROJECT/app/src/main/assets/dictionary.t
 printf '\nSource commit: %s\n' "$(git -C "$SOURCE" rev-parse --short HEAD)"
 printf 'Java: %s\n' "$(java -version 2>&1 | head -n 1)"
 printf 'Building Axolotl Android debug APK...\n'
-studio build "$STUDIO_PROJECT" :app:assembleDebug
+(cd "$STUDIO_PROJECT" && bash ./gradlew --no-daemon :app:assembleDebug)
 
 APK="$(find "$STUDIO_PROJECT/app/build/outputs/apk" -type f -name '*debug*.apk' -print -quit 2>/dev/null || true)"
 [[ -n "$APK" && -s "$APK" ]] || fail "Gradle finished without producing a non-empty debug APK."
