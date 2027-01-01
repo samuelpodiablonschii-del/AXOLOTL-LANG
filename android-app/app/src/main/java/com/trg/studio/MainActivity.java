@@ -1584,7 +1584,7 @@ public final class MainActivity extends Activity {
         if (start < 0 || end <= start) return;
         CharSequence inserted = value.subSequence(start, end);
         long newLines = 0L;
-        for (int i = 0; i < inserted.length(); i++) if (inserted.charAt(i) == '\\n') newLines++;
+        for (int i = 0; i < inserted.length(); i++) if (inserted.charAt(i) == '\n') newLines++;
         ensureCodingStatsLoaded();
         synchronized (codingStatsLock) {
             codingStatsPendingCharacters += inserted.length();
