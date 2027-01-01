@@ -920,6 +920,12 @@ namespace {
         }
         if(msg==WM_DESTROY) {
             KillTimer(w,1);
+            // The desktop client keeps its bearer token only in memory. Revoke
+            // it before process exit so closing the window is a real sign-out.
+            if(!g_token.empty()){
+                http(L"POST","/api/auth/logout","{}",true,g_token);
+                g_token.clear();
+            }
             g_socketStop=true;
             // The socket thread owns the WebSocket handle. Let its bounded receive
             // timeout observe the stop flag and close the handle itself; closing it
