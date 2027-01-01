@@ -165,6 +165,16 @@ test("revoked credentials cannot continue sending heartbeat messages", async () 
 });
 
 
+test("valid heartbeats receive a server acknowledgement and current sequence", async () => {
+  const h = makeHarness(), alice = h.socket("Alice");
+  await h.ctx.storage.put("seq", 12);
+  await h.room.webSocketMessage(alice, JSON.stringify({ type: "heartbeat" }));
+  const ack = alice.messages.at(-1);
+  assert.equal(ack.type, "heartbeat_ack");
+  assert.equal(ack.sequence, 12);
+  assert.ok(Number.isFinite(ack.serverTime));
+});
+
 test("valid heartbeats extend an active room session beyond its original join date", async () => {
   const h = makeHarness(), alice = h.socket("Alice");
   const participants = await h.ctx.storage.get("participants");
