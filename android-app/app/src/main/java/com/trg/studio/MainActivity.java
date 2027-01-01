@@ -4795,7 +4795,7 @@ public final class MainActivity extends Activity {
         EditText title=axolotlConnectInput("Code title (required)");fields.addView(title);
         EditText language=axolotlConnectInput("Language (e.g. Axolotl, C++, TRG)");fields.addView(language);
         EditText description=axolotlConnectInput("Description (optional, max 500 characters)");fields.addView(description);
-        EditText code=axolotlConnectInput("Paste source code here (max 50,000 characters)");code.setSingleLine(false);code.setMinLines(10);code.setGravity(Gravity.TOP|Gravity.START);code.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);fields.addView(code);
+        EditText code=axolotlConnectInput("Paste source code here (max 50,000 characters)");code.setSingleLine(false);code.setMinLines(10);code.setGravity(Gravity.TOP|Gravity.START);code.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);fields.addView(code);
         ScrollView scroll=new ScrollView(this);scroll.addView(fields);
         new AlertDialog.Builder(this).setTitle("UPLOAD TO PUBLIC LIBRARY").setMessage("Share real source code for other users to inspect and reuse. Do not upload passwords, API keys or private project data.")
             .setView(scroll).setNegativeButton("CANCEL",null).setPositiveButton("PUBLISH",(d,w)->{
