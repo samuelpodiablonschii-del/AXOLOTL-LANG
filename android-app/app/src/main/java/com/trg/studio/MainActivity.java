@@ -4421,10 +4421,10 @@ public final class MainActivity extends Activity {
         StringBuilder label = new StringBuilder("ROOM MEMBERS · ").append(names.size()).append(" ONLINE  ")
                 .append(axolotlConnectRoomInfoExpanded ? "▲" : "▼");
         if (axolotlConnectRoomInfoExpanded) {
-            for (String name : names) label.append("\\n").append(name);
-            label.append("\\n\\n");
+            for (String name : names) label.append("\n").append(name);
+            label.append("\n\n");
         } else {
-            label.append("\\n");
+            label.append("\n");
         }
         label.append(String.format(Locale.US, "%,d", characters)).append(" CHARACTERS IN CODE");
         axolotlConnectRoomInfoView.setText(label.toString());
