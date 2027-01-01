@@ -193,18 +193,27 @@ export class TrgConnectRoom{
  }
  if(path==="admin/room/delete"&&req.method==="POST"){
   if(!currentUser||currentUser.role!=="admin")return json({error:"Administrator access required."},403);
-  const id=String(d.id||"").trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{8}$/.test(id))return json({error:"Invalid room ID."},400);
+  const id=String(d.id||"").trim().toUpperCase();
+  if(!/^[A-HJ-NP-Z2-9]{8}$/.test(id))return json({error:"Invalid room ID."},400);
   const all=await this.ctx.storage.get("allRooms")||{},owned=await this.ctx.storage.get("ownedRooms")||{};
-  let ownerToken="";for(const items of Object.values(owned))for(const item of items||[])if(String(item.id||"").toUpperCase()===id)ownerToken=String(item.ownerToken||"");
-  if(!all[id]&&!ownerToken)return json({error:"Room not found in the administrator room registry."},404);
-  const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(id)),deleteHeaders=ownerToken?{Authorization:"Bearer "+ownerToken,"X-TRG-Admin-Verified":"1"}:{"X-TRG-Admin-Verified":"1"},deleted=await stub.fetch("https://room/admin/delete",{method:"POST",headers:deleteHeaders});
-  // A missing Durable Object means its project data was already deleted. Still
-  // remove stale directory, ownership, membership and invitation records.
-  if(!deleted.ok&&deleted.status!==404)return json({error:"The room server refused deletion ("+deleted.status+")."},deleted.status);
-  delete all[id];await this.ctx.storage.put("allRooms",all);
-  for(const key of Object.keys(owned))owned[key]=(owned[key]||[]).filter(x=>String(x.id||"").toUpperCase()!==id);await this.ctx.storage.put("ownedRooms",owned);
-  const memberships=await this.ctx.storage.get("roomMemberships")||{};for(const key of Object.keys(memberships))memberships[key]=(memberships[key]||[]).filter(x=>String(x.id||"").toUpperCase()!==id);await this.ctx.storage.put("roomMemberships",memberships);
-  const invites=await this.ctx.storage.get("invitations")||{};for(const key of Object.keys(invites))invites[key]=(invites[key]||[]).filter(x=>String(x.roomId||"").toUpperCase()!==id);await this.ctx.storage.put("invitations",invites);
+  // Admin deletion must not depend on the administrator owning the room or
+  // on an owner token being present in the registry.
+  const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(id));
+  const deleted=await stub.fetch("https://room/admin/delete",{method:"POST",headers:{"X-TRG-Admin-Verified":"1"}});
+  if(!deleted.ok&&deleted.status!==404){
+   let failure={};try{failure=await deleted.clone().json();}catch{}
+   return json({error:failure.error||"The room server refused administrator deletion ("+deleted.status+")."},deleted.status);
+  }
+  delete all[id];
+  await this.ctx.storage.put("allRooms",all);
+  for(const key of Object.keys(owned))owned[key]=(owned[key]||[]).filter(x=>String(x.id||"").toUpperCase()!==id);
+  await this.ctx.storage.put("ownedRooms",owned);
+  const memberships=await this.ctx.storage.get("roomMemberships")||{};
+  for(const key of Object.keys(memberships))memberships[key]=(memberships[key]||[]).filter(x=>String(x.id||"").toUpperCase()!==id);
+  await this.ctx.storage.put("roomMemberships",memberships);
+  const invites=await this.ctx.storage.get("invitations")||{};
+  for(const key of Object.keys(invites))invites[key]=(invites[key]||[]).filter(x=>String(x.roomId||"").toUpperCase()!==id);
+  await this.ctx.storage.put("invitations",invites);
   return json({deleted:true,id,registryCleaned:true,projectWasAlreadyMissing:deleted.status===404});
  }
  if(path==="admin/rename-account"&&req.method==="POST"){
