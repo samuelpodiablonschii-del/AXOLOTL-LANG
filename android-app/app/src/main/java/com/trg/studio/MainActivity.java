@@ -3510,6 +3510,7 @@ public final class MainActivity extends Activity {
         for(int i=0;i<menu.length();i++){JSONObject item=menu.optJSONObject(i);if(item==null||!item.optBoolean("enabled",true))continue;String id=item.optString("id"),label=item.optString("label",id.toUpperCase());if("admin".equals(id)&&!admin&&!"samuel".equalsIgnoreCase(user))continue;Runnable action;
             switch(id){case "profile":action=this::axolotlConnectShowProfile;break;case "admin":action=this::axolotlConnectOpenAdminPanel;break;case "friends":action=this::axolotlConnectShowFriends;break;case "messages":action=this::axolotlConnectShowChats;break;case "create_room":action=this::axolotlConnectCreateRoomScreen;break;case "rooms":action=this::axolotlConnectShowMyRooms;break;case "join_room":action=this::axolotlConnectJoinRoomScreen;break;case "project_files":action=this::showAxolotlConnectProjectFiles;break;case "manage_account":action=this::axolotlConnectManageAccount;break;case "leave_room":action=this::axolotlConnectLeaveRoom;break;case "logout":action=()->{axolotlConnectLeaveRoom();prefs.edit().remove("axolotl_connect_token").remove("axolotl_connect_username").remove("axolotl_connect_account_id").remove("axolotl_connect_is_admin").remove("axolotl_connect_identity_checked").remove("axolotl_connect_identity_checking").apply();screen.dismiss();showAxolotlConnectDialog();};break;default:continue;}
             actions.addView(axolotlConnectUiButton(label,action));}
+        actions.addView(axolotlConnectUiButton("🌐 PUBLIC CODE LIBRARY",()->{screen.dismiss();axolotlConnectCodeLibrary();}));
         actions.addView(axolotlConnectUiButton("CLOSE",screen::dismiss));screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
     }
     private void axolotlConnectOpenAdminPanel() {
@@ -4762,6 +4763,66 @@ public final class MainActivity extends Activity {
             }).start()).setNegativeButton("CANCEL",null).show();
     }
 
+    private void axolotlConnectCodeLibrary() {
+        final String token=axolotlConnectToken();
+        new Thread(()->{try{
+            JSONObject result=AxolotlConnectClient.request("GET","/api/library/list",null,token);
+            JSONArray entries=result.optJSONArray("entries");
+            runOnUiThread(()->{
+                Dialog screen=new Dialog(this);
+                LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
+                page.setPadding(dp(18),dp(20),dp(18),dp(16));page.setBackgroundColor(Color.rgb(15,11,26));
+                TextView title=new TextView(this);title.setText("🌐 PUBLIC CODE LIBRARY");title.setTextColor(Color.WHITE);title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
+                TextView subtitle=new TextView(this);subtitle.setText("Browse and reuse source code shared by the Axolotl community. Uploaded code is displayed as text and is never executed automatically.");subtitle.setTextColor(Color.LTGRAY);subtitle.setPadding(0,dp(7),0,dp(12));page.addView(subtitle);
+                EditText search=axolotlConnectInput("Search title, author or language");page.addView(search);
+                ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+                Runnable populate=()->{list.removeAllViews();String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);int shown=0;
+                    for(int i=0;entries!=null&&i<entries.length();i++){JSONObject item=entries.optJSONObject(i);if(item==null)continue;String id=item.optString("id"),name=item.optString("title","Untitled"),author=item.optString("author","Unknown"),lang=item.optString("language","Text"),desc=item.optString("description","");String hay=(name+" "+author+" "+lang+" "+desc).toLowerCase(Locale.ROOT);if(!q.isEmpty()&&!hay.contains(q))continue;shown++;list.addView(axolotlConnectUiButton(name+"\n"+lang+" · by "+author+" · "+item.optInt("codeLength")+" characters",()->{screen.dismiss();axolotlConnectOpenLibraryItem(id);}));}
+                    if(shown==0){TextView empty=new TextView(this);empty.setText("No public code entries found. Upload the first one.");empty.setTextColor(Color.LTGRAY);empty.setPadding(dp(8),dp(16),dp(8),dp(16));list.addView(empty);}
+                };
+                search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence x,int st,int count,int after){}public void onTextChanged(CharSequence x,int st,int before,int count){populate.run();}public void afterTextChanged(android.text.Editable x){}});
+                populate.run();
+                page.addView(axolotlConnectUiButton("＋ UPLOAD SOURCE CODE",()->{screen.dismiss();axolotlConnectUploadLibraryCode();}));
+                page.addView(axolotlConnectUiButton("REFRESH",()->{screen.dismiss();axolotlConnectCodeLibrary();}));
+                page.addView(axolotlConnectUiButton("CLOSE",screen::dismiss));
+                screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+            });
+        }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}},"axolotl-code-library").start();
+    }
+
+    private void axolotlConnectUploadLibraryCode() {
+        LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);
+        EditText title=axolotlConnectInput("Code title (required)");fields.addView(title);
+        EditText language=axolotlConnectInput("Language (e.g. Axolotl, C++, TRG)");fields.addView(language);
+        EditText description=axolotlConnectInput("Description (optional, max 500 characters)");fields.addView(description);
+        EditText code=axolotlConnectInput("Paste source code here (max 50,000 characters)");code.setSingleLine(false);code.setMinLines(10);code.setGravity(Gravity.TOP|Gravity.START);code.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);fields.addView(code);
+        ScrollView scroll=new ScrollView(this);scroll.addView(fields);
+        new AlertDialog.Builder(this).setTitle("UPLOAD TO PUBLIC LIBRARY").setMessage("Share real source code for other users to inspect and reuse. Do not upload passwords, API keys or private project data.")
+            .setView(scroll).setNegativeButton("CANCEL",null).setPositiveButton("PUBLISH",(d,w)->{
+                JSONObject payload=new JSONObject();try{payload.put("title",title.getText().toString());payload.put("language",language.getText().toString().trim().isEmpty()?"Text":language.getText().toString());payload.put("description",description.getText().toString());payload.put("code",code.getText().toString());}catch(Exception ignored){}
+                new Thread(()->{try{JSONObject uploaded=AxolotlConnectClient.request("POST","/api/library/upload",payload,axolotlConnectToken());runOnUiThread(()->{Toast.makeText(this,"Source code published to the public library.",Toast.LENGTH_LONG).show();axolotlConnectCodeLibrary();});}catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}},"axolotl-library-upload").start();
+            }).show();
+    }
+
+    private void axolotlConnectOpenLibraryItem(String id) {
+        new Thread(()->{try{
+            JSONObject result=AxolotlConnectClient.request("GET","/api/library/item?id="+android.net.Uri.encode(id),null,axolotlConnectToken());
+            JSONObject item=result.optJSONObject("item");if(item==null)throw new IllegalStateException("Library entry was not returned.");
+            String title=item.optString("title","Untitled"),author=item.optString("author","Unknown"),language=item.optString("language","Text"),description=item.optString("description",""),code=item.optString("code","");
+            runOnUiThread(()->{
+                Dialog screen=new Dialog(this);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(16),dp(18),dp(16),dp(14));page.setBackgroundColor(Color.rgb(15,11,26));
+                TextView heading=new TextView(this);heading.setText(title);heading.setTextColor(Color.WHITE);heading.setTextSize(21);heading.setTypeface(fixedUiFontBold);page.addView(heading);
+                TextView info=new TextView(this);info.setText(language+" · by "+author+"\n"+description);info.setTextColor(Color.LTGRAY);info.setPadding(0,dp(7),0,dp(12));page.addView(info);
+                ScrollView scroll=new ScrollView(this);TextView source=new TextView(this);source.setText(code);source.setTextColor(Color.rgb(225,216,240));source.setTextSize(13);source.setTypeface(android.graphics.Typeface.MONOSPACE);source.setTextIsSelectable(true);source.setPadding(dp(10),dp(10),dp(10),dp(10));source.setBackgroundColor(Color.rgb(27,20,40));scroll.addView(source);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+                page.addView(axolotlConnectUiButton("COPY CODE",()->{ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(clipboard==null){Toast.makeText(this,"Clipboard unavailable.",Toast.LENGTH_SHORT).show();return;}clipboard.setPrimaryClip(ClipData.newPlainText(title,code));Toast.makeText(this,"Code copied. Paste it into your project to reuse it.",Toast.LENGTH_LONG).show();}));
+                String currentUser=getPreferences(MODE_PRIVATE).getString("axolotl_connect_username","");boolean canDelete=author.equalsIgnoreCase(currentUser)||getPreferences(MODE_PRIVATE).getBoolean("axolotl_connect_is_admin",false);
+                if(canDelete)page.addView(axolotlConnectUiButton("DELETE MY UPLOAD",()->new AlertDialog.Builder(this).setTitle("Remove this public upload?").setMessage("This permanently removes the entry from the public library.").setNegativeButton("CANCEL",null).setPositiveButton("DELETE",(d,w)->new Thread(()->{try{AxolotlConnectClient.request("POST","/api/library/delete",AxolotlConnectClient.object("id",id),axolotlConnectToken());runOnUiThread(()->{screen.dismiss();Toast.makeText(this,"Library entry removed.",Toast.LENGTH_SHORT).show();axolotlConnectCodeLibrary();});}catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start()).show()));
+                page.addView(axolotlConnectUiButton("BACK TO LIBRARY",()->{screen.dismiss();axolotlConnectCodeLibrary();}));
+                screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
+            });
+        }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}},"axolotl-library-item").start();
+    }
+
     private void axolotlConnectShowMyRooms() {
         new Thread(() -> {
             try {
@@ -4824,8 +4885,8 @@ public final class MainActivity extends Activity {
     }
 
     private void axolotlConnectDeleteRoom(String id, String ownerToken) {
-        new Thread(()->{try{AxolotlConnectClient.request("POST","/api/rooms/"+id+"/delete",new JSONObject(),ownerToken);runOnUiThread(()->Toast.makeText(this,"Room deleted.",Toast.LENGTH_SHORT).show());}
-            catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+        new Thread(()->{try{JSONObject result=AxolotlConnectClient.request("POST","/api/rooms/"+id+"/delete",new JSONObject(),ownerToken);if(!result.optBoolean("deleted"))throw new IllegalStateException(result.optString("error","Server did not confirm room deletion."));runOnUiThread(()->{Toast.makeText(this,"Room deleted and removed from the public room list.",Toast.LENGTH_LONG).show();axolotlConnectShowMyRooms();});}
+            catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}},"axolotl-connect-owner-delete-room").start();
     }
 
     private void axolotlConnectInviteDialog() { axolotlConnectInviteDialog(axolotlConnectRoomId); }
