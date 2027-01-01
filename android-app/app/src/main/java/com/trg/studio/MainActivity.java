@@ -2019,6 +2019,7 @@ public final class MainActivity extends Activity {
 
     private void runSource() {
         cancelEverySchedules();
+        nativeStop(); // Stop the previous program before starting a fresh execution.
         if (editor != null) {
             sourceText = editor.getText().toString();
             openDocuments.put(currentDocumentName, sourceText);
