@@ -3700,6 +3700,7 @@ public final class MainActivity extends Activity {
                         details.setTextColor(Color.WHITE); row.addView(details);
                         // Renaming is available for every account, including the primary administrator.
                         row.addView(axolotlConnectUiButton("RENAME ACCOUNT",()->axolotlConnectAdminRenameAccount(name,screen)));
+                        if(!"admin".equalsIgnoreCase(role)) row.addView(axolotlConnectUiButton("DELETE ACCOUNT",()->axolotlConnectAdminDeleteAccount(name,screen)));
                         // Keep the primary administrator protected from bans, but do not block renaming.
                         if(!"samuel".equalsIgnoreCase(name)) {
                             row.addView(axolotlConnectUiButton("TEMPORARY BAN",()->axolotlConnectAdminTempBan(name,screen)));
@@ -3741,6 +3742,21 @@ public final class MainActivity extends Activity {
                         Toast.makeText(this,"Account renamed to "+renamed.optString("username",next)+". Permanent account ID and permissions preserved.",Toast.LENGTH_LONG).show();
                         axolotlConnectShowAdmin();
                     });
+                }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
+            }).show();
+    }
+
+    private void axolotlConnectAdminDeleteAccount(String username,Dialog parent) {
+        EditText confirmation=axolotlConnectInput("Type "+username+" exactly");
+        new AlertDialog.Builder(this).setTitle("PERMANENTLY DELETE "+username+"?")
+            .setMessage("This permanently removes the account, active sessions, friendships, direct messages and owned rooms. This cannot be undone. Administrator accounts are protected.")
+            .setView(confirmation).setNegativeButton("CANCEL",null).setPositiveButton("DELETE ACCOUNT",(d,w)->{
+                String typed=confirmation.getText().toString().trim();
+                if(!username.equals(typed)){Toast.makeText(this,"Username confirmation did not match. Nothing was deleted.",Toast.LENGTH_LONG).show();return;}
+                new Thread(()->{try{
+                    JSONObject deleted=AxolotlConnectClient.request("POST","/api/admin/account/delete",AxolotlConnectClient.object("username",username),axolotlConnectToken());
+                    if(!deleted.optBoolean("deleted"))throw new IllegalStateException("The server did not confirm account deletion.");
+                    runOnUiThread(()->{parent.dismiss();Toast.makeText(this,"Account "+username+" permanently deleted.",Toast.LENGTH_LONG).show();axolotlConnectShowAdmin();});
                 }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
             }).show();
     }
