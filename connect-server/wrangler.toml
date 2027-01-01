@@ -1,9 +1,11 @@
+# Keep the deployed worker name stable: it preserves the existing relay URL.
 name = "trg-connect-relay"
 main = "worker.js"
 compatibility_date = "2026-12-27"
 
 [[durable_objects.bindings]]
 name = "ROOMS"
+# Keep the Durable Object class identity stable to preserve existing room storage.
 class_name = "TrgConnectRoom"
 
 [exports.TrgConnectRoom]
