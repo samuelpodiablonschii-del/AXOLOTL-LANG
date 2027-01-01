@@ -602,6 +602,8 @@ public final class MainActivity extends Activity {
     private final HashSet<String> axolotlConnectNotifiedInvites = new HashSet<>();
     private final Runnable axolotlConnectInvitePoll = new Runnable() { @Override public void run() { axolotlConnectPollInvitations(); if (!isFinishing() && !isDestroyed() && !axolotlConnectToken().isEmpty()) axolotlConnectHandler.postDelayed(this, 25000); } };
     private FrameLayout axolotlConnectCursorOverlay;
+    private TextView axolotlConnectRoomInfoView;
+    private JSONArray axolotlConnectRoomParticipants = new JSONArray();
     private Runnable axolotlConnectSyncRunnable;
     private Runnable axolotlConnectCursorRunnable;
     private Runnable axolotlConnectReconnectRunnable;
@@ -1919,6 +1921,22 @@ public final class MainActivity extends Activity {
         axolotlConnectCursorOverlay.setClipToPadding(false);
         axolotlConnectCursorOverlay.setClickable(false);
         editorSurface.addView(axolotlConnectCursorOverlay, new FrameLayout.LayoutParams(-1, -1));
+        axolotlConnectRoomInfoView = new TextView(this);
+        axolotlConnectRoomInfoView.setTextColor(Color.WHITE);
+        axolotlConnectRoomInfoView.setTextSize(11);
+        axolotlConnectRoomInfoView.setTypeface(fixedUiFontBold);
+        axolotlConnectRoomInfoView.setPadding(dp(10), dp(7), dp(10), dp(7));
+        axolotlConnectRoomInfoView.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        axolotlConnectRoomInfoView.setMaxWidth(dp(190));
+        android.graphics.drawable.GradientDrawable roomInfoBg = new android.graphics.drawable.GradientDrawable();
+        roomInfoBg.setColor(Color.argb(225, 28, 20, 43));
+        roomInfoBg.setCornerRadius(dp(9));
+        roomInfoBg.setStroke(dp(1), Color.rgb(105, 75, 145));
+        axolotlConnectRoomInfoView.setBackground(roomInfoBg);
+        axolotlConnectRoomInfoView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams roomInfoParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        roomInfoParams.setMargins(0, dp(8), dp(8), 0);
+        editorSurface.addView(axolotlConnectRoomInfoView, roomInfoParams);
         root.addView(editorSurface, new LinearLayout.LayoutParams(-1, 0, 1));
         loadEditorBackground();
 
@@ -2091,6 +2109,7 @@ public final class MainActivity extends Activity {
                 sourceText = value.toString();
                 openDocuments.put(currentDocumentName, sourceText);
                 if (!axolotlConnectRemoteApplying) { axolotlConnectLastLocalEditAt = System.currentTimeMillis(); scheduleAxolotlConnectSync(); }
+                axolotlConnectRefreshRoomInfo();
                 scheduleWorkspaceSave();
                 editor.postOnAnimation(() -> {
                     try {
@@ -4319,6 +4338,8 @@ public final class MainActivity extends Activity {
 
     private void axolotlConnectUpdateParticipants(JSONArray participants) {
         if (participants == null) return;
+        axolotlConnectRoomParticipants = participants;
+        axolotlConnectRefreshRoomInfo();
         HashSet<String> online = new HashSet<>();
         for (int i = 0; i < participants.length(); i++) {
             JSONObject person = participants.optJSONObject(i); if (person == null) continue;
@@ -4334,6 +4355,29 @@ public final class MainActivity extends Activity {
         }
         axolotlConnectRemoteCursors.keySet().retainAll(online);
         drawAxolotlConnectCursors();
+    }
+
+    private void axolotlConnectRefreshRoomInfo() {
+        if (axolotlConnectRoomInfoView == null) return;
+        if (axolotlConnectRoomId == null || axolotlConnectRoomId.isEmpty()) {
+            axolotlConnectRoomInfoView.setVisibility(View.GONE);
+            return;
+        }
+        JSONArray people = axolotlConnectRoomParticipants == null ? new JSONArray() : axolotlConnectRoomParticipants;
+        java.util.TreeSet<String> names = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (int i = 0; i < people.length(); i++) {
+            JSONObject person = people.optJSONObject(i);
+            if (person == null) continue;
+            String name = person.optString("username", person.optString("nickname", "")).trim();
+            if (!name.isEmpty()) names.add(name);
+        }
+        String current = editor == null ? "" : editor.getText().toString();
+        int characters = current.codePointCount(0, current.length());
+        StringBuilder label = new StringBuilder("IN ROOM · ").append(names.size());
+        for (String name : names) label.append("\\n").append(name);
+        label.append("\\n\\n").append(String.format(Locale.US, "%,d", characters)).append(" CHARACTERS IN CODE");
+        axolotlConnectRoomInfoView.setText(label.toString());
+        axolotlConnectRoomInfoView.setVisibility(View.VISIBLE);
     }
 
     private void drawAxolotlConnectCursors() {
@@ -5138,6 +5182,7 @@ public final class MainActivity extends Activity {
         if(axolotlConnectReconnectRunnable!=null){axolotlConnectHandler.removeCallbacks(axolotlConnectReconnectRunnable);axolotlConnectReconnectRunnable=null;}
         if(axolotlConnectSocket!=null){axolotlConnectSocket.close(1000,"Left room");axolotlConnectSocket=null;}
         axolotlConnectRoomId="";axolotlConnectParticipantToken="";axolotlConnectSetEditPermission(true);
+        axolotlConnectRoomParticipants=new JSONArray();axolotlConnectRefreshRoomInfo();
         axolotlConnectSyncConflict=false;axolotlConnectInFlightOperationId="";axolotlConnectInFlightText="";
         axolotlConnectReconnectAttempts=0;axolotlConnectRemoteCursors.clear();
         if(axolotlConnectCursorOverlay!=null)axolotlConnectCursorOverlay.removeAllViews();
