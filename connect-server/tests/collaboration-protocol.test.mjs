@@ -35,6 +35,33 @@ function makeHarness() {
   return { room, ctx, values, socket };
 }
 
+test("legacy TRG account IDs migrate to AXO IDs without changing their numeric identity", async () => {
+  const values = new Map();
+  values.set("users", {
+    samuel: { username: "Samuel", accountId: "TRG-000007", createdAt: 1700000000000 }
+  });
+  values.set("sessions", { existingSession: { username: "Samuel", createdAt: Date.now() } });
+  const ctx = {
+    storage: {
+      async get(key) { return values.get(key); },
+      async put(key, value) { values.set(key, structuredClone(value)); },
+      async setAlarm() {}
+    },
+    getWebSockets() { return []; }
+  };
+  const room = new TrgConnectRoom(ctx, {});
+  const response = await room.fetch(new Request("https://global/identity", {
+    headers: { Authorization: "Bearer existingSession" }
+  }));
+  assert.equal(response.status, 200);
+  const identity = await response.json();
+  assert.equal(identity.accountId, "AXO-000007");
+  const users = await ctx.storage.get("users");
+  assert.equal(users.samuel.accountId, "AXO-000007");
+  assert.equal(users.samuel.legacyAccountId, "TRG-000007");
+  assert.equal(await ctx.storage.get("nextAccountId"), 8);
+});
+
 test("revision writes persist, increment revisions, and broadcast only after commit", async () => {
   const h = makeHarness(), alice = h.socket("Alice"), bob = h.socket("Bob");
   await h.room.webSocketMessage(alice, JSON.stringify({
