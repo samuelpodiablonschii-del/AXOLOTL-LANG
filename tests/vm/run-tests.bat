@@ -170,11 +170,18 @@ if not errorlevel 1 goto :failed
 findstr /c:"must be declared before assignment" .axolotlvm-test\undeclared-set.log >nul
 if errorlevel 1 goto :failed
 rmdir /s /q ".axolotlvm-test"
+mkdir ".axolotlvm-test"
 AXOLOTLVM.exe compile tests\vm\repeat-10000.trg -o .axolotlvm-test\repeat-10000.trgb
 if errorlevel 1 goto :failed
 AXOLOTLVM.exe run .axolotlvm-test\repeat-10000.trgb > .axolotlvm-test\repeat-10000.actual.txt
 if errorlevel 1 goto :failed
 fc /b tests\vm\repeat-10000.expected .axolotlvm-test\repeat-10000.actual.txt
+if errorlevel 1 goto :failed
+AXOLOTLVM.exe compile tests\vm\repeat-100000000.trg -o .axolotlvm-test\repeat-100000000.trgb
+if errorlevel 1 goto :failed
+AXOLOTLVM.exe run .axolotlvm-test\repeat-100000000.trgb > .axolotlvm-test\repeat-100000000.actual.txt
+if errorlevel 1 goto :failed
+fc /b tests\vm\repeat-100000000.expected .axolotlvm-test\repeat-100000000.actual.txt
 if errorlevel 1 goto :failed
 echo AXOLOTLVM core, memory, lists, dictionaries/sets, exceptions, error_count, dataframes, modules, math, plain-English commands, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
 popd
