@@ -2434,9 +2434,10 @@ namespace axolotlvm{
             double step=0;
             bool subtract=true;
         };
-        std::unordered_map<std::size_t,FastRepeatPlan> fastRepeatPlans;
-        // Resolve function names and safe counted-loop plans once when the VM is created.
-        // inside hot loops, so a linear scan of the function table is costly.
+        std::vector<FastRepeatPlan> fastRepeatPlans;
+        std::vector<std::uint32_t> fastRepeatPlanAt;
+        // Resolve function names once when the VM is created. Calls inside hot
+        // loops then use constant-time lookup instead of scanning the function table.
         std::unordered_map<std::string,std::size_t>functionIndices;
         std::vector<CallFrame>callFrames;
         std::vector<ExceptionHandler>handlers;
@@ -2501,6 +2502,7 @@ namespace axolotlvm{
             for(std::size_t index=0;index<p.functions.size();++index)
                 functionIndices.emplace(p.functions[index].name,index);
             fastRepeatPlans.reserve(p.code.size()/16+1);
+            fastRepeatPlanAt.assign(p.code.size(),std::numeric_limits<std::uint32_t>::max());
             // Recognize a side-effect-free repeat body consisting of exactly
             // "name = name +/- integer". The bytecode is decoded once here;
             // the runtime can then execute the equivalent checked arithmetic
@@ -2523,7 +2525,9 @@ namespace axolotlvm{
                    back.op!=Op::Jump||back.jumpTarget!=pc)continue;
                 const double step=b1.number;
                 if(!std::isfinite(step)||std::trunc(step)!=step)continue;
-                fastRepeatPlans.emplace(pc,FastRepeatPlan{
+                if(fastRepeatPlans.size()>=std::numeric_limits<std::uint32_t>::max())continue;
+                fastRepeatPlanAt[pc]=static_cast<std::uint32_t>(fastRepeatPlans.size());
+                fastRepeatPlans.push_back(FastRepeatPlan{
                     pc+13,c0.slot,b0.slot,c0.text,b0.text,step,b2.op==Op::Sub
                 });
             }
@@ -2537,9 +2541,9 @@ namespace axolotlvm{
         void run(){
             while(pc<p.code.size()){
                 if(++steps>limit)throw std::runtime_error("instruction limit exceeded (possible infinite loop)");
-                auto fast=fastRepeatPlans.find(pc);
-                if(fast!=fastRepeatPlans.end()){
-                    const auto&plan=fast->second;
+                const std::uint32_t fastIndex=fastRepeatPlanAt[pc];
+                if(fastIndex!=std::numeric_limits<std::uint32_t>::max()){
+                    const auto&plan=fastRepeatPlans[fastIndex];
                     if(plan.counterSlot<vars.size()&&plan.targetSlot<vars.size()&&
                        initialized[plan.counterSlot]&&initialized[plan.targetSlot]&&
                        std::holds_alternative<double>(vars[plan.counterSlot])&&
