@@ -16834,7 +16834,7 @@ void executeBlock(const std::vector<std::string>&program,std::size_t begin,std::
             for(std::size_t row=open+1;row<close;++row){
                 const std::string propertyLine=trim(program[row]);
                 if(propertyLine.empty())continue;
-                const std::size_t propertyEnd=propertyLine.find_first_of(" \\t");
+                const std::size_t propertyEnd=propertyLine.find_first_of(" \t");
                 if(propertyEnd==std::string::npos){
                     reportError(row+1,"object properties use: property value");
                     validObject=false;
@@ -29862,6 +29862,12 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     body.name=instanceName;
                     body.dynamic=true;
                     body.solid=true;
+                    body.x=visual.x;
+                    body.y=visual.y;
+                    body.width=visual.width;
+                    body.height=visual.height;
+                    body.shape=visual.shape;
+                    body.isCircle=visual.shape=="circle";
                     for(const auto&property:definition){
                         const std::string field=lower(property.first);
                         std::string raw=property.second.initial;
