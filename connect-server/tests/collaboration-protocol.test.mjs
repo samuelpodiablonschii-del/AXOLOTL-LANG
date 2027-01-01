@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { TrgConnectRoom } from "../worker.js";
+import { TrgConnectRoom, leaderboardValue } from "../worker.js";
 
 function makeHarness() {
   const values = new Map();
@@ -194,4 +194,14 @@ test("unknown room credentials cannot open a live WebSocket", async () => {
     headers: { Upgrade: "websocket", Authorization: "Bearer forged-token" }
   }));
   assert.equal(response.status, 401);
+});
+
+
+test("leaderboard reads room joins from roomStats and coding totals from codingStats", () => {
+  const user = { username: "A", roomStats: { totalJoins: 7 }, codingStats: { totalSeconds: 120, totalCharacters: 450, totalLines: 12 } };
+  assert.equal(leaderboardValue(user, "roomJoins"), 7);
+  assert.equal(leaderboardValue(user, "seconds"), 120);
+  assert.equal(leaderboardValue(user, "characters"), 450);
+  assert.equal(leaderboardValue(user, "lines"), 12);
+  assert.equal(leaderboardValue({ username: "B" }, "roomJoins"), 0);
 });
