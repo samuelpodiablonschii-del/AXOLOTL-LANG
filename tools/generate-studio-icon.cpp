@@ -6,15 +6,19 @@
 #include <iterator>
 #include <string>
 #include <vector>
-
 static std::vector<unsigned char> readBytes(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
-    if (!in) return {};
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if (!in) return {
+    }
+    ;
+    return {
+        std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()
+    }
+    ;
 }
 static std::string base64(const std::vector<unsigned char>& data) {
     static constexpr char alphabet[] =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     std::string out;
     out.reserve(((data.size() + 2) / 3) * 4);
     for (std::size_t i = 0; i < data.size(); i += 3) {
@@ -30,7 +34,8 @@ static std::string base64(const std::vector<unsigned char>& data) {
     return out;
 }
 static void write16(std::ofstream& out, std::uint16_t v) {
-    out.put(static_cast<char>(v)); out.put(static_cast<char>(v >> 8));
+    out.put(static_cast<char>(v));
+    out.put(static_cast<char>(v >> 8));
 }
 static void write32(std::ofstream& out, std::uint32_t v) {
     for (int i = 0; i < 4; ++i) out.put(static_cast<char>(v >> (8 * i)));
@@ -45,34 +50,52 @@ int main(int argc, char** argv) {
         return 1;
     }
     const std::uint32_t width = (std::uint32_t(png[16]) << 24) |
-        (std::uint32_t(png[17]) << 16) | (std::uint32_t(png[18]) << 8) | png[19];
+    (std::uint32_t(png[17]) << 16) | (std::uint32_t(png[18]) << 8) | png[19];
     const std::uint32_t height = (std::uint32_t(png[20]) << 24) |
-        (std::uint32_t(png[21]) << 16) | (std::uint32_t(png[22]) << 8) | png[23];
+    (std::uint32_t(png[21]) << 16) | (std::uint32_t(png[22]) << 8) | png[23];
     if (!width || !height || width > 256 || height > 256) {
         std::cerr << "Axolotl PNG must be between 1 and 256 pixels per side.\n";
         return 1;
     }
     {
         std::ofstream svg(svgPath, std::ios::binary);
-        if (!svg) { std::cerr << "Could not write SVG: " << svgPath << '\n'; return 1; }
+        if (!svg) {
+            std::cerr << "Could not write SVG: " << svgPath << '\n';
+            return 1;
+        }
         svg << "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"512\" height=\"512\" viewBox=\"0 0 "
-            << width << ' ' << height << "\">\n"
-            << "  <title>Axolotl</title>\n"
-            << "  <desc>Axolotl mascot artwork used by the language and applications.</desc>\n"
-            << "  <image width=\"" << width << "\" height=\"" << height
-            << "\" href=\"data:image/png;base64," << base64(png) << "\"/>\n</svg>\n";
-        if (!svg) { std::cerr << "Failed writing SVG artwork.\n"; return 1; }
+        << width << ' ' << height << "\">\n"
+        << "  <title>Axolotl</title>\n"
+        << "  <desc>Axolotl mascot artwork used by the language and applications.</desc>\n"
+        << "  <image width=\"" << width << "\" height=\"" << height
+        << "\" href=\"data:image/png;base64," << base64(png) << "\"/>\n</svg>\n";
+        if (!svg) {
+            std::cerr << "Failed writing SVG artwork.\n";
+            return 1;
+        }
     }
     {
         std::ofstream ico(icoPath, std::ios::binary);
-        if (!ico) { std::cerr << "Could not write ICO: " << icoPath << '\n'; return 1; }
-        write16(ico, 0); write16(ico, 1); write16(ico, 1);
+        if (!ico) {
+            std::cerr << "Could not write ICO: " << icoPath << '\n';
+            return 1;
+        }
+        write16(ico, 0);
+        write16(ico, 1);
+        write16(ico, 1);
         ico.put(width == 256 ? 0 : static_cast<char>(width));
         ico.put(height == 256 ? 0 : static_cast<char>(height));
-        ico.put(0); ico.put(0); write16(ico, 1); write16(ico, 32);
-        write32(ico, static_cast<std::uint32_t>(png.size())); write32(ico, 22);
+        ico.put(0);
+        ico.put(0);
+        write16(ico, 1);
+        write16(ico, 32);
+        write32(ico, static_cast<std::uint32_t>(png.size()));
+        write32(ico, 22);
         ico.write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
-        if (!ico) { std::cerr << "Failed writing ICO artwork.\n"; return 1; }
+        if (!ico) {
+            std::cerr << "Failed writing ICO artwork.\n";
+            return 1;
+        }
     }
     std::cout << "Generated Axolotl SVG and Windows icon from " << pngPath << '\n';
     return 0;
