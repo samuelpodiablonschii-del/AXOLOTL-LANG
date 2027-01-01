@@ -18637,62 +18637,50 @@ void executeBlock(const std::vector<std::string>&program,std::size_t begin,std::
                 ;
                 if(library.size()>2&&library.front()=='('&&library.back()==')'&&extensionNames.count(library.substr(1,library.size()-2))){
                     extendedLibrariesEnabled.insert(library.substr(1,library.size()-2));
-                    appendOutput("Axolotl extension library enabled.\r\n");
                     continue;
                 }
                 if(library=="(files)"){
                     filesEnabled=true;
-                    appendOutput("Axolotl files library enabled.\r\n");
                     continue;
                 }
                 if(library=="(json)"){
                     jsonEnabled=true;
-                    appendOutput("Axolotl JSON library enabled.\r\n");
                     continue;
                 }
                 if(library=="(database)"||library=="(db)"){
                     databaseEnabled=true;
-                    appendOutput("Axolotl Database library enabled.\r\n");
                     continue;
                 }
                 if(library=="(crypto)"){
                     cryptoEnabled=true;
-                    appendOutput("Axolotl Crypto library enabled.\r\n");
                     continue;
                 }
                 if(library=="(logging)"||library=="(log)"){
                     loggingEnabled=true;
-                    appendOutput("Axolotl Logging library enabled.\r\n");
                     continue;
                 }
                 if(library=="(profiler)"||library=="(profile)"){
                     profilerEnabled=true;
-                    appendOutput("Axolotl Profiler library enabled.\r\n");
                     continue;
                 }
                 if(library=="(web)"){
                     webEnabled=true;
-                    appendOutput("Axolotl WebAssembly commands enabled.\r\n");
                     continue;
                 }
                 if(library=="(collision)"){
                     collisionEnabled=true;
-                    appendOutput("Axolotl collision helpers enabled.\r\n");
                     continue;
                 }
                 if(library=="(physics)"){
                     physicsEnabled=true;
-                    appendOutput("Axolotl physics library enabled.\r\n");
                     continue;
                 }
                 if(library=="(engine)"){
                     engineEnabled=true;
-                    appendOutput("Axolotl native engine enabled.\r\n");
                     continue;
                 }
                 if(library=="(3d)"){
                     threeDEnabled=true;
-                    appendOutput("Axolotl 3D library enabled.\r\n");
                     continue;
                 }
                 if(library=="(manual)"){
@@ -18709,128 +18697,107 @@ void executeBlock(const std::vector<std::string>&program,std::size_t begin,std::
                 }
                 if(library=="(network)"){
                     networkEnabled=true;
-                    appendOutput("Axolotl network library enabled.\r\n");
                     continue;
                 }
                 if(library=="(ai)"){
                     aiEnabled=true;
-                    appendOutput("Axolotl AI library enabled.\r\n");
                     continue;
                 }
                 if(library=="(data)"||library=="(datascience)"||library=="(data_science)"){
                     dataEnabled=true;
-                    appendOutput("Axolotl Data Science library enabled.\r\n");
                     continue;
                 }
                 if(library=="(git)"||library=="(github)"){
                     gitEnabled=true;
-                    appendOutput("Axolotl Git and GitHub library enabled.\r\n");
                     continue;
                 }
                 if(library=="(batch)"||library=="(process)"||library=="(build)"){
                     batchEnabled=true;
-                    appendOutput("Axolotl Batch and process library enabled.\r\n");
                     continue;
                 }
                 if(library=="(math)"){
                     mathEnabled=true;
-                    appendOutput("Axolotl math library enabled.\r\n");
                     continue;
                 }
                 if(library=="(binary)"){
                     binaryEnabled=true;
-                    appendOutput("Axolotl binary library enabled.\r\n");
+                    continue;
+                }
+                if(library=="(audio)"){
+                    audioEnabled=true;
                     continue;
                 }
                 if(library=="(memory)"){
                     memoryEnabled=true;
-                    appendOutput("Axolotl memory library enabled.\r\n");
                     continue;
                 }
                 if(library=="(regex)"){
                     regexEnabled=true;
-                    appendOutput("Axolotl regex library enabled.\r\n");
                     continue;
                 }
                 if(library=="(compression)"){
                     compressionEnabled=true;
-                    appendOutput("Axolotl compression library enabled.\r\n");
                     continue;
                 }
                 if(library=="(powershell)"){
                     powershellEnabled=true;
-                    appendOutput("Axolotl PowerShell library enabled.\r\n");
                     continue;
                 }
                 if(library=="(system)"){
                     systemEnabled=true;
-                    appendOutput("Axolotl system library enabled.\r\n");
                     continue;
                 }
                 if(library=="(linux)"){
                     linuxEnabled=true;
-                    appendOutput("Axolotl Linux library enabled.\r\n");
                     continue;
                 }
                 if(library=="(raspberry)"){
                     raspberryEnabled=true;
-                    appendOutput("Axolotl Raspberry library enabled.\r\n");
                     continue;
                 }
                 if(library=="(accessibility)"){
                     accessibilityEnabled=true;
-                    appendOutput("Axolotl accessibility library enabled.\r\n");
                     continue;
                 }
                 if(library=="(time)"){
                     timeEnabled=true;
-                    appendOutput("Axolotl time library enabled.\r\n");
                     continue;
                 }
                 if(library=="(convert)"){
                     convertEnabled=true;
-                    appendOutput("Axolotl convert library enabled.\r\n");
                     continue;
                 }
                 if(library=="(stats)"){
                     statsEnabled=true;
-                    appendOutput("Axolotl stats library enabled.\r\n");
                     continue;
                 }
                 if(library=="(units)"){
                     unitsEnabled=true;
-                    appendOutput("Axolotl units library enabled.\r\n");
                     continue;
                 }
                 if(library=="(style)"){
                     styleEnabled=true;
-                    appendOutput("Axolotl style library enabled.\r\n");
                     continue;
                 }
                 if(library=="(art)"){
                     artEnabled=true;
-                    appendOutput("Axolotl art library enabled.\r\n");
                     continue;
                 }
                 #ifdef __ANDROID__
                 if(library=="(ads)"){
                     androidEnabled=adsEnabled=true;
-                    appendOutput("Axolotl ads library enabled.\r\n");
                     continue;
                 }
                 if(library=="(purchase)"){
                     androidEnabled=purchasesEnabled=true;
-                    appendOutput("Axolotl Play Billing library enabled.\r\n");
                     continue;
                 }
                 if(library=="(monetization)"){
                     androidEnabled=adsEnabled=purchasesEnabled=true;
-                    appendOutput("Axolotl monetization libraries enabled.\r\n");
                     continue;
                 }
                 if(library=="(android)"){
                     androidEnabled=true;
-                    appendOutput("Axolotl Android library enabled.\r\n");
                     continue;
                 }
                 #else
@@ -18851,6 +18818,7 @@ void executeBlock(const std::vector<std::string>&program,std::size_t begin,std::
                     filesEnabled=jsonEnabled=databaseEnabled=webEnabled=collisionEnabled=physicsEnabled=networkEnabled=aiEnabled=dataEnabled=mathEnabled=true;
                     cryptoEnabled=loggingEnabled=profilerEnabled=true;
                     binaryEnabled=regexEnabled=compressionEnabled=memoryEnabled=true;
+                    audioEnabled=true;
                     powershellEnabled=raspberryEnabled=accessibilityEnabled=true;
                     systemEnabled=true;
                     linuxEnabled=true;
@@ -18865,7 +18833,6 @@ void executeBlock(const std::vector<std::string>&program,std::size_t begin,std::
                     initializeControls(variables,types);
                     manualMode=true;
                     uiMode=true;
-                    appendOutput("All built-in Axolotl libraries enabled.\r\n");
                     continue;
                 }
                 reportError(i+1,"unknown library",tokens[1]);
