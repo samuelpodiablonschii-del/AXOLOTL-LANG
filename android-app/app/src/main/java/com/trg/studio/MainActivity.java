@@ -4722,7 +4722,11 @@ public final class MainActivity extends Activity {
                 try {
                     JSONObject payload = new JSONObject();
                     payload.put("username", friend);
-                    AxolotlConnectClient.request("POST", "/api/friends/remove", payload, axolotlConnectToken());
+                    JSONObject removal = AxolotlConnectClient.request("POST", "/api/friends/remove", payload, axolotlConnectToken());
+                    if (!"removed".equals(removal.optString("status"))) throw new IllegalStateException("The server did not confirm the friendship removal.");
+                    JSONObject verification = AxolotlConnectClient.request("GET", "/api/friends/list", null, axolotlConnectToken());
+                    JSONArray remaining = verification.optJSONArray("friends");
+                    for (int i=0; remaining != null && i < remaining.length(); i++) if (friend.equalsIgnoreCase(remaining.optString(i))) throw new IllegalStateException("The friendship is still active. Please refresh and try again.");
                     runOnUiThread(() -> {
                         Toast.makeText(this, friend + " removed from friends.", Toast.LENGTH_SHORT).show();
                         screen.dismiss();
