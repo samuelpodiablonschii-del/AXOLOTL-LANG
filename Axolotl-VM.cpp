@@ -2518,7 +2518,7 @@ namespace axolotlvm{
                 if(c0.op!=Op::Load||c1.op!=Op::PushNumber||c1.number!=0.0||
                    c2.op!=Op::Gt||c3.op!=Op::JumpFalse||c3.jumpTarget!=pc+13||
                    b0.op!=Op::Load||b1.op!=Op::PushNumber||
-                   (b2.op!=Op::Sub&&b2.op!=Op::Add)||b3.op!=Op::Store||
+                   (b2.op!=Op::Sub&&b2.op!=Op::Add&&b2.op!=Op::Mul)||b3.op!=Op::Store||
                    b0.slot!=b3.slot||d0.op!=Op::Load||d0.slot!=c0.slot||
                    d1.op!=Op::PushNumber||d1.number!=1.0||d2.op!=Op::Sub||
                    d3.op!=Op::Store||d3.slot!=c0.slot||
@@ -2528,7 +2528,7 @@ namespace axolotlvm{
                 if(fastRepeatPlans.size()>=std::numeric_limits<std::uint32_t>::max())continue;
                 fastRepeatPlanAt[pc]=static_cast<std::uint32_t>(fastRepeatPlans.size());
                 fastRepeatPlans.push_back(FastRepeatPlan{
-                    pc+13,c0.slot,b0.slot,c0.text,b0.text,step,b2.op==Op::Sub
+                    pc+13,c0.slot,b0.slot,c0.text,b0.text,step,b2.op
                 });
             }
             handlers.reserve(16);
@@ -2553,12 +2553,16 @@ namespace axolotlvm{
                         const double initial=std::get<double>(vars[plan.targetSlot]);
                         constexpr double exactLimit=9007199254740991.0;
                         const double delta=count*plan.step;
-                        const double result=plan.subtract?initial-delta:initial+delta;
+                        const double factor=plan.operation==Op::Mul?std::pow(plan.step,count):1.0;
+                        const double result=plan.operation==Op::Mul?initial*factor:
+                            (plan.operation==Op::Sub?initial-delta:initial+delta);
+                        const bool formulaSafe=plan.operation==Op::Mul?
+                            (std::isfinite(factor)&&std::trunc(factor)==factor&&std::abs(factor)<=exactLimit):
+                            (std::isfinite(delta)&&std::trunc(delta)==delta&&std::abs(delta)<=exactLimit);
                         if(count>0.0&&count<=exactLimit&&std::trunc(count)==count&&
                            std::trunc(initial)==initial&&std::abs(initial)<=exactLimit&&
                            std::trunc(plan.step)==plan.step&&std::abs(plan.step)<=exactLimit&&
-                           std::isfinite(delta)&&std::trunc(delta)==delta&&std::abs(delta)<=exactLimit&&
-                           std::isfinite(result)&&std::trunc(result)==result&&std::abs(result)<=exactLimit){
+                           formulaSafe&&std::isfinite(result)&&std::trunc(result)==result&&std::abs(result)<=exactLimit){
                             store(plan.targetSlot,plan.targetName,result);
                             store(plan.counterSlot,plan.counterName,0.0);
                             pc=plan.endPc;
