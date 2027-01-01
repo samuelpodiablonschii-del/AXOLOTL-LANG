@@ -86,3 +86,8 @@ AXOLOTL_INTERPRETER=/absolute/path/to/interpreter-adapter bash tests/vm/differen
 Add deterministic source paths to tests/vm/differential/cases.txt. Start with core-language fixtures; add standard-library fixtures only after the core suite is clean. A clean run requires zero mismatches and zero unsupported fixtures. The existing VM-only regression suite does not establish full interpreter compatibility.
 
 - Memory variants: `variant_write HANDLE TYPE VALUE`, `variant_read HANDLE -> RESULT`, and `variant_type HANDLE -> RESULT`; tagged values preserve exact integer words through 256 bits.
+
+
+## Cached execution and loop optimization
+
+AXOLOTLVM compiles source into bytecode once; `if`, `while`, and `repeat` use pre-resolved jump targets and do not reparse source during execution. VM construction also scans bytecode once and caches safe counted-loop plans. A simple numeric repeat body containing only `x = x +/- integer` can be reduced to one checked integer-range calculation when the count, step, and result are exact integers within the binary64 exact-integer range. Loops with side effects, non-integer arithmetic, unsafe ranges, or a different body retain normal instruction-by-instruction semantics. The optimization does not cache stale variable values: it reads the current counter and target when the loop is reached.
