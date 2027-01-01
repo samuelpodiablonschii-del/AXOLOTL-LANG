@@ -543,12 +543,14 @@ Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) 
     // editor toolbar visible underneath or inside the workspace-menu preview.
     const std::string sourceText = fromJavaString(env, source);
     const std::uint64_t runGeneration = axolotlStudioRunGeneration.fetch_add(1) + 1;
+    axolotlStudioRunWatchdogCondition.notify_all();
     axolotlStudioRunActive.store(true);
     axolotlStudioRunTimedOut.store(false);
     if (sourceText.size() > 2U * 1024U * 1024U) {
         appendOutput("SAFETY: source exceeds the 2 MiB mobile execution limit.\n");
         ++errorCount;
         axolotlStudioRunActive.store(false);
+        axolotlStudioRunWatchdogCondition.notify_all();
         return toJavaString(env, serializeState());
     }
     const bool managedInteractiveRun =
@@ -558,7 +560,8 @@ Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) 
         sourceText.find("add (all)") != std::string::npos ||
         sourceText.find("sync ") != std::string::npos ||
         sourceText.find("every ") != std::string::npos ||
-        sourceText.find("at ") != std::string::npos;
+        sourceText.rfind("at ", 0) == 0 ||
+        sourceText.find("\nat ") != std::string::npos;
     if (!managedInteractiveRun) {
         try {
             std::thread([runGeneration] {
