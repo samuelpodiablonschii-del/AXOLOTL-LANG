@@ -3365,10 +3365,9 @@ public final class MainActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         AxolotlConnectWebBridge bridge = new AxolotlConnectWebBridge(dialog);
-        // The hosted Axolotl Connect page calls window.TRG for native session storage.
-        // Keep Axolotl as a compatibility alias for older app-side integrations.
-        web.addJavascriptInterface(bridge, "TRG");
+        // AxoConnect uses the Axolotl bridge name. Keep TRG as a compatibility alias for older hosted clients.
         web.addJavascriptInterface(bridge, "Axolotl");
+        web.addJavascriptInterface(bridge, "TRG");
         web.setWebViewClient(new android.webkit.WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 android.net.Uri uri = android.net.Uri.parse(url);
