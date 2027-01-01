@@ -396,7 +396,7 @@ export class TrgConnectRoom{
  const now=Date.now();
  if(attachment.owner){const meta=await this.ctx.storage.get("meta");if(!meta||meta.ownerBanned&&(!meta.ownerBannedUntil||now<meta.ownerBannedUntil)){try{ws.close(4003,"Owner session revoked");}catch{}return;}}
  else {const participants=await this.ctx.storage.get("participants")||{},peer=participants[attachment.participantToken];if(!attachment.participantToken||!peer||String(peer.username||"").toLowerCase()!==String(attachment.username||"").toLowerCase()){try{ws.close(4003,"Room membership revoked");}catch{}return;}if(now-Number(peer.lastSeenAt||peer.joinedAt||0)>604800000){try{ws.close(4003,"Room session expired");}catch{}return;}}
- if(d.type==="heartbeat"){attachment.lastSeenAt=now;ws.serializeAttachment(attachment);if(!attachment.owner){const participants=await this.ctx.storage.get("participants")||{},peer=participants[attachment.participantToken];if(peer){peer.lastSeenAt=now;await this.ctx.storage.put("participants",participants);}}await this.refreshPresence();return;}
+ if(d.type==="heartbeat"){attachment.lastSeenAt=now;ws.serializeAttachment(attachment);if(!attachment.owner){const participants=await this.ctx.storage.get("participants")||{},peer=participants[attachment.participantToken];if(peer){peer.lastSeenAt=now;await this.ctx.storage.put("participants",participants);}}await this.refreshPresence();try{ws.send(JSON.stringify({type:"heartbeat_ack",serverTime:now,sequence:Number(await this.ctx.storage.get("seq"))||0}));}catch{}return;}
  if(JSON.stringify(d).length>65536){ws.close(1009,"Message exceeds 64 KiB");return;}
  const allowed=["edit","cursor","presence","file_create","file_delete","folder_create","snapshot","resync"];
  if(!allowed.includes(d.type))return;
