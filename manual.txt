@@ -47,6 +47,27 @@ LONG-RUNNING SESSIONS AND HEARTBEATS
   credential while it remains valid, then accept the authoritative snapshot
   before resuming synchronization.
 
+ROOM DELETION
+- Room owners can delete their own rooms from the room actions menu. Administrators
+  can also remove rooms from the administrator room-management screen.
+- Deletion removes the room's Durable Object project data and then removes its
+  room-directory entry, ownership record, memberships, and pending invitations.
+- The API reports a cleanup failure instead of silently claiming that a room was
+  fully removed. Administrator cleanup can also remove stale directory records
+  when the room's project storage was already deleted.
+
+PUBLIC CODE LIBRARY
+- Open PUBLIC CODE LIBRARY from the AxoConnect menu to browse shared source code.
+- Search entries by title, author, language, or description. Open an entry to
+  inspect its source and copy the code into your own project.
+- Signed-in users can upload a title, language, optional description, and source
+  code. Titles are limited to 80 characters, descriptions to 500 characters,
+  language labels to 32 characters, and source code to 50,000 characters.
+- Uploads show the author's account name and publication time. Authors can remove
+  their own uploads; administrators can remove any upload.
+- Published code is stored and displayed as text. It is not executed by AxoConnect.
+  Never upload passwords, API keys, private project files, or other secrets.
+
 OPERATING AND VERIFICATION NOTES
 - A network reconnect test should interrupt connectivity, restore it, and verify
   that the client receives the latest committed project and revision without
