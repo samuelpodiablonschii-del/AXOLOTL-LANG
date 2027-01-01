@@ -99,6 +99,12 @@ int main(){
     config.max_substeps=8;
     axolotl_engine *engine=axolotl_engine_create(&config);
     assert(engine);
+    // Populate a sparse scene: the broad phase should reject these distant bodies
+    // without running narrow-phase collision resolution for every possible pair.
+    for(uint32_t i=0;i<128;++i){
+        const float x=1000.0f+static_cast<float>(i)*4.0f;
+        assert(axolotl_engine_add_body(engine,AXOLOTL_ENGINE_BOX,{x,100,0},{1,1,1},1.0f,false)!=0);
+    }
     const uint32_t floor=axolotl_engine_add_body(engine,AXOLOTL_ENGINE_BOX,{
         0,-1,0
     }
