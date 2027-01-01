@@ -163,7 +163,7 @@ namespace {
     ,bool authenticated=true,const std::string& bearer={
     }
     ) {
-        HINTERNET session=WinHttpOpen(L"Axolotl-Connect/1.0",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+        HINTERNET session=WinHttpOpen(L"AxoConnect/1.0",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
         WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
         if(!session) return "{\"error\":\"Could not initialise Windows networking.\"}";
         WinHttpSetTimeouts(session,8000,8000,12000,12000);
