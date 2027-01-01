@@ -2,7 +2,6 @@
 #include <assert.h>
 #include <limits.h>
 #include <stdio.h>
-
 int main(void) {
     assert(axolotl_fast_add_i32(20, 22) == 42);
     assert(axolotl_fast_sub_i32(50, 8) == 42);
