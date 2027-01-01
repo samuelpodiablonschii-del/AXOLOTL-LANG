@@ -62,6 +62,28 @@ test("legacy TRG account IDs migrate to AXO IDs without changing their numeric i
   assert.equal(await ctx.storage.get("nextAccountId"), 8);
 });
 
+test("sign out revokes the active AxoConnect bearer session", async () => {
+  const values = new Map();
+  values.set("users", { samuel: { username: "Samuel", accountId: "AXO-000007" } });
+  values.set("sessions", { activeSession: { username: "Samuel", createdAt: Date.now() } });
+  const ctx = {
+    storage: {
+      async get(key) { return values.get(key); },
+      async put(key, value) { values.set(key, structuredClone(value)); },
+      async setAlarm() {}
+    },
+    getWebSockets() { return []; }
+  };
+  const room = new TrgConnectRoom(ctx, {});
+  const response = await room.fetch(new Request("https://global/logout", {
+    method: "POST",
+    headers: { Authorization: "Bearer activeSession" }
+  }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { loggedOut: true });
+  assert.equal((await ctx.storage.get("sessions")).activeSession, undefined);
+});
+
 test("revision writes persist, increment revisions, and broadcast only after commit", async () => {
   const h = makeHarness(), alice = h.socket("Alice"), bob = h.socket("Bob");
   await h.room.webSocketMessage(alice, JSON.stringify({
