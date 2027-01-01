@@ -4291,7 +4291,11 @@ public final class MainActivity extends Activity {
                     axolotlConnectProject.put(path, file);
                     if (path.equals(currentDocumentName)) {
                         String localText = editor == null ? axolotlConnectLastSyncedText : editor.getText().toString();
-                        if (!localText.equals(axolotlConnectLastSyncedText) && !localText.equals(text)) {
+                        if (axolotlConnectSyncConflict) {
+                            // Preserve the editor while refreshing the pending room-side choice.
+                            axolotlConnectConflictRemoteText = text;
+                            axolotlConnectConflictRevision = Math.max(axolotlConnectConflictRevision, revision);
+                        } else if (!localText.equals(axolotlConnectLastSyncedText) && !localText.equals(text)) {
                             axolotlConnectShowConflict(text, revision);
                         } else {
                             axolotlConnectDocumentRevision = revision;
