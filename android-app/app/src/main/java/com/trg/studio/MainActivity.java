@@ -1455,7 +1455,7 @@ public final class MainActivity extends Activity {
         demoTypoApplied = true;
         String altered = demoOriginalSource.replaceFirst("\\bword\\b", "w0rd");
         if (altered.equals(demoOriginalSource)) altered = demoOriginalSource + "\n\n# editor refresh";
-        editor.setText(altered);
+        setEditorTextWithoutStats(altered);
         editor.setSelection(Math.min(editor.length(), 0));
         status.setText("Editor refreshed");
     }
@@ -1478,7 +1478,7 @@ public final class MainActivity extends Activity {
             }
         }
         matcher.appendTail(changed);
-        editor.setText(changed.toString());
+        setEditorTextWithoutStats(changed.toString());
         status.setText("Layout values recalculated");
     }
 
@@ -1603,7 +1603,7 @@ public final class MainActivity extends Activity {
         boolean previous = suppressCodingStats;
         suppressCodingStats = true;
         try {
-            editor.setText(value);
+                        editor.setText(value);
         } finally {
             suppressCodingStats = previous;
         }
@@ -2015,7 +2015,7 @@ public final class MainActivity extends Activity {
         status.setText("Ready  |  Axolotl C++ interpreter");
         root.addView(status, new LinearLayout.LayoutParams(-1, dp(24)));
 
-        editor.setText(sourceText);
+        setEditorTextWithoutStats(sourceText);
         editor.setOnTouchListener((view, event) -> {
             if (event.getAction() == MotionEvent.ACTION_UP) {
                 editor.postDelayed(this::scheduleAxolotlConnectCursor, 45L);
@@ -2147,7 +2147,7 @@ public final class MainActivity extends Activity {
                     openDocuments.put(currentDocumentName, recovered);
                     applyingHistory = true;
                     if (editor != null) {
-                        editor.setText(recovered);
+                        setEditorTextWithoutStats(recovered);
                         editor.setSelection(0);
                     }
                     applyingHistory = false;
@@ -4025,7 +4025,7 @@ public final class MainActivity extends Activity {
         if (editor != null) {
             if (!editor.getText().toString().equals(text)) preserveEditorRecovery(editor.getText().toString());
             axolotlConnectRemoteApplying = true;
-            editor.setText(text); editor.setSelection(Math.min(editor.length(), editor.getSelectionStart()));
+            setEditorTextWithoutStats(text); editor.setSelection(Math.min(editor.length(), editor.getSelectionStart()));
             axolotlConnectRemoteApplying = false;
             refreshFileTabs();
         }
@@ -4163,7 +4163,7 @@ public final class MainActivity extends Activity {
         if (!oldText.equals(text)) preserveEditorRecovery(oldText);
         axolotlConnectRemoteApplying = true;
         try {
-            editor.setText(text);
+            setEditorTextWithoutStats(text);
             editor.setSelection(Math.min(mappedSelection, editor.length()));
         } finally {
             axolotlConnectRemoteApplying = false;
@@ -4957,7 +4957,7 @@ public final class MainActivity extends Activity {
         currentDocumentName=path;sourceText=item.optString("content","");openDocuments.put(currentDocumentName,sourceText);
         if(editor!=null && !editor.getText().toString().equals(sourceText)) preserveEditorRecovery(editor.getText().toString());
         axolotlConnectRemoteApplying=true;
-        if(editor!=null){editor.setText(sourceText);editor.setSelection(0);}
+        if(editor!=null){setEditorTextWithoutStats(sourceText);editor.setSelection(0);}
         axolotlConnectRemoteApplying=false;refreshFileTabs();showCodeScreen();
         status.setText("AxoConnect · Editing "+path);
     }
@@ -5057,7 +5057,7 @@ public final class MainActivity extends Activity {
                 sourceText = exampleSource;
                 openDocuments.put(currentDocumentName, sourceText);
                 if (editor != null) {
-                    editor.setText(sourceText);
+                    setEditorTextWithoutStats(sourceText);
                     editor.setSelection(0);
                     refreshFileTabs();
                 }
@@ -6238,7 +6238,7 @@ public final class MainActivity extends Activity {
                     currentDocumentName = openDocuments.isEmpty() ? "src/program.axo" : openDocuments.keySet().iterator().next();
                     sourceText = openDocuments.getOrDefault(currentDocumentName, "");
                     if (openDocuments.isEmpty()) openDocuments.put(currentDocumentName, sourceText);
-                    if (editor != null) editor.setText(sourceText);
+                    if (editor != null) setEditorTextWithoutStats(sourceText);
                 }
             } else {
                 String relative = root.toURI().relativize(target.toURI()).getPath();
@@ -6248,7 +6248,7 @@ public final class MainActivity extends Activity {
                         currentDocumentName = openDocuments.isEmpty() ? "src/program.axo" : openDocuments.keySet().iterator().next();
                         sourceText = openDocuments.getOrDefault(currentDocumentName, "");
                         if (openDocuments.isEmpty()) openDocuments.put(currentDocumentName, sourceText);
-                        if (editor != null) editor.setText(sourceText);
+                        if (editor != null) setEditorTextWithoutStats(sourceText);
                     }
                 }
             }
@@ -6326,7 +6326,7 @@ public final class MainActivity extends Activity {
             currentDocumentName = relativeName;
             sourceText = content;
             openDocuments.put(currentDocumentName, sourceText);
-            editor.setText(sourceText);
+            setEditorTextWithoutStats(sourceText);
             editor.setSelection(0);
             refreshFileTabs();
             showCodeScreen();
@@ -6572,7 +6572,7 @@ public final class MainActivity extends Activity {
                         showError("Could not create source file", exception);
                         return;
                     }
-                    editor.setText(sourceText);
+                    setEditorTextWithoutStats(sourceText);
                     editor.setSelection(0);
                     refreshFileTabs();
                     showCodeScreen();
@@ -6785,7 +6785,7 @@ public final class MainActivity extends Activity {
                     currentDocumentName = openDocuments.keySet().iterator().next();
                     sourceText = openDocuments.get(currentDocumentName);
                 }
-                editor.setText(sourceText);
+                setEditorTextWithoutStats(sourceText);
                 editor.setSelection(0);
             }
             scheduleWorkspaceSave();
@@ -6802,7 +6802,7 @@ public final class MainActivity extends Activity {
         if (editor != null) openDocuments.put(currentDocumentName, editor.getText().toString());
         currentDocumentName = name;
         sourceText = openDocuments.get(name);
-        editor.setText(sourceText);
+        setEditorTextWithoutStats(sourceText);
         editor.setSelection(0);
         refreshFileTabs();
         status.setText("Opened  |  " + name);
@@ -6826,7 +6826,7 @@ public final class MainActivity extends Activity {
             currentDocumentName = openDocuments.keySet().iterator().next();
             sourceText = openDocuments.get(currentDocumentName);
         }
-        editor.setText(sourceText);
+        setEditorTextWithoutStats(sourceText);
         editor.setSelection(0);
         scheduleWorkspaceSave();
         refreshFileTabs();
@@ -6864,7 +6864,7 @@ public final class MainActivity extends Activity {
             if (lineIndex < lines.length - 1) formatted.append('\n');
         }
         String result = formatted.toString();
-        editor.setText(result);
+        setEditorTextWithoutStats(result);
         editor.setSelection(Math.min(editor.getText().length(), result.length()));
         status.setText("Code organized · indentation normalized.");
     }
@@ -7945,7 +7945,7 @@ public final class MainActivity extends Activity {
             try (OutputStream copy = new java.io.FileOutputStream(projectCopy)) {
                 copy.write(sourceText.getBytes(StandardCharsets.UTF_8));
             }
-            editor.setText(sourceText);
+            setEditorTextWithoutStats(sourceText);
             editor.setSelection(0);
             refreshFileTabs();
             showCodeScreen();
