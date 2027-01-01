@@ -2432,7 +2432,7 @@ namespace axolotlvm{
             std::uint32_t counterSlot=0,targetSlot=0;
             std::string counterName,targetName;
             double step=0;
-            bool subtract=true;
+            Op operation=Op::Add;
         };
         std::vector<FastRepeatPlan> fastRepeatPlans;
         std::vector<std::uint32_t> fastRepeatPlanAt;
