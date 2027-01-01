@@ -78,7 +78,7 @@ Build on Linux with bash build-linux.sh, or on Windows with compile-linux.bat (W
 Dependencies: g++, pkg-config, libsdl2-dev, libsdl2-ttf-dev, fonts-dejavu-core.
 The build creates libtrg.so and trg-linux.
 Run a program: ./trg-linux program.trg
-Open TRG Studio: ./trg-linux (or ./trg-linux --studio).
+Open Axolotl Studio: ./trg-linux (or ./trg-linux --studio).
 Edit an existing file: ./trg-linux edit path/to/file.trg.
 Studio includes a native SDL2 source editor, syntax colouring, line numbers,
 keyboard editing, clipboard, undo/redo, open/save/save-as, output panel, F5 run, and a 2D Scene editor.
@@ -87,8 +87,8 @@ Linux UI backend: 2D blocks/circles, text, buttons, pixel buffers, BMP sprites,
 pointer input, repeating tasks, physics updates, and resizable windows.
 The Linux 3D viewport remains a placeholder; the Win32 3D editor is not ported.
 Register .trg double-click launching with bash install-linux.sh.
-The installer registers .trg to run programs, adds an Edit in TRG Studio file action,
-and adds a separate TRG Studio application launcher.
+The installer registers .trg to run programs, adds an Edit in Axolotl Studio file action,
+and adds a separate Axolotl Studio application launcher.
 
 LINUX LIBRARY
   add (linux)
@@ -983,7 +983,7 @@ create_directory, and make_directory.
 connect FILE.trg loads another TRG source file into a project.
 Keep file paths inside the project directory unless a platform-specific
 command explicitly documents a different scope.
-Android TRG Studio maintains projects/default/ with src/, assets/, data/,
+Android Axolotl Studio maintains projects/default/ with src/, assets/, data/,
 and build/ folders. Source files are saved in src/ and imported media is
 placed in assets/. Use project-relative paths such as assets/player.png.
 The PROJECT toolbar displays the folder tree, creates nested folders, and
@@ -1556,7 +1556,7 @@ Example:
 // STANDALONE INTERPRETER
 Windows: run build-interpreter.bat to create TRG-interpreter.exe.
 Linux / SteamOS: build-linux.sh or build-steamos.sh also creates
-trg-interpreter. The target runs .trg programs without opening TRG Studio,
+trg-interpreter. The target runs .trg programs without opening Axolotl Studio,
 excludes bundled editor-source assets, and strips unreachable IDE-only
 functions and data during linking.
 
@@ -1932,7 +1932,7 @@ For the complete categorized command catalogue, extension-library signatures, pl
 
 ## Current editor vocabulary
 
-Only the backtick-wrapped token line in this section is imported by TRG Studio for autocomplete. Explanatory prose and examples are not treated as commands.
+Only the backtick-wrapped token line in this section is imported by Axolotl Studio for autocomplete. Explanatory prose and examples are not treated as commands.
 
 These are the current TRG editor completion tokens. Legacy `var`, `let`, `set`, and `loop` spellings are not offered as primary completions. The easy-library grammar includes `play`, `shop`, `button`, `bottom`, `middle`, `left`, `click`, `show`, `game`, `player`, `launch`, `where`, `drag`, `bounce`, `off`, `wall`, and `edges`.
 
@@ -2312,7 +2312,7 @@ bool dictionaryRemovePath(const std::shared_ptr<DictionaryData>& root, const std
 using Vars = std::unordered_map<std::string, VariableValue>;
 using Types = std::unordered_map<std::string, std::string>;
 
-// Optional source-line callback installed by Bolt Studio while debugging.
+// Optional source-line callback installed by Axolotl Studio while debugging.
 std::function<void(std::size_t, const Vars&)> trgStudioLineHook;
 std::mutex trgStudioDebugMutex;
 std::condition_variable trgStudioDebugCondition;
@@ -4200,7 +4200,7 @@ void showDesktopDictionary(HWND owner) {
 
 void updateEditorWindowTitle() {
     if (!mainWindow) return;
-    std::wstring title = L"Bolt Studio - ";
+    std::wstring title = L"Axolotl Studio - ";
     title += currentSourcePath.empty() ? L"Untitled.trg" : currentSourcePath.filename().wstring();
     if (editorDirty) title += L" *";
     SetWindowTextW(mainWindow, title.c_str());
@@ -12440,7 +12440,7 @@ void executeBlock(const std::vector<std::string>& program, std::size_t begin, st
                 reportError(i + 1, "desktop studio supports studio code while a built-in visual editor is open");
             }
 #else
-            reportError(i + 1, "studio actions are only available in Bolt Studio");
+            reportError(i + 1, "studio actions are only available in Axolotl Studio");
 #endif
 #endif
             continue;
@@ -17416,7 +17416,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             const HINSTANCE opened = ShellExecuteW(mainWindow, L"open", previewPath.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             if (reinterpret_cast<INT_PTR>(opened) <= 32) reportError(i + 1, "could not open the TRG Web preview");
 #else
-            appendOutput("TRG Web preview is available in Bolt Studio.\r\n");
+            appendOutput("TRG Web preview is available in Axolotl Studio.\r\n");
 #endif
             continue;
         }
@@ -22325,7 +22325,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         exportButton = CreateWindowExW(0, L"BUTTON", L"Export TRG",
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 100, 32, window,
             reinterpret_cast<HMENU>(exportButtonId), GetModuleHandleW(nullptr), nullptr);
-        connectButton = CreateWindowExW(0, L"BUTTON", L"TRG Connect",
+        connectButton = CreateWindowExW(0, L"BUTTON", L"Axolotl Connect",
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 100, 32, window,
             reinterpret_cast<HMENU>(connectButtonId), GetModuleHandleW(nullptr), nullptr);
         themeButton=CreateWindowExW(0,L"BUTTON",L"Theme: Dark",WS_CHILD|WS_VISIBLE|BS_OWNERDRAW,0,0,100,32,window,(HMENU)themeButtonId,GetModuleHandleW(nullptr),nullptr);
@@ -22537,12 +22537,12 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         wchar_t moduleFile[32768] = {};
         const DWORD length = GetModuleFileNameW(nullptr, moduleFile, static_cast<DWORD>(std::size(moduleFile)));
         if (!length || length >= std::size(moduleFile)) {
-            MessageBoxW(window, L"Could not locate the Bolt Studio installation folder.", L"TRG Connect", MB_OK | MB_ICONERROR);
+            MessageBoxW(window, L"Could not locate the Axolotl Studio installation folder.", L"Axolotl Connect", MB_OK | MB_ICONERROR);
             return 0;
         }
-        const std::filesystem::path connectPath = std::filesystem::path(moduleFile).parent_path() / L"TRG-Connect.exe";
+        const std::filesystem::path connectPath = std::filesystem::path(moduleFile).parent_path() / L"AxoConnect.exe";
         if (!std::filesystem::exists(connectPath)) {
-            MessageBoxW(window, L"TRG Connect is not installed. Rebuild or reinstall Bolt Studio using the latest Windows installer.", L"TRG Connect", MB_OK | MB_ICONINFORMATION);
+            MessageBoxW(window, L"Axolotl Connect is not installed. Rebuild or reinstall Axolotl Studio using the latest Windows installer.", L"Axolotl Connect", MB_OK | MB_ICONINFORMATION);
             return 0;
         }
         std::wstring arguments;
@@ -22550,7 +22550,7 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         const HINSTANCE launched = ShellExecuteW(window, L"open", connectPath.c_str(),
             arguments.empty() ? nullptr : arguments.c_str(), connectPath.parent_path().c_str(), SW_SHOWNORMAL);
         if (reinterpret_cast<INT_PTR>(launched) <= 32) {
-            MessageBoxW(window, L"Windows could not start TRG Connect.", L"TRG Connect", MB_OK | MB_ICONERROR);
+            MessageBoxW(window, L"Windows could not start Axolotl Connect.", L"Axolotl Connect", MB_OK | MB_ICONERROR);
         } else if (!currentSourcePath.empty()) {
             std::error_code watchError;
             desktopConnectWatchedPath = std::filesystem::absolute(currentSourcePath);
@@ -23243,9 +23243,9 @@ LRESULT CALLBACK mainWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             desktopConnectLastWriteTime = latestWrite;
             if (currentSourcePath == desktopConnectWatchedPath && !editorDirty) {
                 loadSourceFile(desktopConnectWatchedPath);
-                appendOutput("TRG Connect updated the active source file; Studio reloaded the changes.\r\n");
+                appendOutput("Axolotl Connect updated the active source file; Studio reloaded the changes.\r\n");
             } else if (currentSourcePath == desktopConnectWatchedPath && editorDirty) {
-                appendOutput("TRG Connect changed the source file on disk, but Studio has unsaved edits. Save or reload before continuing.\r\n");
+                appendOutput("Axolotl Connect changed the source file on disk, but Studio has unsaved edits. Save or reload before continuing.\r\n");
             }
         }
         return 0;
@@ -24193,7 +24193,7 @@ bool runUi(bool showImmediately = true, bool restoreEditorState = true) {
     const int dpi = systemDpi();
     const DWORD windowStyle = WS_OVERLAPPEDWINDOW |
         (showImmediately ? WS_VISIBLE : 0);
-    mainWindow = CreateWindowExW(0, className, L"Bolt Studio", windowStyle,
+    mainWindow = CreateWindowExW(0, className, L"Axolotl Studio", windowStyle,
         CW_USEDEFAULT, CW_USEDEFAULT, MulDiv(1000, dpi, 96), MulDiv(720, dpi, 96),
         nullptr, nullptr, windowClass.hInstance, nullptr);
     if (!mainWindow) return false;
@@ -24597,10 +24597,10 @@ std::filesystem::path desktopAutosavePath() {
             const DWORD copied = GetEnvironmentVariableW(L"LOCALAPPDATA", root.data(), required);
             if (copied > 0 && copied < required) {
                 root.resize(copied);
-                return std::filesystem::path(root) / L"Bolt Studio" / L"desktop-autosave.trg";
+                return std::filesystem::path(root) / L"Axolotl Studio" / L"desktop-autosave.trg";
             }
         }
-        return std::filesystem::temp_directory_path() / L"Bolt Studio" / L"desktop-autosave.trg";
+        return std::filesystem::temp_directory_path() / L"Axolotl Studio" / L"desktop-autosave.trg";
     }();
     return path;
 }
@@ -24905,12 +24905,12 @@ int runApplication(int argc, char** argv) {
 #if defined(_WIN32) && !defined(TRG_TEST_CONSOLE)
     if (editMode) {
         if (argc != 3) {
-            MessageBoxW(nullptr, L"Usage: TRG.exe edit <file.trg>", L"Bolt Studio", MB_OK | MB_ICONERROR);
+            MessageBoxW(nullptr, L"Usage: TRG.exe edit <file.trg>", L"Axolotl Studio", MB_OK | MB_ICONERROR);
             return 2;
         }
         const std::filesystem::path editPath = std::filesystem::u8path(argv[2]);
         if (!loadSourceFile(editPath)) {
-            MessageBoxW(nullptr, L"Bolt could not open this file in the editor.", L"Bolt Studio", MB_OK | MB_ICONERROR);
+            MessageBoxW(nullptr, L"Bolt could not open this file in the editor.", L"Axolotl Studio", MB_OK | MB_ICONERROR);
             return 1;
         }
         ShowWindow(mainWindow, SW_SHOW);
