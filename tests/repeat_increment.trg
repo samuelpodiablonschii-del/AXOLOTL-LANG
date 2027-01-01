@@ -55,11 +55,18 @@ test equal fast_count 1000000
 
 // Regression: the exact self-decrementing loop is folded to one safe calculation.
 num x
-repeat 10000
+repeat 100000000
 (
     x = x -1
 )
-test equal x -10000
+test equal x -100000000
+
+num y
+repeat 100000000
+(
+    y = y + 1
+)
+test equal y 100000000
 
 say "TRG_REPEAT_INCREMENT_PASSED"
 test summary
