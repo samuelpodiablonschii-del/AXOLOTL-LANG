@@ -568,6 +568,30 @@ public final class MainActivity extends Activity {
         }
     };
     private EditText editor;
+    private final Object codingStatsLock = new Object();
+    private final Handler codingStatsHandler = new Handler(Looper.getMainLooper());
+    private long codingStatsPendingCharacters = 0L;
+    private long codingStatsPendingLines = 0L;
+    private long codingStatsPendingSeconds = 0L;
+    private long lastCodingEditElapsed = 0L;
+    private boolean codingStatsLoaded = false;
+    private boolean codingStatsFlushInFlight = false;
+    private volatile boolean studioActivityResumed = false;
+    private final Runnable codingStatsTicker = new Runnable() {
+        @Override public void run() {
+            if (!studioActivityResumed || isFinishing() || isDestroyed()) return;
+            if (editor != null && editor.hasFocus() && lastCodingEditElapsed > 0L
+                    && SystemClock.elapsedRealtime() - lastCodingEditElapsed <= 60000L) {
+                ensureCodingStatsLoaded();
+                synchronized (codingStatsLock) {
+                    codingStatsPendingSeconds += 10L;
+                    persistCodingStatsPendingLocked();
+                }
+                flushCodingStats();
+            }
+            codingStatsHandler.postDelayed(this, 10000L);
+        }
+    };
     private volatile WebSocket axolotlConnectSocket;
     private volatile boolean axolotlConnectRemoteApplying = false;
     private volatile boolean axolotlConnectCanEdit = true;
@@ -1535,9 +1559,89 @@ public final class MainActivity extends Activity {
             editorScrollView.smoothScrollTo(0, Math.max(0, lineBottom - viewportHeight + dp(12)));
     }
 
+    private void ensureCodingStatsLoaded() {
+        synchronized (codingStatsLock) {
+            if (codingStatsLoaded) return;
+            android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+            codingStatsPendingCharacters = Math.max(0L, prefs.getLong("coding_stats_pending_characters", 0L));
+            codingStatsPendingLines = Math.max(0L, prefs.getLong("coding_stats_pending_lines", 0L));
+            codingStatsPendingSeconds = Math.max(0L, prefs.getLong("coding_stats_pending_seconds", 0L));
+            codingStatsLoaded = true;
+        }
+    }
+
+    private void persistCodingStatsPendingLocked() {
+        getPreferences(MODE_PRIVATE).edit()
+                .putLong("coding_stats_pending_characters", codingStatsPendingCharacters)
+                .putLong("coding_stats_pending_lines", codingStatsPendingLines)
+                .putLong("coding_stats_pending_seconds", codingStatsPendingSeconds)
+                .apply();
+    }
+
+    private void recordCodingEdit(CharSequence value, int start, int insertedCount) {
+        if (insertedCount <= 0 || value == null) return;
+        int end = Math.min(value.length(), start + insertedCount);
+        if (start < 0 || end <= start) return;
+        CharSequence inserted = value.subSequence(start, end);
+        long newLines = 0L;
+        for (int i = 0; i < inserted.length(); i++) if (inserted.charAt(i) == '\\n') newLines++;
+        ensureCodingStatsLoaded();
+        synchronized (codingStatsLock) {
+            codingStatsPendingCharacters += inserted.length();
+            codingStatsPendingLines += newLines;
+            persistCodingStatsPendingLocked();
+        }
+        lastCodingEditElapsed = SystemClock.elapsedRealtime();
+    }
+
+    private void flushCodingStats() {
+        final String token = axolotlConnectToken();
+        if (token == null || token.isEmpty()) return;
+        ensureCodingStatsLoaded();
+        final long characters, lines, seconds;
+        synchronized (codingStatsLock) {
+            if (codingStatsFlushInFlight || (codingStatsPendingCharacters == 0L
+                    && codingStatsPendingLines == 0L && codingStatsPendingSeconds == 0L)) return;
+            characters = codingStatsPendingCharacters;
+            lines = codingStatsPendingLines;
+            seconds = codingStatsPendingSeconds;
+            codingStatsPendingCharacters = 0L;
+            codingStatsPendingLines = 0L;
+            codingStatsPendingSeconds = 0L;
+            codingStatsFlushInFlight = true;
+            persistCodingStatsPendingLocked();
+        }
+        new Thread(() -> {
+            boolean sent = false;
+            try {
+                JSONObject data = new JSONObject();
+                data.put("characters", characters);
+                data.put("lines", lines);
+                data.put("seconds", seconds);
+                AxolotlConnectClient.request("POST", "/api/stats/record", data, token);
+                sent = true;
+            } catch (Exception exception) {
+                android.util.Log.w("AxolotlStats", "Coding statistics sync deferred: " + exception.getMessage());
+            } finally {
+                synchronized (codingStatsLock) {
+                    if (!sent) {
+                        codingStatsPendingCharacters += characters;
+                        codingStatsPendingLines += lines;
+                        codingStatsPendingSeconds += seconds;
+                    }
+                    codingStatsFlushInFlight = false;
+                    persistCodingStatsPendingLocked();
+                }
+            }
+        }, "axolotl-coding-stats").start();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        studioActivityResumed = true;
+        codingStatsHandler.removeCallbacks(codingStatsTicker);
+        codingStatsHandler.postDelayed(codingStatsTicker, 10000L);
         axolotlConnectHandler.removeCallbacks(axolotlConnectInvitePoll);
         if (!axolotlConnectToken().isEmpty()) axolotlConnectHandler.postDelayed(axolotlConnectInvitePoll, 5000L);
         if (axolotlInputManager != null) refreshAxolotlControllerPresence();
@@ -1549,6 +1653,9 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        studioActivityResumed = false;
+        codingStatsHandler.removeCallbacks(codingStatsTicker);
+        flushCodingStats();
         axolotlConnectHandler.removeCallbacks(axolotlConnectInvitePoll);
         nativeResetMobileControls();
         if (axolotlMonetization != null) axolotlMonetization.onPause();
@@ -1561,6 +1668,9 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        studioActivityResumed = false;
+        codingStatsHandler.removeCallbacksAndMessages(null);
+        flushCodingStats();
         studioRunGeneration++;
         studioMemoryHandler.removeCallbacksAndMessages(null);
         trimStudioPreviewCaches(true);
@@ -1881,6 +1991,7 @@ public final class MainActivity extends Activity {
             @Override
             public void onTextChanged(CharSequence value, int start, int before, int count) {
                 if (!applyingHistory && !formattingEditor && !axolotlConnectRemoteApplying && !textBeforeChange.equals(value.toString())) {
+                    recordCodingEdit(value, start, count);
                     boolean wordEdit = false;
                     if (before == 0 && count > 0) {
                         String inserted = value.subSequence(start, start + count).toString();
