@@ -3,7 +3,6 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
-
 int main() {
     std::string error, block, shifted, duplicate;
     assert(axolotl::memory::allocate(16, block, error));
@@ -11,17 +10,14 @@ int main() {
     double value = 0;
     assert(axolotl::memory::read(block, "u32", value, error));
     assert(value == 305419896.0);
-
     std::size_t remaining = 0;
     assert(axolotl::memory::resize(block, 32, block, error));
     assert(axolotl::memory::remaining(block, remaining, error));
     assert(remaining == 32);
-
     assert(axolotl::memory::offset(block, 4, shifted, error));
     assert(axolotl::memory::write(shifted, "u8", 255.0, error));
     assert(axolotl::memory::read(shifted, "u8", value, error));
     assert(value == 255.0);
-
     // Full-width integer values must survive without binary64 conversion.
     std::uint64_t unsignedValue = 0;
     assert(axolotl::memory::write(block, "u64", UINT64_MAX, error));
@@ -51,7 +47,6 @@ int main() {
     assert(!axolotl::memory::write(block, "i64", 9223372036854775808.0, error));
     assert(!axolotl::memory::read(block, "u64", value, error));
     assert(!axolotl::memory::read(block, "i64", value, error));
-
     // Exact 128-bit and 256-bit decimal access, including signed boundaries.
     assert(axolotl::memory::write(block, "u128", std::string("340282366920938463463374607431768211455"), error));
     assert(axolotl::memory::read(block, "u128", exactText, error));
@@ -72,18 +67,15 @@ int main() {
     assert(axolotl::memory::write(block, "u4", std::string("15"), error));
     assert(axolotl::memory::read(block, "u4", exactText, error));
     assert(exactText == "15");
-
     assert(axolotl::memory::allocate(16, duplicate, error));
     assert(axolotl::memory::copy(shifted, duplicate, 1, error));
     assert(axolotl::memory::read(duplicate, "u8", value, error));
     assert(value == 255.0);
-
     assert(axolotl::memory::remaining(shifted, remaining, error));
     assert(remaining == 28);
     std::uintptr_t address = 0;
     assert(axolotl::memory::address(block, address, error));
     assert(address != 0);
-
     std::string one_past;
     assert(axolotl::memory::offset(block, 32, one_past, error));
     assert(!axolotl::memory::read(one_past, "u8", value, error));
