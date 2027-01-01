@@ -52,6 +52,8 @@ Messages use the envelope:
 
 The Android editor uses debounced revision-aware writes, acknowledgements, exponential reconnect backoff, heartbeat presence, and a project polling fallback. It does not blindly publish a full snapshot on every reconnect. Windows uses a single in-flight document write, revision acknowledgements, 15-second presence heartbeats, exponential reconnect backoff, conflict-copy preservation, and an explicit publish action after manual merging.
 
+Room sessions are now checked against the Durable Object's current membership record on every incoming WebSocket message, not only during the initial upgrade. Revoking a participant therefore invalidates an already-open socket before its next edit or heartbeat can be accepted. Participant heartbeats refresh the server-side inactivity timestamp; the seven-day expiry is an inactivity limit rather than a fixed maximum connection age. The room alarm closes sockets whose heartbeat is older than 45 seconds, whose membership was revoked, or whose inactivity session expired. A reconnect within the active session receives the authoritative room snapshot through the initial `connected` message or an explicit `resync`.
+
 **Reliability boundary:** this protocol provides optimistic concurrency control and explicit conflict detection, not a CRDT or character-level operational transform. Simultaneous edits to the same document are protected from silent overwrites, but require a user to resolve the conflict.
 
 ## Deploy/update
