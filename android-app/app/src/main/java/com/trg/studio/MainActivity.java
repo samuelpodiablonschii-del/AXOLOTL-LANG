@@ -577,6 +577,7 @@ public final class MainActivity extends Activity {
     private long lastCodingStatsTickElapsed = 0L;
     private long codingStatsForegroundRemainderMs = 0L;
     private boolean codingStatsLoaded = false;
+    private boolean suppressCodingStats = false;
     private boolean codingStatsFlushInFlight = false;
     private final Runnable codingStatsFlushDebounce = this::flushCodingStats;
     private volatile boolean studioActivityResumed = false;
@@ -747,7 +748,7 @@ public final class MainActivity extends Activity {
             sourceText = value;
             openDocuments.put(document, value);
             if (editor != null) {
-                editor.setText(value);
+                setEditorTextWithoutStats(value);
                 editor.setSelection(Math.min(editor.length(), editor.getSelectionStart() < 0 ? 0 : editor.getSelectionStart()));
             }
             applyingHistory = false;
@@ -1596,6 +1597,18 @@ public final class MainActivity extends Activity {
         }
     }
 
+    // Programmatic document loads, tab switches, formatting, recovery and undo are not typing.
+    private void setEditorTextWithoutStats(CharSequence value) {
+        if (editor == null) return;
+        boolean previous = suppressCodingStats;
+        suppressCodingStats = true;
+        try {
+            editor.setText(value);
+        } finally {
+            suppressCodingStats = previous;
+        }
+    }
+
     private void recordCodingEdit(CharSequence value, int start, int insertedCount) {
         if (insertedCount <= 0 || value == null) return;
         int end = Math.min(value.length(), start + insertedCount);
@@ -2023,7 +2036,7 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onTextChanged(CharSequence value, int start, int before, int count) {
-                if (!applyingHistory && !formattingEditor && !axolotlConnectRemoteApplying && !textBeforeChange.equals(value.toString())) {
+                if (!suppressCodingStats && editor.hasFocus() && !applyingHistory && !formattingEditor && !axolotlConnectRemoteApplying && !textBeforeChange.equals(value.toString())) {
                     recordCodingEdit(value, start, count);
                     boolean wordEdit = false;
                     if (before == 0 && count > 0) {
