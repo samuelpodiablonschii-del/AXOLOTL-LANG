@@ -3046,7 +3046,7 @@ public final class MainActivity extends Activity {
         @android.webkit.JavascriptInterface public void saveSession(String token, String username, String accountId, boolean admin) {
             if (token == null || token.isEmpty()) return;
             getPreferences(MODE_PRIVATE).edit().putString("axolotl_connect_token", token).putString("axolotl_connect_username", username == null ? "User" : username).putString("axolotl_connect_account_id", accountId == null ? "" : accountId).putBoolean("axolotl_connect_is_admin", admin).putBoolean("axolotl_connect_identity_checked", true).apply();
-            runOnUiThread(() -> { status.setText("Phexora Connect · Signed in as " + (username == null ? "User" : username)); axolotlConnectCheckInvitations(); });
+            runOnUiThread(() -> { status.setText("AxoConnect · Signed in as " + (username == null ? "User" : username)); axolotlConnectCheckInvitations(); });
         }
         @android.webkit.JavascriptInterface public void logout() {
             getPreferences(MODE_PRIVATE).edit().remove("axolotl_connect_token").remove("axolotl_connect_username").remove("axolotl_connect_account_id").remove("axolotl_connect_is_admin").remove("axolotl_connect_identity_checked").apply();
@@ -3067,7 +3067,7 @@ public final class MainActivity extends Activity {
             Toast.makeText(this, "Username must be 3–20 characters using letters, numbers or underscores, and the password must be at least 10 characters.", Toast.LENGTH_LONG).show();
             return;
         }
-        status.setText("Phexora Connect · Connecting...");
+        status.setText("AxoConnect · Connecting...");
         new Thread(() -> {
             try {
                 JSONObject data = AxolotlConnectClient.object("username", user.trim(), "password", pass);
@@ -3080,7 +3080,7 @@ public final class MainActivity extends Activity {
                 axolotlConnectFinishLogin(result, user.trim());
             } catch (Exception e) {
                 runOnUiThread(() -> {
-                    status.setText("Phexora Connect · Account error");
+                    status.setText("AxoConnect · Account error");
                     Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
                 });
             }
@@ -3123,7 +3123,7 @@ public final class MainActivity extends Activity {
             .putString("axolotl_connect_username", username).putString("axolotl_connect_account_id", result.optString("accountId","")).putBoolean("axolotl_connect_is_admin", admin).putBoolean("axolotl_connect_identity_checked", true).putInt("axolotl_connect_admin_ui_version", 3).apply();
         final boolean finalAdmin = admin;
         runOnUiThread(() -> {
-            status.setText("Phexora Connect · Signed in as " + username);
+            status.setText("AxoConnect · Signed in as " + username);
             showAxolotlConnectRooms();
             axolotlConnectCheckInvitations();
             axolotlConnectHandler.removeCallbacks(axolotlConnectInvitePoll);
@@ -3156,7 +3156,7 @@ public final class MainActivity extends Activity {
             final boolean identityVerified = verified;
             runOnUiThread(() -> {
                 if (identityVerified) showAxolotlConnectRooms();
-                else Toast.makeText(this, "Couldn't verify your Phexora Connect account. Check your connection and try again.", Toast.LENGTH_LONG).show();
+                else Toast.makeText(this, "Couldn't verify your AxoConnect account. Check your connection and try again.", Toast.LENGTH_LONG).show();
             });
         }).start();
     }
@@ -3196,7 +3196,7 @@ public final class MainActivity extends Activity {
     private void showAxolotlConnectRooms() { showAxolotlConnectWebApp(); }
     private void axolotlConnectRenderConnectMenu(JSONObject remoteConfig) {
         final Dialog screen=new Dialog(this);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(18),dp(20),dp(18),dp(16));page.setBackgroundColor(Color.rgb(15,11,26));
-        TextView title=new TextView(this);title.setText("PHEXORA CONNECT");title.setTextColor(Color.WHITE);title.setTextSize(24);title.setTypeface(fixedUiFontBold);page.addView(title);
+        TextView title=new TextView(this);title.setText("AXOCONNECT");title.setTextColor(Color.WHITE);title.setTextSize(24);title.setTypeface(fixedUiFontBold);page.addView(title);
         android.content.SharedPreferences prefs=getPreferences(MODE_PRIVATE);String user=prefs.getString("axolotl_connect_username","User"),accountId=prefs.getString("axolotl_connect_account_id","");
         boolean admin=prefs.getBoolean("axolotl_connect_is_admin",false);TextView account=new TextView(this);account.setText("Signed in as "+user+(accountId.isEmpty()?"":"  ·  ID "+accountId)+(admin?"   🛡 ADMIN":""));account.setTextColor(Color.rgb(180,165,205));account.setPadding(0,dp(5),0,dp(14));page.addView(account);
         TextView roomActivity=new TextView(this);roomActivity.setText("ROOM ACTIVITY  ·  Loading player counts…");roomActivity.setTextColor(Color.rgb(190,174,220));roomActivity.setTextSize(12);roomActivity.setPadding(0,0,0,dp(12));page.addView(roomActivity);
@@ -3220,7 +3220,7 @@ public final class MainActivity extends Activity {
         title.setTextSize(22);title.setTypeface(fixedUiFontBold);page.addView(title);
         TextView username=new TextView(this);username.setText("Username\n"+getPreferences(MODE_PRIVATE).getString("axolotl_connect_username","User"));
         username.setTextColor(Color.WHITE);username.setTextSize(17);username.setPadding(0,dp(18),0,dp(12));page.addView(username);
-        TextView state=new TextView(this);state.setText("Account status: signed in\nAuthentication is handled by the Phexora Connect server.");
+        TextView state=new TextView(this);state.setText("Account status: signed in\nAuthentication is handled by the AxoConnect server.");
         state.setTextColor(Color.LTGRAY);state.setPadding(0,0,0,dp(18));page.addView(state);
         page.addView(axolotlConnectUiButton("TWO-FACTOR AUTHENTICATION",()->{screen.dismiss();axolotlConnectManageTwoFactor();}));
         page.addView(axolotlConnectUiButton("DELETE ACCOUNT",()->{screen.dismiss();axolotlConnectStartAccountDeletion();}));
@@ -3228,7 +3228,7 @@ public final class MainActivity extends Activity {
             axolotlConnectLeaveRoom();getPreferences(MODE_PRIVATE).edit().remove("axolotl_connect_token").remove("axolotl_connect_username").remove("axolotl_connect_is_admin").remove("axolotl_connect_identity_checked").remove("axolotl_connect_identity_checking").apply();
             screen.dismiss();showAxolotlConnectDialog();
         }));
-        page.addView(axolotlConnectUiButton("BACK TO CONNECT",screen::dismiss));
+        page.addView(axolotlConnectUiButton("BACK TO AXOCONNECT",screen::dismiss));
         screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
     }
 
@@ -3477,7 +3477,7 @@ public final class MainActivity extends Activity {
                     String secret=setup.optString("secret");
                     runOnUiThread(() -> {
                         LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);
-                        TextView instruction=new TextView(this);instruction.setText("Add this secret to an authenticator app as a time-based (TOTP) account.\n\n"+secret+"\n\nEmail codes are not enabled yet because Phexora Connect has no verified outbound email domain configured.");instruction.setTextColor(Color.WHITE);instruction.setPadding(0,0,0,dp(12));fields.addView(instruction);
+                        TextView instruction=new TextView(this);instruction.setText("Add this secret to an authenticator app as a time-based (TOTP) account.\n\n"+secret+"\n\nEmail codes are not enabled yet because AxoConnect has no verified outbound email domain configured.");instruction.setTextColor(Color.WHITE);instruction.setPadding(0,0,0,dp(12));fields.addView(instruction);
                         EditText code=axolotlConnectInput("6-digit authenticator code");code.setInputType(InputType.TYPE_CLASS_NUMBER);fields.addView(code);
                         new AlertDialog.Builder(this).setTitle("ENABLE TWO-FACTOR AUTHENTICATION").setView(fields)
                             .setNegativeButton("CANCEL",null).setPositiveButton("VERIFY & ENABLE",(d,w)->new Thread(()->{
@@ -3571,7 +3571,7 @@ public final class MainActivity extends Activity {
         axolotlConnectInFlightOperationId = "";
         axolotlConnectInFlightText = "";
         axolotlConnectLoadProjectDocument(axolotlConnectProject);
-        status.setText("Phexora Connect · Connecting to " + roomId + "...");
+        status.setText("AxoConnect · Connecting to " + roomId + "...");
         axolotlConnectConnectSocket(roomId, true);
     }
 
@@ -3608,7 +3608,7 @@ public final class MainActivity extends Activity {
             @Override public void onClosed(String reason) {
                 runOnUiThread(() -> {
                     if (generation != axolotlConnectSocketGeneration || !roomId.equals(axolotlConnectRoomId)) return;
-                    status.setText("Phexora Connect · Reconnecting…");
+                    status.setText("AxoConnect · Reconnecting…");
                     axolotlConnectScheduleReconnect(roomId);
                 });
             }
@@ -4032,7 +4032,7 @@ public final class MainActivity extends Activity {
                     }
                     page.addView(axolotlConnectUiButton("CREATE GROUP CHAT",()->{screen.dismiss();axolotlConnectCreateGroupDialog();}));
                     page.addView(axolotlConnectUiButton("REFRESH",()->{screen.dismiss();axolotlConnectShowChats();}));
-                    page.addView(axolotlConnectUiButton("BACK TO CONNECT",()->{screen.dismiss();showAxolotlConnectRooms();}));
+                    page.addView(axolotlConnectUiButton("BACK TO AXOCONNECT",()->{screen.dismiss();showAxolotlConnectRooms();}));
                     screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
                 });
             }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
@@ -4200,8 +4200,8 @@ public final class MainActivity extends Activity {
 
     private void axolotlConnectStartAccountDeletion() {
         new AlertDialog.Builder(this)
-            .setTitle("DELETE PHEXORA CONNECT ACCOUNT")
-            .setMessage("This is permanent. Your Phexora Connect login, friends, pending requests, direct conversations, group memberships and owned Connect rooms will be deleted. This cannot be undone.")
+            .setTitle("DELETE AXOCONNECT ACCOUNT")
+            .setMessage("This is permanent. Your AxoConnect login, friends, pending requests, direct conversations, group memberships and owned Connect rooms will be deleted. This cannot be undone.")
             .setNegativeButton("CANCEL",null)
             .setPositiveButton("I UNDERSTAND",(first,which)->new AlertDialog.Builder(this)
                 .setTitle("FINAL ACCOUNT WARNING")
@@ -4216,7 +4216,7 @@ public final class MainActivity extends Activity {
         EditText password=axolotlConnectInput("Current account password");
         password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         new AlertDialog.Builder(this).setTitle("VERIFY YOUR IDENTITY")
-            .setMessage("Enter your current Phexora Connect password. This verification expires after five minutes.")
+            .setMessage("Enter your current AxoConnect password. This verification expires after five minutes.")
             .setView(password).setNegativeButton("CANCEL",null)
             .setPositiveButton("VERIFY",(d,w)->new Thread(()->{try{
                 JSONObject result=AxolotlConnectClient.request("POST","/api/account/delete/prepare",
@@ -4240,7 +4240,7 @@ public final class MainActivity extends Activity {
                     runOnUiThread(()->{
                         axolotlConnectLeaveRoom();
                         getPreferences(MODE_PRIVATE).edit().remove("axolotl_connect_token").remove("axolotl_connect_username").remove("axolotl_connect_is_admin").remove("axolotl_connect_identity_checked").remove("axolotl_connect_identity_checking").apply();
-                        Toast.makeText(this,"Phexora Connect account deleted.",Toast.LENGTH_LONG).show();
+                        Toast.makeText(this,"AxoConnect account deleted.",Toast.LENGTH_LONG).show();
                         showAxolotlConnectDialog();
                     });
                 }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
@@ -4263,7 +4263,7 @@ public final class MainActivity extends Activity {
                     title.setTextColor(Color.WHITE); title.setTextSize(23);
                     title.setTypeface(fixedUiFontBold); page.addView(title);
                     TextView subtitle = new TextView(this);
-                    subtitle.setText("Your Phexora Connect friends and pending incoming requests.");
+                    subtitle.setText("Your AxoConnect friends and pending incoming requests.");
                     subtitle.setTextColor(Color.rgb(180,165,205));
                     subtitle.setPadding(0,dp(6),0,dp(14)); page.addView(subtitle);
                     ScrollView scroll = new ScrollView(this);
@@ -4309,7 +4309,7 @@ public final class MainActivity extends Activity {
                     page.addView(axolotlConnectUiButton("ADD FRIEND",()->axolotlConnectUsernameAction("Send friend request","request")));
                     page.addView(axolotlConnectUiButton("BLOCK / WHITELIST",()->axolotlConnectUsernameAction("Manage access for username","manage")));
                     page.addView(axolotlConnectUiButton("REFRESH",()->{screen.dismiss();axolotlConnectShowFriends();}));
-                    page.addView(axolotlConnectUiButton("BACK TO CONNECT",()->{screen.dismiss();showAxolotlConnectRooms();}));
+                    page.addView(axolotlConnectUiButton("BACK TO AXOCONNECT",()->{screen.dismiss();showAxolotlConnectRooms();}));
                     screen.setContentView(page); screen.show();
                     if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
                 });
@@ -4355,7 +4355,7 @@ public final class MainActivity extends Activity {
                     JSONObject invite=list.optJSONObject(i); if(invite==null)continue;
                     String id=invite.optString("roomId"); if(id.isEmpty()||axolotlConnectNotifiedInvites.contains(id))continue;
                     axolotlConnectNotifiedInvites.add(id);
-                    runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Phexora Connect room invitation")
+                    runOnUiThread(()->new AlertDialog.Builder(this).setTitle("AxoConnect room invitation")
                         .setMessage(invite.optString("owner")+" invited you to "+invite.optString("name","a room")+" ("+id+"). No project data will sync unless you accept.")
                         .setPositiveButton("ACCEPT",(d,w)->axolotlConnectInvitationDecision(invite,true))
                         .setNegativeButton("DECLINE",(d,w)->axolotlConnectInvitationDecision(invite,false))
@@ -4404,7 +4404,7 @@ public final class MainActivity extends Activity {
                     page.setPadding(dp(18),dp(20),dp(18),dp(16));page.setBackgroundColor(Color.rgb(15,11,26));
                     TextView title=new TextView(this);title.setText("AVAILABLE ROOMS");title.setTextColor(Color.WHITE);
                     title.setTextSize(23);title.setTypeface(fixedUiFontBold);page.addView(title);
-                    TextView subtitle=new TextView(this);subtitle.setText("Rooms currently registered with Phexora Connect.");subtitle.setTextColor(Color.LTGRAY);
+                    TextView subtitle=new TextView(this);subtitle.setText("Rooms currently registered with AxoConnect.");subtitle.setTextColor(Color.LTGRAY);
                     subtitle.setPadding(0,dp(6),0,dp(14));page.addView(subtitle);
                     ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
                     scroll.addView(list);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -4423,7 +4423,7 @@ public final class MainActivity extends Activity {
                         }
                     }
                     page.addView(axolotlConnectUiButton("REFRESH",()->{screen.dismiss();axolotlConnectShowMyRooms();}));
-                    page.addView(axolotlConnectUiButton("BACK TO CONNECT",()->{screen.dismiss();showAxolotlConnectRooms();}));
+                    page.addView(axolotlConnectUiButton("BACK TO AXOCONNECT",()->{screen.dismiss();showAxolotlConnectRooms();}));
                     screen.setContentView(page);screen.show();if(screen.getWindow()!=null)screen.getWindow().setLayout(-1,-1);
                 });
             }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}
@@ -4606,7 +4606,7 @@ public final class MainActivity extends Activity {
         axolotlConnectRemoteApplying=true;
         if(editor!=null){editor.setText(sourceText);editor.setSelection(0);}
         axolotlConnectRemoteApplying=false;refreshFileTabs();showCodeScreen();
-        status.setText("Phexora Connect · Editing "+path);
+        status.setText("AxoConnect · Editing "+path);
     }
 
     private void axolotlConnectProjectCommand(String type,String path,String text) {
@@ -4670,7 +4670,7 @@ public final class MainActivity extends Activity {
         axolotlConnectSyncConflict=false;axolotlConnectInFlightOperationId="";axolotlConnectInFlightText="";
         axolotlConnectReconnectAttempts=0;axolotlConnectRemoteCursors.clear();
         if(axolotlConnectCursorOverlay!=null)axolotlConnectCursorOverlay.removeAllViews();
-        status.setText("Phexora Connect · Disconnected"); Toast.makeText(this,"Left collaboration room.",Toast.LENGTH_SHORT).show();
+        status.setText("AxoConnect · Disconnected"); Toast.makeText(this,"Left collaboration room.",Toast.LENGTH_SHORT).show();
     }
 
     private void dispatchStudioAction(String action) {
@@ -4871,8 +4871,10 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < actionNames.length; i++) {
             final String action = actionNames[i];
             TextView control = settingsButton(actionLabels[i], false);
-            control.setSingleLine(false);
-            control.setMaxLines(2);
+            control.setSingleLine(true);
+            control.setMaxLines(1);
+            control.setHorizontallyScrolling(false);
+            control.setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
             control.setIncludeFontPadding(false);
             control.setTextSize(13);
             control.setTypeface(android.graphics.Typeface.DEFAULT,
