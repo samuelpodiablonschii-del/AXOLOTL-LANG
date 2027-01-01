@@ -3,6 +3,7 @@ package com.trg.studio;
 import android.app.PendingIntent;
 import android.content.pm.PackageInstaller;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.app.Notification;
@@ -105,6 +106,7 @@ import java.util.zip.ZipOutputStream;
 
 public final class MainActivity extends Activity {
     private static final int MAX_SAFE_SOURCE_CHARS = 2 * 1024 * 1024;
+    private static final int MIN_ADAPTIVE_SOURCE_CHARS = 256 * 1024;
     private static final int REQUEST_IMPORT = 1;
     private static final int REQUEST_EXPORT = 2;
     private static final int REQUEST_PACKAGE = 3;
@@ -556,6 +558,15 @@ public final class MainActivity extends Activity {
     private interface GitTask { String run() throws Exception; }
     private final ExecutorService gifExecutor = Executors.newSingleThreadExecutor();
     private volatile int studioRunGeneration = 0;
+    private volatile int studioMemoryPressure = 0;
+    private volatile long studioAdaptiveSourceLimit = MAX_SAFE_SOURCE_CHARS;
+    private final Handler studioMemoryHandler = new Handler(Looper.getMainLooper());
+    private final Runnable studioMemoryMonitor = new Runnable() {
+        @Override public void run() {
+            refreshStudioMemoryBudget(false);
+            if (!isFinishing() && !isDestroyed()) studioMemoryHandler.postDelayed(this, 5000);
+        }
+    };
     private EditText editor;
     private volatile WebSocket axolotlConnectSocket;
     private volatile boolean axolotlConnectRemoteApplying = false;
@@ -986,6 +997,9 @@ public final class MainActivity extends Activity {
         ensureProjectFolders();
         loadEditorVocabularyFromAssets();
         nativeInitialize(this);
+        refreshStudioMemoryBudget(false);
+        studioMemoryHandler.removeCallbacks(studioMemoryMonitor);
+        studioMemoryHandler.postDelayed(studioMemoryMonitor, 5000);
         axolotlInputManager = (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
         if (axolotlInputManager != null) {
             axolotlInputManager.registerInputDeviceListener(axolotlInputDeviceListener, new Handler(Looper.getMainLooper()));
@@ -1548,6 +1562,8 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         studioRunGeneration++;
+        studioMemoryHandler.removeCallbacksAndMessages(null);
+        trimStudioPreviewCaches(true);
         if (axolotlInputManager != null) {
             axolotlInputManager.unregisterInputDeviceListener(axolotlInputDeviceListener);
             axolotlInputManager = null;
@@ -2017,6 +2033,68 @@ public final class MainActivity extends Activity {
                 Toast.LENGTH_SHORT).show();
     }
 
+    private void refreshStudioMemoryBudget(boolean trimNow) {
+        long available = 0L;
+        long total = 0L;
+        try {
+            ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+            if (manager != null) {
+                manager.getMemoryInfo(info);
+                available = info.availMem;
+                total = info.totalMem;
+            }
+        } catch (RuntimeException ignored) {
+            // Keep the last safe budget if Android cannot report memory.
+        }
+        Runtime runtime = Runtime.getRuntime();
+        long heapFree = Math.max(0L, runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory()));
+        long effectiveFree = available > 0L ? Math.min(available, heapFree) : heapFree;
+        int nextPressure = studioMemoryPressure;
+        if (effectiveFree < 48L * 1024 * 1024 || (total > 0 && available * 100L / total < 5L)) nextPressure = 3;
+        else if (effectiveFree < 96L * 1024 * 1024 || (total > 0 && available * 100L / total < 10L)) nextPressure = 2;
+        else if (effectiveFree < 192L * 1024 * 1024 || (total > 0 && available * 100L / total < 16L)) nextPressure = 1;
+        else nextPressure = 0;
+        boolean becameTight = nextPressure > studioMemoryPressure;
+        studioMemoryPressure = nextPressure;
+        long budget = nextPressure >= 3 ? MIN_ADAPTIVE_SOURCE_CHARS
+                : nextPressure == 2 ? 512L * 1024
+                : nextPressure == 1 ? 1024L * 1024
+                : MAX_SAFE_SOURCE_CHARS;
+        studioAdaptiveSourceLimit = budget;
+        if (trimNow || becameTight) trimStudioPreviewCaches(nextPressure >= 2);
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        int pressure = level >= TRIM_MEMORY_RUNNING_CRITICAL ? 3
+                : level >= TRIM_MEMORY_RUNNING_LOW ? 2
+                : level >= TRIM_MEMORY_BACKGROUND ? 1 : 0;
+        if (pressure > studioMemoryPressure) studioMemoryPressure = pressure;
+        refreshStudioMemoryBudget(true);
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        studioMemoryPressure = 3;
+        studioAdaptiveSourceLimit = MIN_ADAPTIVE_SOURCE_CHARS;
+        trimStudioPreviewCaches(true);
+    }
+
+    private void trimStudioPreviewCaches(boolean severe) {
+        if (preview != null) preview.trimMemoryCaches(severe);
+        if (studioChromeBottomView != null) studioChromeBottomView.trimMemoryCaches(severe);
+        if (studioTabsView != null) studioTabsView.trimMemoryCaches(severe);
+        if (activeProgramPreview != null) activeProgramPreview.trimMemoryCaches(severe);
+        if (studioMenuPreview != null) studioMenuPreview.trimMemoryCaches(severe);
+        if (runtimeOutputPreview != null) runtimeOutputPreview.trimMemoryCaches(severe);
+        if (severe) {
+            System.gc();
+        }
+    }
+
     private void runSource() {
         cancelEverySchedules();
         nativeStop(); // Stop the previous program before starting a fresh execution.
@@ -2028,8 +2106,10 @@ public final class MainActivity extends Activity {
         final int runGeneration = ++studioRunGeneration;
         // Keep every execution path synchronized with the exact current editor buffer.
         activePreviewSource = source;
-        if (source.length() > MAX_SAFE_SOURCE_CHARS) {
-            showRunSafetyFailure("Program is too large for a safe mobile run (limit: 2 MiB of source text). Split it into smaller files or modules.", runGeneration);
+        refreshStudioMemoryBudget(false);
+        long sourceLimit = studioAdaptiveSourceLimit;
+        if (source.length() > sourceLimit) {
+            showRunSafetyFailure("Program is too large for the current safe memory budget (limit: " + (sourceLimit / 1024) + " KiB). Close unused previews or reduce the source size, then try again.", runGeneration);
             return;
         }
         String immediateSyntaxError = findImmediateSyntaxError(source);
@@ -7979,6 +8059,25 @@ public final class MainActivity extends Activity {
             } catch (IllegalArgumentException | IllegalStateException exception) {
                 return null;
             }
+        }
+
+        void trimMemoryCaches(boolean severe) {
+            for (Bitmap bitmap : spriteBitmaps.values()) {
+                if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+            }
+            spriteBitmaps.clear();
+            gifMovies.clear();
+            gifLoading.clear();
+            gifFailed.clear();
+            colorCache.clear();
+            if (severe) {
+                for (Bitmap bitmap : pixelBufferBitmaps.values()) {
+                    if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+                }
+                pixelBufferBitmaps.clear();
+                pixelBufferEncoded.clear();
+            }
+            invalidate();
         }
 
         void setState(JSONObject next) {
