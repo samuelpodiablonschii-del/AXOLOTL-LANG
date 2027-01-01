@@ -48,7 +48,7 @@ Messages use the envelope:
 - Clients must keep local edits when a conflict is reported. Android offers an explicit keep-mine/use-room-version choice. Windows preserves the local file, writes the room copy to a sibling `.room-conflict` file, and provides an explicit keep-local-and-publish action after manual merging.
 - Cursor and presence messages identify the participant and cursor color. The relay assigns increasing sequence numbers to collaboration messages.
 - `file_create`, `file_delete`, and `folder_create` synchronise project-tree changes. Windows Connect currently supports sending individual files up to 48 KiB and live synchronisation of the active source file.
-- A `resync` message returns a fresh authoritative project snapshot without publishing client text; clients use it when switching documents or recovering a connection.
+- A `resync` message returns a fresh authoritative project snapshot without publishing client text; clients use it when switching documents or recovering a connection. The `connected` response to both a new WebSocket connection and `resync` includes the room-wide `sequence` watermark, allowing clients to establish a clear ordering boundary between the snapshot and subsequent events. Valid `heartbeat` messages receive a `heartbeat_ack` containing server time and the current sequence watermark, so clients can measure relay responsiveness rather than treating an open socket as proof of a healthy connection.
 - Project paths are validated and messages larger than 64 KiB are rejected.
 - Legacy clients that omit `baseRevision` remain compatible, but do not receive stale-write protection. All current Android and Windows editor clients should use protocol v3.
 
