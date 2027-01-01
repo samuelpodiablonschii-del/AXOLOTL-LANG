@@ -1,8 +1,10 @@
-# TRG Connect
+# Axolotl Connect
 
-Cloudflare Worker + SQLite Durable Objects backend for TRG Studio collaboration.
+Cloudflare Worker + SQLite Durable Objects backend for Axolotl Studio collaboration.
 
 ## Deployed endpoint
+
+The product is branded **Axolotl Connect** (short name **AxoConnect**). The current Cloudflare hostname below is a legacy infrastructure name, not the product name; it remains unchanged for backward compatibility.
 
 - Base URL: https://trg-connect-relay.trgconnectstudio.workers.dev
 - Health: GET /health
@@ -58,7 +60,7 @@ Room sessions are now checked against the Durable Object's current membership re
 
 ## Deploy/update
 
-This Worker uses the existing SQLite-backed `TrgConnectRoom` Durable Object namespace. Keep the existing binding and declarative export in `wrangler.toml` when deploying updates.
+This Worker uses the existing SQLite-backed `TrgConnectRoom` Durable Object namespace. Both the deployed Worker name (`trg-connect-relay`) and Durable Object class (`TrgConnectRoom`) are intentionally retained as internal compatibility identifiers; renaming either requires a planned Cloudflare migration to avoid breaking the live endpoint or losing access to existing room storage. Keep the existing binding and declarative export in `wrangler.toml` when deploying updates.
 
 Run the local protocol regression tests before deployment (Node.js 18 or newer):
 
@@ -74,7 +76,7 @@ cd connect-server
 npx wrangler deploy
 ```
 
-The command uses the existing `wrangler.toml` and requires Wrangler authentication for the Cloudflare account that owns `trg-connect-relay`. Deploying the Android APK alone does not publish Worker changes.
+The command uses the existing `wrangler.toml` and requires Wrangler authentication for the Cloudflare account that owns the existing `trg-connect-relay` worker (its legacy deployment name is intentionally retained to preserve the deployed URL and room storage). Deploying the Android APK alone does not publish Worker changes.
 
 ## Direct and group messaging
 
@@ -96,7 +98,7 @@ All messaging endpoints require the account bearer token.
 - `POST /api/account/delete/prepare` requires the current bearer token and `{ "password": "..." }`. It verifies the password and returns a five-minute, single-session confirmation challenge.
 - `POST /api/account/delete/confirm` requires `{ "challenge": "...", "confirmation": "DELETE MY ACCOUNT" }` and the same bearer token.
 - Successful deletion revokes every session, removes the account and friend relationships, clears direct conversations and authored group messages, removes group membership, revokes the account's participant sessions from rooms it joined, deletes rooms owned by the account, and transfers group ownership where possible.
-- Account deletion is permanent. Local TRG Studio project files are not part of the Connect account and are not deleted by this endpoint.
+- Account deletion is permanent. Local Axolotl Studio project files are not part of the Connect account and are not deleted by this endpoint.
 
 
 ## Profiles and administrator controls
@@ -156,6 +158,6 @@ The Android admin panel exposes these actions under **ROOM MANAGEMENT** and the 
 
 ## Windows desktop client
 
-The repository builds `TRG-Connect.exe` from `TRG-Connect-Windows.cpp` as a native Win32/WinHTTP application. The TRG Studio toolbar opens it with the current source file. It supports account registration and login, optional TOTP codes, room listing/creation/joining (including private-room passwords), owner room renaming, active-file WebSocket sync, and sending individual files to room members. Shared file transfers from this first Windows client are limited to 48 KiB per file. Multi-file project navigation, chat, friend/profile management, presence/cursor UI, and the full Android administration interface remain future parity work.
+The repository builds `AxoConnect.exe` from `Axolotl-Connect-Windows.cpp` as the primary native Win32/WinHTTP client (the build also emits `Axolotl-Connect.exe` as a legacy filename alias). The Axolotl Studio toolbar opens Axolotl Connect with the current source file. It supports account registration and login, optional TOTP codes, room listing/creation/joining (including private-room passwords), owner room renaming, active-file WebSocket sync, and sending individual files to room members. Shared file transfers from this first Windows client are limited to 48 KiB per file. Multi-file project navigation, chat, friend/profile management, presence/cursor UI, and the full Android administration interface remain future parity work.
 
-Build the Windows suite with `build.bat`; build the self-contained installer with `build-installer.bat`. The installer places `TRG-Connect.exe` beside `TRG.exe`.
+Build the Windows suite with `build.bat`; build the self-contained installer with `build-installer.bat`. The installer places `AxoConnect.exe` and the `Axolotl-Connect.exe` compatibility alias beside Axolotl Studio.
