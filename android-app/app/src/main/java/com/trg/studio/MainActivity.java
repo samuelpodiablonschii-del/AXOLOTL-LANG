@@ -104,6 +104,7 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 public final class MainActivity extends Activity {
+    private static final int MAX_SAFE_SOURCE_CHARS = 2 * 1024 * 1024;
     private static final int REQUEST_IMPORT = 1;
     private static final int REQUEST_EXPORT = 2;
     private static final int REQUEST_PACKAGE = 3;
@@ -554,6 +555,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private interface GitTask { String run() throws Exception; }
     private final ExecutorService gifExecutor = Executors.newSingleThreadExecutor();
+    private volatile int studioRunGeneration = 0;
     private EditText editor;
     private volatile WebSocket axolotlConnectSocket;
     private volatile boolean axolotlConnectRemoteApplying = false;
@@ -2022,8 +2024,13 @@ public final class MainActivity extends Activity {
             openDocuments.put(currentDocumentName, sourceText);
         }
         String source = sourceText;
+        final int runGeneration = ++studioRunGeneration;
         // Keep every execution path synchronized with the exact current editor buffer.
         activePreviewSource = source;
+        if (source.length() > MAX_SAFE_SOURCE_CHARS) {
+            showRunSafetyFailure("Program is too large for a safe mobile run (limit: 2 MiB of source text). Split it into smaller files or modules.", runGeneration);
+            return;
+        }
         String immediateSyntaxError = findImmediateSyntaxError(source);
         if (!immediateSyntaxError.isEmpty()) {
             lastRunError = immediateSyntaxError;
