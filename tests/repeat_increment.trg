@@ -70,3 +70,12 @@ test equal y 100000000
 
 say "TRG_REPEAT_INCREMENT_PASSED"
 test summary
+
+
+// A repeated self-multiplication is reduced to x * factor^count when exact.
+num geometric = 2
+repeat 10
+(
+    geometric = geometric * 2
+)
+test equal geometric 2048
