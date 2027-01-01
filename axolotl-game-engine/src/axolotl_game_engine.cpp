@@ -333,7 +333,7 @@ extern "C"{
         if(!std::isfinite(c.gravity.x)||!std::isfinite(c.gravity.y)||!std::isfinite(c.gravity.z))return nullptr;
         e->gravity=c.gravity;
         #if !defined(AXOLOTL_ENGINE_HAS_JOLT)
-        const size_t body_capacity=std::min<size_t>(c.max_bodies?c.max_bodies:65536u,1000000u);
+        const size_t body_capacity=std::min<size_t>(c.max_bodies?c.max_bodies:256u,256u);
         e->fallback_bodies.reserve(body_capacity);
         e->broadphase_proxies.reserve(body_capacity);
         #endif
