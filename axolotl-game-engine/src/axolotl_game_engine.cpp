@@ -81,17 +81,15 @@ namespace{
 }
 struct axolotl_engine{
     struct FallbackBody{
-        axolotl_vec3 position{
-        }
-        ,velocity{
-        }
-        ,half_extent{
-        }
-        ;
+        axolotl_vec3 position{},velocity{},half_extent{};
         float inverse_mass=0;
         bool is_static=false;
-    }
-    ;
+    };
+    struct FallbackProxy{
+        FallbackBody* body=nullptr;
+        float min_x=0,max_x=0,min_y=0,max_y=0,min_z=0,max_z=0;
+    };
+    std::vector<FallbackProxy> broadphase_proxies;
     axolotl_fixed_clock clock{
     }
     ;
@@ -334,6 +332,11 @@ extern "C"{
         if(!axolotl_fixed_clock_init(&e->clock,c.fixed_hz>0?c.fixed_hz:60.0,c.max_substeps?c.max_substeps:8))return nullptr;
         if(!std::isfinite(c.gravity.x)||!std::isfinite(c.gravity.y)||!std::isfinite(c.gravity.z))return nullptr;
         e->gravity=c.gravity;
+        #if !defined(AXOLOTL_ENGINE_HAS_JOLT)
+        const size_t body_capacity=std::min<size_t>(c.max_bodies?c.max_bodies:65536u,1000000u);
+        e->fallback_bodies.reserve(body_capacity);
+        e->broadphase_proxies.reserve(body_capacity);
+        #endif
         #if defined(AXOLOTL_ENGINE_HAS_JOLT)
         static std::once_flag jolt_once;
         std::call_once(jolt_once,[]{
@@ -461,49 +464,83 @@ extern "C"{
         for(uint32_t i=0;i<steps;++i)e->physics.Update(static_cast<float>(e->clock.fixed_delta),1,*e->temp_allocator,*e->job_system);
         #else
         const float h=static_cast<float>(e->clock.fixed_delta);
+        const axolotl_vec3 gravity_step{e->gravity.x*h,e->gravity.y*h,e->gravity.z*h};
         for(uint32_t step=0;step<steps;++step){
+            // Integrate dynamic bodies with direct scalar operations to keep the hot loop
+            // allocation-free and easy for the compiler to vectorize.
             for(auto&entry:e->fallback_bodies){
                 auto&body=entry.second;
                 if(body.is_static)continue;
-                body.velocity=axolotl_vec3_add(body.velocity,axolotl_vec3_scale(e->gravity,h));
-                body.position=axolotl_vec3_add(body.position,axolotl_vec3_scale(body.velocity,h));
+                body.velocity.x+=gravity_step.x;
+                body.velocity.y+=gravity_step.y;
+                body.velocity.z+=gravity_step.z;
+                body.position.x+=body.velocity.x*h;
+                body.position.y+=body.velocity.y*h;
+                body.position.z+=body.velocity.z*h;
             }
-            for(auto a=e->fallback_bodies.begin();a!=e->fallback_bodies.end();++a){
-                auto b=a;
-                ++b;
-                for(;b!=e->fallback_bodies.end();++b){
-                    auto&x=a->second;
-                    auto&y=b->second;
+
+            // Sweep-and-prune broad phase: sort body AABBs by their minimum X,
+            // then stop scanning as soon as the next AABB starts beyond this one.
+            // This avoids testing every pair in sparse scenes.
+            auto&proxies=e->broadphase_proxies;
+            proxies.clear();
+            for(auto&entry:e->fallback_bodies){
+                auto&body=entry.second;
+                const auto p=body.position;
+                const auto r=body.half_extent;
+                proxies.push_back({&body,p.x-r.x,p.x+r.x,p.y-r.y,p.y+r.y,p.z-r.z,p.z+r.z});
+            }
+            std::sort(proxies.begin(),proxies.end(),[](const auto&a,const auto&b){
+                return a.min_x<b.min_x;
+            });
+
+            for(size_t i=0;i<proxies.size();++i){
+                auto&left=proxies[i];
+                auto&x=*left.body;
+                for(size_t j=i+1;j<proxies.size()&&proxies[j].min_x<=left.max_x;++j){
+                    auto&right=proxies[j];
+                    if(right.min_y>left.max_y||right.max_y<left.min_y||
+                       right.min_z>left.max_z||right.max_z<left.min_z)continue;
+                    auto&y=*right.body;
                     const float inv=x.inverse_mass+y.inverse_mass;
-                    if(inv<=0)continue;
-                    const axolotl_vec3 delta=axolotl_vec3_sub(y.position,x.position);
-                    const float px=x.half_extent.x+y.half_extent.x-std::abs(delta.x);
-                    const float py=x.half_extent.y+y.half_extent.y-std::abs(delta.y);
-                    const float pz=x.half_extent.z+y.half_extent.z-std::abs(delta.z);
-                    if(px<=0||py<=0||pz<=0)continue;
+                    if(inv<=0.0f)continue;
+                    const float dx=y.position.x-x.position.x;
+                    const float dy=y.position.y-x.position.y;
+                    const float dz=y.position.z-x.position.z;
+                    const float px=x.half_extent.x+y.half_extent.x-std::abs(dx);
+                    const float py=x.half_extent.y+y.half_extent.y-std::abs(dy);
+                    const float pz=x.half_extent.z+y.half_extent.z-std::abs(dz);
+                    if(px<=0.0f||py<=0.0f||pz<=0.0f)continue;
+
                     int axis=0;
                     float penetration=px;
-                    if(py<penetration){
-                        axis=1;
-                        penetration=py;
-                    }
-                    if(pz<penetration){
-                        axis=2;
-                        penetration=pz;
-                    }
-                    const float sign=(axis==0?delta.x:(axis==1?delta.y:delta.z))>=0?1.0f:-1.0f;
-                    const axolotl_vec3 normal{
-                        axis==0?sign:0,axis==1?sign:0,axis==2?sign:0
-                    }
-                    ;
-                    const axolotl_vec3 correction=axolotl_vec3_scale(normal,penetration*.8f/inv);
-                    x.position=axolotl_vec3_sub(x.position,axolotl_vec3_scale(correction,x.inverse_mass));
-                    y.position=axolotl_vec3_add(y.position,axolotl_vec3_scale(correction,y.inverse_mass));
-                    const float relative=axolotl_vec3_dot(axolotl_vec3_sub(y.velocity,x.velocity),normal);
-                    if(relative<0){
+                    if(py<penetration){axis=1;penetration=py;}
+                    if(pz<penetration){axis=2;penetration=pz;}
+                    const float sign=(axis==0?dx:(axis==1?dy:dz))>=0.0f?1.0f:-1.0f;
+                    const float nx=axis==0?sign:0.0f;
+                    const float ny=axis==1?sign:0.0f;
+                    const float nz=axis==2?sign:0.0f;
+                    const float correction=penetration*0.8f/inv;
+                    const float cx=nx*correction,cy=ny*correction,cz=nz*correction;
+                    x.position.x-=cx*x.inverse_mass;
+                    x.position.y-=cy*x.inverse_mass;
+                    x.position.z-=cz*x.inverse_mass;
+                    y.position.x+=cx*y.inverse_mass;
+                    y.position.y+=cy*y.inverse_mass;
+                    y.position.z+=cz*y.inverse_mass;
+
+                    const float relative=(y.velocity.x-x.velocity.x)*nx+
+                                         (y.velocity.y-x.velocity.y)*ny+
+                                         (y.velocity.z-x.velocity.z)*nz;
+                    if(relative<0.0f){
                         const float impulse=-(1.05f*relative)/inv;
-                        x.velocity=axolotl_vec3_sub(x.velocity,axolotl_vec3_scale(normal,impulse*x.inverse_mass));
-                        y.velocity=axolotl_vec3_add(y.velocity,axolotl_vec3_scale(normal,impulse*y.inverse_mass));
+                        const float ix=nx*impulse,iy=ny*impulse,iz=nz*impulse;
+                        x.velocity.x-=ix*x.inverse_mass;
+                        x.velocity.y-=iy*x.inverse_mass;
+                        x.velocity.z-=iz*x.inverse_mass;
+                        y.velocity.x+=ix*y.inverse_mass;
+                        y.velocity.y+=iy*y.inverse_mass;
+                        y.velocity.z+=iz*y.inverse_mass;
                     }
                 }
             }
