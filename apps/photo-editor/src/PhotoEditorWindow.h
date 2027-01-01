@@ -1,31 +1,47 @@
 #pragma once
-
 #include <QImage>
 #include <QMainWindow>
 #include <QString>
 #include <QVector>
-
 class QLabel;
 class QScrollArea;
 class QListWidget;
 class QSlider;
-
 class PhotoEditorWindow final : public QMainWindow {
-public:
+    public:
     explicit PhotoEditorWindow(QWidget* parent = nullptr);
-
-private:
-    QLabel* imageView_{nullptr};
-    QScrollArea* canvasScroll_{nullptr};
-    QListWidget* layerList_{nullptr};
-    QSlider* zoomSlider_{nullptr};
-    QSlider* brightnessSlider_{nullptr};
-    QSlider* contrastSlider_{nullptr};
+    private:
+    QLabel* imageView_{
+        nullptr
+    }
+    ;
+    QScrollArea* canvasScroll_{
+        nullptr
+    }
+    ;
+    QListWidget* layerList_{
+        nullptr
+    }
+    ;
+    QSlider* zoomSlider_{
+        nullptr
+    }
+    ;
+    QSlider* brightnessSlider_{
+        nullptr
+    }
+    ;
+    QSlider* contrastSlider_{
+        nullptr
+    }
+    ;
     QVector<QImage> history_;
-    int historyIndex_{-1};
+    int historyIndex_{
+        -1
+    }
+    ;
     QImage image_;
     QString currentPath_;
-
     void buildInterface();
     void openImage();
     void saveImage();
@@ -38,4 +54,5 @@ private:
     void cropImage();
     void undo();
     void redo();
-};
+}
+;
