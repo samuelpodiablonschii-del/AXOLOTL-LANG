@@ -1636,7 +1636,7 @@ public final class MainActivity extends Activity {
             if (codingStatsFlushInFlight || (codingStatsPendingCharacters == 0L
                     && codingStatsPendingLines == 0L && codingStatsPendingSeconds == 0L)) return;
             // Match the server's per-request limits and leave any larger backlog queued.
-            characters = Math.min(codingStatsPendingCharacters, 100000L);
+            characters = Math.min(codingStatsPendingCharacters, 5000L);
             lines = Math.min(codingStatsPendingLines, 10000L);
             seconds = Math.min(codingStatsPendingSeconds, 60L);
             codingStatsPendingCharacters -= characters;
