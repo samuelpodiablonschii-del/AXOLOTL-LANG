@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 project(AxolotlGameEngine VERSION 0.1.0 LANGUAGES C CXX)
+if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
 option(AXOLOTL_GAME_ENGINE_WITH_JOLT "Build the Jolt Physics backend" OFF)
 option(AXOLOTL_GAME_ENGINE_WITH_RAYLIB "Build the raylib renderer and glTF/GLB loader" OFF)
 option(AXOLOTL_GAME_ENGINE_BUILD_TESTS "Build engine math and fixed-clock tests" ON)
