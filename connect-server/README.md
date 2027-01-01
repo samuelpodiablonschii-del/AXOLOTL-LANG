@@ -14,6 +14,7 @@ The product is branded **Axolotl Connect** (short name **AxoConnect**). The curr
 
 - Register with `POST /api/auth/register` using `{ "username": "...", "password": "..." }`.
 - Sign in with `POST /api/auth/login`; the response contains a bearer token and username.
+- Sign out with `POST /api/auth/logout`; the current bearer token is revoked server-side.
 - Passwords are PBKDF2-SHA-256 hashes; plaintext passwords are not stored.
 - Authenticated API requests use `Authorization: Bearer <accountToken>`.
 
