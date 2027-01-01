@@ -50,6 +50,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
+import android.view.inputmethod.BaseInputConnection;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
@@ -1609,6 +1610,18 @@ public final class MainActivity extends Activity {
         }
     }
 
+    // Android keyboards repeatedly replace an active composing word as each key is
+    // entered. Those intermediate replacements are previews, not committed typing.
+    // Count the final committed text only, otherwise a 10-character word can be
+    // counted as 1+2+...+10 characters (or more with predictive input).
+    private boolean isImeComposing(CharSequence value) {
+        if (!(value instanceof Spannable)) return false;
+        Spannable text = (Spannable) value;
+        int composingStart = BaseInputConnection.getComposingSpanStart(text);
+        int composingEnd = BaseInputConnection.getComposingSpanEnd(text);
+        return composingStart >= 0 && composingEnd > composingStart;
+    }
+
     private void recordCodingEdit(CharSequence value, int start, int insertedCount) {
         if (insertedCount <= 0 || value == null) return;
         int end = Math.min(value.length(), start + insertedCount);
@@ -1616,9 +1629,11 @@ public final class MainActivity extends Activity {
         CharSequence inserted = value.subSequence(start, end);
         long newLines = 0L;
         for (int i = 0; i < inserted.length(); i++) if (inserted.charAt(i) == '\n') newLines++;
+        // Count Unicode code points rather than UTF-16 units (emoji may use surrogate pairs).
+        long insertedCharacters = Character.codePointCount(inserted, 0, inserted.length());
         ensureCodingStatsLoaded();
         synchronized (codingStatsLock) {
-            codingStatsPendingCharacters += inserted.length();
+            codingStatsPendingCharacters += insertedCharacters;
             codingStatsPendingLines += newLines;
             persistCodingStatsPendingLocked();
         }
@@ -2037,7 +2052,8 @@ public final class MainActivity extends Activity {
             @Override
             public void onTextChanged(CharSequence value, int start, int before, int count) {
                 if (!suppressCodingStats && editor.hasFocus() && !applyingHistory && !formattingEditor && !axolotlConnectRemoteApplying && !textBeforeChange.equals(value.toString())) {
-                    recordCodingEdit(value, start, count);
+                    // Ignore transient IME composition updates; the committed replacement is counted once.
+                    if (!isImeComposing(value)) recordCodingEdit(value, start, count);
                     boolean wordEdit = false;
                     if (before == 0 && count > 0) {
                         String inserted = value.subSequence(start, start + count).toString();
