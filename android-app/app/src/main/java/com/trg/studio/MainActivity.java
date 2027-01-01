@@ -1545,6 +1545,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        studioRunGeneration++;
         if (axolotlInputManager != null) {
             axolotlInputManager.unregisterInputDeviceListener(axolotlInputDeviceListener);
             axolotlInputManager = null;
@@ -2065,18 +2066,51 @@ public final class MainActivity extends Activity {
         debuggerUiHandler.post(debuggerPoll);
         syncNativeViewportSize();
         executor.execute(() -> {
-            String result = nativeRun(source);
+            final String result;
+            try {
+                String nativeResult = nativeRun(source);
+                if (nativeResult == null) throw new IllegalStateException("Native runtime returned no state.");
+                result = nativeResult;
+            } catch (OutOfMemoryError error) {
+                nativeStop();
+                showRunSafetyFailure("The run was stopped because the device ran low on memory. The editor is still available; reduce the program's memory use before running it again.", runGeneration);
+                return;
+            } catch (RuntimeException | LinkageError error) {
+                nativeStop();
+                String detail = error.getMessage();
+                showRunSafetyFailure("The run was stopped safely: " + (detail == null || detail.trim().isEmpty() ? error.getClass().getSimpleName() : detail), runGeneration);
+                return;
+            }
             runOnUiThread(() -> {
+                if (runGeneration != studioRunGeneration || isFinishing() || isDestroyed()) return;
                 debuggerUiHandler.removeCallbacks(debuggerPoll);
-                applyState(result);
-                // Load the full-screen UI whenever the interpreter actually
-                // produced visual elements. Do not rely on an "add (ui)" source
-                // check: UI can also be loaded through "add (all)" or other
-                // valid library/import paths. Keep errors in the terminal.
-                if (lastRunState.optInt("errors") == 0 && hasRenderedProgramUi(lastRunState)) {
-                    showProgramPreviewDialog();
+                try {
+                    applyState(result);
+                    // Load the full-screen UI whenever the interpreter actually
+                    // produced visual elements. Do not rely on an "add (ui)" source
+                    // check: UI can also be loaded through "add (all)" or other
+                    // valid library/import paths. Keep errors in the terminal.
+                    if (lastRunState.optInt("errors") == 0 && hasRenderedProgramUi(lastRunState)) {
+                        showProgramPreviewDialog();
+                    }
+                } catch (RuntimeException error) {
+                    showRunSafetyFailure("The runtime finished, but Studio could not safely display its result: " + error.getClass().getSimpleName(), runGeneration);
                 }
             });
+        });
+    }
+
+    private void showRunSafetyFailure(String message, int generation) {
+        runOnUiThread(() -> {
+            if (generation != studioRunGeneration || isFinishing() || isDestroyed()) return;
+            debuggerUiHandler.removeCallbacks(debuggerPoll);
+            lastRunError = message;
+            showingOutput = true;
+            if (editorScreen != null) editorScreen.setVisibility(View.GONE);
+            if (editorSurface != null) editorSurface.setVisibility(View.GONE);
+            if (outputScreen != null) outputScreen.setVisibility(View.VISIBLE);
+            if (output != null) output.setText("SAFETY STOP\n" + message + "\n");
+            if (status != null) status.setText("Execution stopped safely");
         });
     }
 
