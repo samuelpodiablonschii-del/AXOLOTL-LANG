@@ -15,16 +15,17 @@ target_compile_features(axolotl PRIVATE cxx_std_17)
 target_compile_definitions(axolotl PRIVATE AXOLOTLVM_EMBEDDED=1)
 
 # Axolotl.cpp is a large interpreter translation unit included by native_bridge.cpp.
-# Keep Debug builds fast: no optimizer, no debug symbols, and no link-time optimization.
-# Release builds retain size optimization and stripping, but skip LTO because its
-# extra whole-program pass makes Android builds unnecessarily slow.
+# Keep native execution responsive in Debug without the peak compiler-memory
+# cost of -O2 on the large interpreter translation unit. Release uses -O2 for
+# runtime throughput; section GC and Gradle stripping remove unused code.
+# LTO stays disabled to avoid excessive build RAM on Termux and low-memory PCs.
 target_compile_options(axolotl PRIVATE
     "$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-Wall>"
     "$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-Wextra>"
     "$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-Wno-unused-parameter>"
-    "$<$<AND:$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>,$<CONFIG:Debug>>:-O0>"
+    "$<$<AND:$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>,$<CONFIG:Debug>>:-O1>"
     "$<$<AND:$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>,$<CONFIG:Debug>>:-g0>"
-    "$<$<AND:$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>,$<NOT:$<CONFIG:Debug>>>:-Oz>"
+    "$<$<AND:$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>,$<NOT:$<CONFIG:Debug>>>:-O2>"
     "$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-ffunction-sections>"
     "$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-fdata-sections>"
 )
