@@ -3588,6 +3588,12 @@ public final class MainActivity extends Activity {
                     handle.setTextColor(Color.rgb(180,165,205));handle.setPadding(0,dp(4),0,dp(14));page.addView(handle);
                     TextView bio=new TextView(this);bio.setText(profile.optString("bio").isEmpty()?"No profile description yet.":profile.optString("bio"));
                     bio.setTextColor(Color.WHITE);bio.setTextSize(16);bio.setPadding(0,dp(8),0,dp(14));page.addView(bio);
+                    JSONObject codingStats=profile.optJSONObject("codingStats");
+                    JSONObject monthlyStats=codingStats==null?null:codingStats.optJSONObject("monthly");
+                    JSONObject allTimeStats=codingStats==null?null:codingStats.optJSONObject("allTime");
+                    TextView activity=new TextView(this);
+                    activity.setText("CODING THIS MONTH\\nTime coded: "+formatCodingDuration(monthlyStats==null?0:monthlyStats.optLong("seconds"))+"\\nCharacters written: "+String.format(Locale.US,"%,d",monthlyStats==null?0:monthlyStats.optLong("characters"))+"\\nLines written: "+String.format(Locale.US,"%,d",monthlyStats==null?0:monthlyStats.optLong("lines"))+"\\n\\nALL-TIME TOTALS\\nTime coded: "+formatCodingDuration(allTimeStats==null?0:allTimeStats.optLong("seconds"))+"\\nCharacters written: "+String.format(Locale.US,"%,d",allTimeStats==null?0:allTimeStats.optLong("characters"))+"\\nLines written: "+String.format(Locale.US,"%,d",allTimeStats==null?0:allTimeStats.optLong("lines")));
+                    activity.setTextColor(Color.rgb(225,213,244));activity.setTextSize(13);activity.setPadding(dp(12),dp(12),dp(12),dp(12));activity.setBackgroundColor(Color.rgb(35,25,51));page.addView(activity);
                     if(!profile.optString("avatarUrl").isEmpty()){
                         TextView avatar=new TextView(this);avatar.setText("Profile image: "+profile.optString("avatarUrl"));
                         avatar.setTextColor(Color.rgb(190,160,255));page.addView(avatar);
