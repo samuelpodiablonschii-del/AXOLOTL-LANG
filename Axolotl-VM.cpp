@@ -2427,7 +2427,15 @@ namespace axolotlvm{
         }
         ;
         Program p;
-        // Resolve function names once when the VM is created. Calls are often
+        struct FastRepeatPlan{
+            std::size_t endPc=0;
+            std::uint32_t counterSlot=0,targetSlot=0;
+            std::string counterName,targetName;
+            double step=0;
+            bool subtract=true;
+        };
+        std::unordered_map<std::size_t,FastRepeatPlan> fastRepeatPlans;
+        // Resolve function names and safe counted-loop plans once when the VM is created.
         // inside hot loops, so a linear scan of the function table is costly.
         std::unordered_map<std::string,std::size_t>functionIndices;
         std::vector<CallFrame>callFrames;
@@ -2492,6 +2500,33 @@ namespace axolotlvm{
             functionIndices.reserve(p.functions.size());
             for(std::size_t index=0;index<p.functions.size();++index)
                 functionIndices.emplace(p.functions[index].name,index);
+            fastRepeatPlans.reserve(p.code.size()/16+1);
+            // Recognize a side-effect-free repeat body consisting of exactly
+            // "name = name +/- integer". The bytecode is decoded once here;
+            // the runtime can then execute the equivalent checked arithmetic
+            // directly instead of dispatching every instruction per iteration.
+            for(std::size_t pc=0;pc+12<p.code.size();++pc){
+                const auto&c0=p.code[pc];const auto&c1=p.code[pc+1];
+                const auto&c2=p.code[pc+2];const auto&c3=p.code[pc+3];
+                const auto&b0=p.code[pc+4];const auto&b1=p.code[pc+5];
+                const auto&b2=p.code[pc+6];const auto&b3=p.code[pc+7];
+                const auto&d0=p.code[pc+8];const auto&d1=p.code[pc+9];
+                const auto&d2=p.code[pc+10];const auto&d3=p.code[pc+11];
+                const auto&back=p.code[pc+12];
+                if(c0.op!=Op::Load||c1.op!=Op::PushNumber||c1.number!=0.0||
+                   c2.op!=Op::Gt||c3.op!=Op::JumpFalse||c3.jumpTarget!=pc+13||
+                   b0.op!=Op::Load||b1.op!=Op::PushNumber||
+                   (b2.op!=Op::Sub&&b2.op!=Op::Add)||b3.op!=Op::Store||
+                   b0.slot!=b3.slot||d0.op!=Op::Load||d0.slot!=c0.slot||
+                   d1.op!=Op::PushNumber||d1.number!=1.0||d2.op!=Op::Sub||
+                   d3.op!=Op::Store||d3.slot!=c0.slot||
+                   back.op!=Op::Jump||back.jumpTarget!=pc)continue;
+                const double step=b1.number;
+                if(!std::isfinite(step)||std::trunc(step)!=step)continue;
+                fastRepeatPlans.emplace(pc,FastRepeatPlan{
+                    pc+13,c0.slot,b0.slot,c0.text,b0.text,step,b2.op==Op::Sub
+                });
+            }
             handlers.reserve(16);
             std::lock_guard<std::mutex>lock(inputCallbackMutex);
             vmInputCallback=inputCallback;
@@ -2502,6 +2537,31 @@ namespace axolotlvm{
         void run(){
             while(pc<p.code.size()){
                 if(++steps>limit)throw std::runtime_error("instruction limit exceeded (possible infinite loop)");
+                auto fast=fastRepeatPlans.find(pc);
+                if(fast!=fastRepeatPlans.end()){
+                    const auto&plan=fast->second;
+                    if(plan.counterSlot<vars.size()&&plan.targetSlot<vars.size()&&
+                       initialized[plan.counterSlot]&&initialized[plan.targetSlot]&&
+                       std::holds_alternative<double>(vars[plan.counterSlot])&&
+                       std::holds_alternative<double>(vars[plan.targetSlot])&&
+                       types[plan.targetSlot]=="num"){
+                        const double count=std::get<double>(vars[plan.counterSlot]);
+                        const double initial=std::get<double>(vars[plan.targetSlot]);
+                        constexpr double exactLimit=9007199254740991.0;
+                        const double delta=count*plan.step;
+                        const double result=plan.subtract?initial-delta:initial+delta;
+                        if(count>0.0&&count<=exactLimit&&std::trunc(count)==count&&
+                           std::trunc(initial)==initial&&std::abs(initial)<=exactLimit&&
+                           std::trunc(plan.step)==plan.step&&std::abs(plan.step)<=exactLimit&&
+                           std::isfinite(delta)&&std::trunc(delta)==delta&&std::abs(delta)<=exactLimit&&
+                           std::isfinite(result)&&std::trunc(result)==result&&std::abs(result)<=exactLimit){
+                            store(plan.targetSlot,plan.targetName,result);
+                            store(plan.counterSlot,plan.counterName,0.0);
+                            pc=plan.endPc;
+                            continue;
+                        }
+                    }
+                }
                 const auto&i=p.code[pc++];
                 try{
                     switch(i.op){
