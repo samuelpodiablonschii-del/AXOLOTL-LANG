@@ -576,11 +576,12 @@ public final class MainActivity extends Activity {
     private long lastCodingEditElapsed = 0L;
     private boolean codingStatsLoaded = false;
     private boolean codingStatsFlushInFlight = false;
+    private final Runnable codingStatsFlushDebounce = this::flushCodingStats;
     private volatile boolean studioActivityResumed = false;
     private final Runnable codingStatsTicker = new Runnable() {
         @Override public void run() {
             if (!studioActivityResumed || isFinishing() || isDestroyed()) return;
-            if (editor != null && editor.hasFocus() && lastCodingEditElapsed > 0L
+            if (editor != null && editor.getVisibility() == View.VISIBLE && lastCodingEditElapsed > 0L
                     && SystemClock.elapsedRealtime() - lastCodingEditElapsed <= 60000L) {
                 ensureCodingStatsLoaded();
                 synchronized (codingStatsLock) {
@@ -1575,7 +1576,7 @@ public final class MainActivity extends Activity {
                 .putLong("coding_stats_pending_characters", codingStatsPendingCharacters)
                 .putLong("coding_stats_pending_lines", codingStatsPendingLines)
                 .putLong("coding_stats_pending_seconds", codingStatsPendingSeconds)
-                .apply();
+                .commit();
     }
 
     private void recordCodingEdit(CharSequence value, int start, int insertedCount) {
@@ -1592,6 +1593,8 @@ public final class MainActivity extends Activity {
             persistCodingStatsPendingLocked();
         }
         lastCodingEditElapsed = SystemClock.elapsedRealtime();
+        codingStatsHandler.removeCallbacks(codingStatsFlushDebounce);
+        codingStatsHandler.postDelayed(codingStatsFlushDebounce, 2000L);
     }
 
     private void flushCodingStats() {
@@ -1642,6 +1645,8 @@ public final class MainActivity extends Activity {
         studioActivityResumed = true;
         codingStatsHandler.removeCallbacks(codingStatsTicker);
         codingStatsHandler.postDelayed(codingStatsTicker, 10000L);
+        codingStatsHandler.removeCallbacks(codingStatsFlushDebounce);
+        codingStatsHandler.postDelayed(codingStatsFlushDebounce, 1000L);
         axolotlConnectHandler.removeCallbacks(axolotlConnectInvitePoll);
         if (!axolotlConnectToken().isEmpty()) axolotlConnectHandler.postDelayed(axolotlConnectInvitePoll, 5000L);
         if (axolotlInputManager != null) refreshAxolotlControllerPresence();
@@ -1655,6 +1660,7 @@ public final class MainActivity extends Activity {
     protected void onPause() {
         studioActivityResumed = false;
         codingStatsHandler.removeCallbacks(codingStatsTicker);
+        codingStatsHandler.removeCallbacks(codingStatsFlushDebounce);
         flushCodingStats();
         axolotlConnectHandler.removeCallbacks(axolotlConnectInvitePoll);
         nativeResetMobileControls();
@@ -3285,7 +3291,7 @@ public final class MainActivity extends Activity {
         @android.webkit.JavascriptInterface public void saveSession(String token, String username, String accountId, boolean admin) {
             if (token == null || token.isEmpty()) return;
             getPreferences(MODE_PRIVATE).edit().putString("axolotl_connect_token", token).putString("axolotl_connect_username", username == null ? "User" : username).putString("axolotl_connect_account_id", accountId == null ? "" : accountId).putBoolean("axolotl_connect_is_admin", admin).putBoolean("axolotl_connect_identity_checked", true).commit();
-            runOnUiThread(() -> { status.setText("AxoConnect · Signed in as " + (username == null ? "User" : username)); axolotlConnectCheckInvitations(); });
+            runOnUiThread(() -> { status.setText("AxoConnect · Signed in as " + (username == null ? "User" : username)); axolotlConnectCheckInvitations(); flushCodingStats(); });
         }
         @android.webkit.JavascriptInterface public void logout() {
             getPreferences(MODE_PRIVATE).edit().remove("axolotl_connect_token").remove("axolotl_connect_username").remove("axolotl_connect_account_id").remove("axolotl_connect_is_admin").remove("axolotl_connect_identity_checked").commit();
