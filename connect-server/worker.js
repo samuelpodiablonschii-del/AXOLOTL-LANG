@@ -205,10 +205,23 @@ export class TrgConnectRoom{
   const headers={"X-TRG-Admin-Verified":"1"};
   if(ownerToken)headers.Authorization="Bearer "+ownerToken;
   const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(id));
-  const deleted=await stub.fetch("https://room/admin/delete",{method:"POST",headers});
+  // Prefer the room's native owner-delete route for rooms whose owner token
+  // is present in the registry. Fall back to the administrator route for
+  // older rooms, revoked owners, or legacy credentials.
+  let deleted=null,ownerDeleteStatus=null,adminDeleteStatus=null;
+  if(ownerToken){
+   const ownerResult=await stub.fetch("https://room/delete",{method:"POST",headers:{Authorization:"Bearer "+ownerToken}});
+   ownerDeleteStatus=ownerResult.status;
+   if(ownerResult.ok||ownerResult.status===404)deleted=ownerResult;
+  }
+  if(!deleted){
+   const adminResult=await stub.fetch("https://room/admin/delete",{method:"POST",headers:{"X-TRG-Admin-Verified":"1"}});
+   adminDeleteStatus=adminResult.status;
+   deleted=adminResult;
+  }
   if(!deleted.ok&&deleted.status!==404){
    let failure={};try{failure=await deleted.clone().json();}catch{}
-   return json({error:failure.error||"The room server refused administrator deletion ("+deleted.status+").",roomId:id,status:deleted.status,ownerCredentialFound:!!ownerToken},deleted.status);
+   return json({error:failure.error||"The room server refused deletion.",roomId:id,status:deleted.status,ownerCredentialFound:!!ownerToken,ownerDeleteStatus,adminDeleteStatus},deleted.status);
   }
   delete all[id];
   await this.ctx.storage.put("allRooms",all);
