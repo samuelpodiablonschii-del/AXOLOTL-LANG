@@ -238,7 +238,7 @@ namespace axolotl::pixel_buffer{
                 x+=4*scale;
                 continue;
             }
-            if(ch>='0'&&ch<='9'||ch>='A'&&ch<='Z'){
+            if((ch>='0'&&ch<='9')||(ch>='A'&&ch<='Z')){
                 const int index=ch<='9'?ch-'0':10+ch-'A';
                 for(int row=0;row<7;++row)for(int col=0;col<5;++col){
                     if((glyphs[index][row]&(1u<<(4-col)))==0)continue;
