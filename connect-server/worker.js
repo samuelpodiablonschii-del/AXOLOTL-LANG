@@ -245,7 +245,11 @@ export class TrgConnectRoom{
   const lines=Math.max(0,Math.min(10000,Math.floor(Number(d.lines)||0)));
   if(!seconds&&!characters&&!lines)return json({recorded:true});
   const now=new Date(),month=now.toISOString().slice(0,7);
-  const stats=user.codingStats||(user.codingStats={totalSeconds:0,totalCharacters:0,totalLines:0,months:{}});
+  const stats=user.codingStats||(user.codingStats={});
+  stats.totalSeconds=Math.max(0,Number(stats.totalSeconds)||0);
+  stats.totalCharacters=Math.max(0,Number(stats.totalCharacters)||0);
+  stats.totalLines=Math.max(0,Number(stats.totalLines)||0);
+  if(!stats.months||typeof stats.months!=="object"||Array.isArray(stats.months))stats.months={};
   stats.totalSeconds=(Number(stats.totalSeconds)||0)+seconds;
   stats.totalCharacters=(Number(stats.totalCharacters)||0)+characters;
   stats.totalLines=(Number(stats.totalLines)||0)+lines;
