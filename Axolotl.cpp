@@ -29944,6 +29944,63 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 continue;
             }
             const bool isBackground=cmd=="background";
+            // A style-backed block is a complete UI declaration, parallel to
+            // "button style NAME". Reuse the style name as the stable object
+            // identity so declarations inside a repeated loop update one block
+            // instead of allocating a new block on every iteration.
+            if(cmd=="block"&&tokens.size()==3&&lower(tokens[1])=="style"){
+                if(!styleEnabled){
+                    reportError(i+1,"block style needs add (style)");
+                    continue;
+                }
+                const std::string styleName=lower(valueFor(tokens[2],variables));
+                const auto styleIt=uiStyles.find(styleName);
+                if(styleIt==uiStyles.end()){
+                    reportError(i+1,"unknown block style",styleName);
+                    continue;
+                }
+                const UiStyle&style=styleIt->second;
+                UiBlock styledBlock;
+                styledBlock.name=styleName;
+                styledBlock.group=currentUiGroup;
+                if(style.hasLabel)styledBlock.label=style.label;
+                if(style.hasBackground)styledBlock.color=style.background;
+                if(style.hasGlow){
+                    styledBlock.glowColor=style.glow;
+                    styledBlock.glowIntensity=style.glowIntensity;
+                }
+                if(style.hasGradient)styledBlock.gradientColor=style.gradient;
+                if(style.hasGradientAngle)styledBlock.gradientAngle=style.gradientAngle;
+                if(style.hasShadow)styledBlock.shadowColor=style.shadow;
+                if(style.hasShadowBlur)styledBlock.shadowBlur=style.shadowBlur;
+                if(style.hasShadowX)styledBlock.shadowX=style.shadowX;
+                if(style.hasShadowY)styledBlock.shadowY=style.shadowY;
+                if(style.hasGrid)styledBlock.gridSize=style.gridSize;
+                if(style.hasGridColor)styledBlock.gridColor=style.gridColor;
+                if(style.hasZ)styledBlock.z=style.z;
+                if(style.hasAngle)styledBlock.angle=style.angle;
+                if(style.hasLineWidth)styledBlock.lineWidth=style.lineWidth;
+                if(style.hasVisible)styledBlock.visible=style.visible;
+                if(style.hasNoClip)styledBlock.noClip=style.noClip;
+                if(style.hasRadius)styledBlock.cornerRadius=style.radius;
+                if(style.hasOpacity)styledBlock.opacity=style.opacity;
+                if(style.hasX)styledBlock.x=style.x;
+                if(style.hasY)styledBlock.y=style.y;
+                if(style.hasWidth)styledBlock.width=style.width;
+                if(style.hasHeight)styledBlock.height=style.height;
+                const auto existingStyledBlock=std::find_if(uiBlocks.begin(),uiBlocks.end(),[&](const UiBlock&item){
+                    return item.name==styledBlock.name;
+                });
+                if(existingStyledBlock!=uiBlocks.end()){
+                    styledBlock.visualScaleX=existingStyledBlock->visualScaleX;
+                    styledBlock.visualScaleY=existingStyledBlock->visualScaleY;
+                    *existingStyledBlock=std::move(styledBlock);
+                }
+                else{
+                    uiBlocks.push_back(std::move(styledBlock));
+                }
+                continue;
+            }
             std::vector<std::string>blockTokens=tokens;
             std::vector<std::size_t>blockTokenLines(blockTokens.size(),i);
             std::size_t lastBlockPropertyLine=i;
