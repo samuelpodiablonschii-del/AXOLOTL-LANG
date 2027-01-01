@@ -265,7 +265,7 @@ export class TrgConnectRoom{
   return json({deleted:true,username:victim.username,roomsDeleted});
  }
 
- if(path==="admin/delete-account"&&req.method==="POST"){
+ if((path==="admin/delete-account"||path==="admin/account/delete")&&req.method==="POST"){
   if(!currentUser||currentUser.role!=="admin")return json({error:"Administrator access required."},403);
   const target=String(d.username||"").trim().toLowerCase(),adminKey=username.toLowerCase(),users=await this.ctx.storage.get("users")||{},victim=users[target];
   if(!target||!victim)return json({error:"Account not found."},404);
