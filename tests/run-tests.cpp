@@ -284,6 +284,12 @@ static std::vector<TestCase> make_tests() {
         }
         ,
         {
+            "block_style.trg", {
+                "TRG_BLOCK_STYLE_PASSED"
+            }
+        }
+        ,
+        {
             "style_shorthand.trg", {
                 "TRG_STYLE_SHORTHAND_PASSED"
             }
