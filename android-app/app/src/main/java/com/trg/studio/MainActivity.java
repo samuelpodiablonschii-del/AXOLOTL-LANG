@@ -602,8 +602,9 @@ public final class MainActivity extends Activity {
     private final HashSet<String> axolotlConnectNotifiedInvites = new HashSet<>();
     private final Runnable axolotlConnectInvitePoll = new Runnable() { @Override public void run() { axolotlConnectPollInvitations(); if (!isFinishing() && !isDestroyed() && !axolotlConnectToken().isEmpty()) axolotlConnectHandler.postDelayed(this, 25000); } };
     private FrameLayout axolotlConnectCursorOverlay;
-    private TextView axolotlConnectRoomInfoView;
+    private WebView axolotlConnectRoomInfoView;
     private boolean axolotlConnectRoomInfoExpanded = false;
+    private int axolotlConnectRoomPanelMemberCount = 0;
     private JSONArray axolotlConnectRoomParticipants = new JSONArray();
     private Runnable axolotlConnectSyncRunnable;
     private Runnable axolotlConnectCursorRunnable;
@@ -1943,34 +1944,29 @@ public final class MainActivity extends Activity {
         axolotlConnectCursorOverlay.setClipToPadding(false);
         axolotlConnectCursorOverlay.setClickable(false);
         editorSurface.addView(axolotlConnectCursorOverlay, new FrameLayout.LayoutParams(-1, -1));
-        axolotlConnectRoomInfoView = new TextView(this);
-        axolotlConnectRoomInfoView.setTextColor(Color.WHITE);
-        axolotlConnectRoomInfoView.setTextSize(11);
-        axolotlConnectRoomInfoView.setTypeface(fixedUiFontBold);
-        axolotlConnectRoomInfoView.setPadding(dp(10), dp(7), dp(10), dp(7));
-        axolotlConnectRoomInfoView.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        axolotlConnectRoomInfoView.setMaxLines(32);
-        axolotlConnectRoomInfoView.setMovementMethod(android.text.method.ScrollingMovementMethod.getInstance());
-        axolotlConnectRoomInfoView.setVerticalScrollBarEnabled(true);
-        axolotlConnectRoomInfoView.setScrollbarFadingEnabled(true);
-        axolotlConnectRoomInfoView.setGravity(Gravity.TOP | Gravity.START);
-        android.graphics.drawable.GradientDrawable roomInfoBg = new android.graphics.drawable.GradientDrawable();
-        roomInfoBg.setColor(Color.argb(225, 28, 20, 43));
-        roomInfoBg.setCornerRadius(dp(9));
-        roomInfoBg.setStroke(dp(1), Color.rgb(105, 75, 145));
-        axolotlConnectRoomInfoView.setBackground(roomInfoBg);
-        axolotlConnectRoomInfoView.setClickable(true);
-        axolotlConnectRoomInfoView.setFocusable(true);
-        axolotlConnectRoomInfoView.setOnClickListener(view -> {
-            axolotlConnectRoomInfoExpanded = !axolotlConnectRoomInfoExpanded;
-            axolotlConnectRefreshRoomInfo();
+        axolotlConnectRoomInfoView = new WebView(this);
+        axolotlConnectRoomInfoView.setBackgroundColor(Color.TRANSPARENT);
+        axolotlConnectRoomInfoView.setVerticalScrollBarEnabled(false);
+        axolotlConnectRoomInfoView.setHorizontalScrollBarEnabled(false);
+        WebSettings roomPanelSettings = axolotlConnectRoomInfoView.getSettings();
+        roomPanelSettings.setJavaScriptEnabled(true);
+        roomPanelSettings.setDomStorageEnabled(false);
+        roomPanelSettings.setAllowFileAccess(false);
+        roomPanelSettings.setAllowContentAccess(false);
+        roomPanelSettings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        axolotlConnectRoomInfoView.addJavascriptInterface(new AxolotlRoomPanelBridge(), "AxoRoom");
+        axolotlConnectRoomInfoView.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                if ((AxolotlConnectClient.BASE + "/room-panel").equals(url)) axolotlConnectRefreshRoomInfo();
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                android.net.Uri uri = android.net.Uri.parse(url);
+                return !"https".equalsIgnoreCase(uri.getScheme()) || !"trg-connect-relay.trgconnectstudio.workers.dev".equalsIgnoreCase(uri.getHost());
+            }
         });
-        if (Build.VERSION.SDK_INT >= 23) {
-            axolotlConnectRoomInfoView.setForeground(new android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(Color.argb(45, 220, 195, 255)), null, null));
-        }
         axolotlConnectRoomInfoView.setVisibility(View.GONE);
         editorScreen.addView(axolotlConnectRoomInfoView, 2, new LinearLayout.LayoutParams(-1, dp(64)));
+        axolotlConnectRoomInfoView.loadUrl(AxolotlConnectClient.BASE + "/room-panel");
         root.addView(editorSurface, new LinearLayout.LayoutParams(-1, 0, 1));
         loadEditorBackground();
 
@@ -4400,6 +4396,21 @@ public final class MainActivity extends Activity {
         drawAxolotlConnectCursors();
     }
 
+    private final class AxolotlRoomPanelBridge {
+        @android.webkit.JavascriptInterface public void setExpanded(boolean expanded, int memberCount) {
+            runOnUiThread(() -> {
+                axolotlConnectRoomInfoExpanded = expanded;
+                axolotlConnectRoomPanelMemberCount = Math.max(0, memberCount);
+                if (axolotlConnectRoomInfoView == null) return;
+                LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) axolotlConnectRoomInfoView.getLayoutParams();
+                if (params != null) {
+                    params.height = dp(expanded ? Math.min(220, 64 + axolotlConnectRoomPanelMemberCount * 22) : 64);
+                    axolotlConnectRoomInfoView.setLayoutParams(params);
+                }
+            });
+        }
+    }
+
     private void axolotlConnectRefreshRoomInfo() {
         if (axolotlConnectRoomInfoView == null) return;
         if (axolotlConnectRoomId == null || axolotlConnectRoomId.isEmpty()) {
@@ -4418,25 +4429,11 @@ public final class MainActivity extends Activity {
         if (!selfName.isEmpty()) names.add(selfName);
         String current = editor == null ? "" : editor.getText().toString();
         int characters = current.codePointCount(0, current.length());
-        StringBuilder label = new StringBuilder("ROOM MEMBERS · ").append(names.size()).append(" ONLINE  ")
-                .append(axolotlConnectRoomInfoExpanded ? "▲" : "▼");
-        if (axolotlConnectRoomInfoExpanded) {
-            for (String name : names) label.append("\n").append(name);
-            label.append("\n\n");
-        } else {
-            label.append("\n");
-        }
-        label.append(String.format(Locale.US, "%,d", characters)).append(" CHARACTERS IN CODE");
-        axolotlConnectRoomInfoView.setText(label.toString());
-        axolotlConnectRoomInfoView.setContentDescription(
-                "Room members, " + names.size() + " online. " +
-                (axolotlConnectRoomInfoExpanded ? "Tap to collapse." : "Tap to show member names."));
-        LinearLayout.LayoutParams roomParams = (LinearLayout.LayoutParams) axolotlConnectRoomInfoView.getLayoutParams();
-        if (roomParams != null) {
-            roomParams.height = dp(axolotlConnectRoomInfoExpanded
-                    ? Math.min(220, 64 + names.size() * 22) : 64);
-            axolotlConnectRoomInfoView.setLayoutParams(roomParams);
-        }
+        JSONArray memberNames = new JSONArray();
+        for (String name : names) memberNames.put(name);
+        axolotlConnectRoomPanelMemberCount = names.size();
+        String script = "window.updateRoomPanel && window.updateRoomPanel(" + memberNames.toString() + "," + characters + ");";
+        axolotlConnectRoomInfoView.evaluateJavascript(script, null);
         axolotlConnectRoomInfoView.setVisibility(View.VISIBLE);
     }
 
