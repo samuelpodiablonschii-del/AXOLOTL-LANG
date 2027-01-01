@@ -29953,7 +29953,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                     reportError(i+1,"block style needs add (style)");
                     continue;
                 }
-                const std::string styleName=lower(valueFor(tokens[2],variables));
+                const std::string styleObjectName=valueFor(tokens[2],variables);
+                const std::string styleName=lower(styleObjectName);
                 const auto styleIt=uiStyles.find(styleName);
                 if(styleIt==uiStyles.end()){
                     reportError(i+1,"unknown block style",styleName);
@@ -29961,7 +29962,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                 }
                 const UiStyle&style=styleIt->second;
                 UiBlock styledBlock;
-                styledBlock.name=styleName;
+                styledBlock.name=styleObjectName;
                 styledBlock.group=currentUiGroup;
                 if(style.hasLabel)styledBlock.label=style.label;
                 if(style.hasBackground)styledBlock.color=style.background;
