@@ -183,6 +183,12 @@ AXOLOTLVM.exe run .axolotlvm-test\repeat-100000000.trgb > .axolotlvm-test\repeat
 if errorlevel 1 goto :failed
 fc /b tests\vm\repeat-100000000.expected .axolotlvm-test\repeat-100000000.actual.txt
 if errorlevel 1 goto :failed
+AXOLOTLVM.exe compile tests\vm\repeat-multiply.trg -o .axolotlvm-test\repeat-multiply.trgb
+if errorlevel 1 goto :failed
+AXOLOTLVM.exe run .axolotlvm-test\repeat-multiply.trgb > .axolotlvm-test\repeat-multiply.actual.txt
+if errorlevel 1 goto :failed
+fc /b tests\vm\repeat-multiply.expected .axolotlvm-test\repeat-multiply.actual.txt
+if errorlevel 1 goto :failed
 echo AXOLOTLVM core, memory, lists, dictionaries/sets, exceptions, error_count, dataframes, modules, math, plain-English commands, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed.
 popd
 exit /b 0
