@@ -252,8 +252,11 @@ export class TrgConnectRoom{
   if(!language||language.length>32)return json({error:"Language must contain 1–32 characters."},400);
   if(!code.trim()||code.length>50000)return json({error:"Code must contain 1–50,000 characters."},400);
   const users=await this.ctx.storage.get("users")||{},author=users[username.toLowerCase()]?.username||username;
-  const items=await this.ctx.storage.get("publicCodeLibrary")||{},id=rand(12),createdAt=Date.now();
-  items[id]={id,title,description,language,code,author,createdAt,updatedAt:createdAt};
+  const items=await this.ctx.storage.get("publicCodeLibrary")||{},allEntries=Object.values(items).filter(item=>!item.deleted);
+  if(allEntries.length>=2000)return json({error:"The public library has reached its current capacity."},429);
+  if(allEntries.filter(item=>String(item.authorKey||"").toLowerCase()===username.toLowerCase()).length>=50)return json({error:"Each account can publish up to 50 active library entries."},429);
+  const id=rand(12),createdAt=Date.now();
+  items[id]={id,title,description,language,code,author,authorKey:username.toLowerCase(),createdAt,updatedAt:createdAt};
   await this.ctx.storage.put("publicCodeLibrary",items);
   return json({uploaded:true,item:{id,title,description,language,author,createdAt,codeLength:code.length}},201);
  }
@@ -261,7 +264,7 @@ export class TrgConnectRoom{
   if(!username)return json({error:"Sign in required."},401);
   const id=String(d.id||""),items=await this.ctx.storage.get("publicCodeLibrary")||{},item=items[id];
   if(!item||item.deleted)return json({error:"Library item not found."},404);
-  if(String(item.author||"").toLowerCase()!==username.toLowerCase()&&currentUser?.role!=="admin")return json({error:"Only the uploader or an administrator can remove this item."},403);
+  if(String(item.authorKey||"").toLowerCase()!==username.toLowerCase()&&currentUser?.role!=="admin")return json({error:"Only the uploader or an administrator can remove this item."},403);
   delete items[id];await this.ctx.storage.put("publicCodeLibrary",items);
   return json({deleted:true,id});
  }
