@@ -184,16 +184,22 @@ namespace axolotl::ui{
         // Hit testing follows reverse draw order so the visually topmost widget wins.
         const Widget*hitTest(double px,double py,bool requireEnabled=true)const{
             if(!std::isfinite(px)||!std::isfinite(py))return nullptr;
-            const auto ordered=drawOrder();
-            for(auto it=ordered.rbegin();it!=ordered.rend();++it){
-                const Widget&widget=**it;
+            // Pick the same topmost widget as reverse stable draw order without
+            // allocating and sorting a temporary pointer vector for every touch.
+            // A later widget wins equal z-index ties, matching stable_sort.
+            const Widget*topmost=nullptr;
+            int topmostZ=std::numeric_limits<int>::min();
+            for(const Widget&widget:widgets_){
                 if(!widget.visible||widget.noClip||(requireEnabled&&!widget.enabled))continue;
                 if(widget.width<=0||widget.height<=0)continue;
-                if(px>=widget.x&&py>=widget.y&&
-                px<widget.x+widget.width&&py<widget.y+widget.height)
-                return&widget;
+                if(px<widget.x||py<widget.y||
+                   px>=widget.x+widget.width||py>=widget.y+widget.height)continue;
+                if(!topmost||widget.zIndex>=topmostZ){
+                    topmost=&widget;
+                    topmostZ=widget.zIndex;
+                }
             }
-            return nullptr;
+            return topmost;
         }
         // Focus order is ascending tabIndex, with stable insertion order for ties.
         std::vector<const Widget*>focusOrder()const{
