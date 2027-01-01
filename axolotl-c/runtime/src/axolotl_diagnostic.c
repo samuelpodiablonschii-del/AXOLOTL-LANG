@@ -1,7 +1,5 @@
 #include "axolotl_runtime.h"
-
 #include <string.h>
-
 static void copy_text(char *destination, size_t capacity, const char *source) {
     if (capacity == 0) return;
     if (source == NULL) source = "";
@@ -10,14 +8,12 @@ static void copy_text(char *destination, size_t capacity, const char *source) {
     memcpy(destination, source, length);
     destination[length] = '\0';
 }
-
 void axolotl_diagnostic_clear(axolotl_diagnostic *diagnostic) {
     if (diagnostic != NULL) memset(diagnostic, 0, sizeof(*diagnostic));
 }
-
 void axolotl_diagnostic_set(axolotl_diagnostic *diagnostic, axolotl_error_code code,
-                        const char *source, size_t line, size_t column,
-                        const char *message) {
+const char *source, size_t line, size_t column,
+const char *message) {
     if (diagnostic == NULL) return;
     diagnostic->code = code;
     diagnostic->line = line;
@@ -25,7 +21,6 @@ void axolotl_diagnostic_set(axolotl_diagnostic *diagnostic, axolotl_error_code c
     copy_text(diagnostic->source, sizeof(diagnostic->source), source);
     copy_text(diagnostic->message, sizeof(diagnostic->message), message);
 }
-
 const char *axolotl_error_code_name(axolotl_error_code code) {
     switch (code) {
         case AXOLOTL_ERROR_NONE: return "none";
