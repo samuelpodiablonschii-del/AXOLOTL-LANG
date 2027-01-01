@@ -1,8 +1,7 @@
 #pragma once
-
 // Built-in Axolotl Studio visual editors. Compiled into mobile and desktop builds.
 namespace trg_builtin {
-inline constexpr const char* editor2D = R"TRGEDITOR2D(// Axolotl Studio — 2D scene editor
+    inline constexpr const char* editor2D = R"TRGEDITOR2D(// Axolotl Studio — 2D scene editor
 // A canvas-first editor with a compact tool rail and an object inspector.
 add (ui)
 
@@ -225,7 +224,7 @@ get objects selectedIndex selectedName
 set_text object_label selectedName
 set_text object_count objectCount
 )TRGEDITOR2D";
-inline constexpr const char* editor3D = R"TRGEDITOR3D(// Axolotl Studio — desktop and mobile 3D editor, styled after the supplied reference
+    inline constexpr const char* editor3D = R"TRGEDITOR3D(// Axolotl Studio — desktop and mobile 3D editor, styled after the supplied reference
 add (ui)
 add (3d)
 
@@ -587,10 +586,10 @@ button name asset_plane label " " x 79 y 2.8 w 18 h 12.2 color #302044 opacity 0
     set_text scale_z_value scaleZ
 )
 )TRGEDITOR3D";
-inline constexpr const char* desktopEditor3D = R"TRGDESKTOP3D(// Native Windows editor owns the desktop 3D workspace and renders the scene UI.
+    inline constexpr const char* desktopEditor3D = R"TRGDESKTOP3D(// Native Windows editor owns the desktop 3D workspace and renders the scene UI.
 // Start with an empty scene; use the Content Browser to add models, cameras and spawn points.
 add (ui)
 add (3d)
 )TRGDESKTOP3D";
-
-} // namespace trg_builtin
+}
+// namespace trg_builtin
