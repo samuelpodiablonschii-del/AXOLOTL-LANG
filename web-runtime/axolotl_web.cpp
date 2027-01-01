@@ -6,16 +6,13 @@
 #include <sstream>
 #include <streambuf>
 #include <string>
-
 // The browser runtime compiles the current main-branch interpreter directly.
 // Publish only after UI, terminal-input, and canonical add (easy) smoke tests pass.
 #define AXOLOTL_TEST_CONSOLE 1
 #define main axolotl_console_main
 #include "../Axolotl.cpp"
 #undef main
-
 #include <emscripten.h>
-
 EM_ASYNC_JS(char*, axolotl_web_prompt, (), {
     const answer = await new Promise(resolve => {
         if (typeof globalThis.axolotlCompilerRequestInput !== "function") {
@@ -23,7 +20,8 @@ EM_ASYNC_JS(char*, axolotl_web_prompt, (), {
             return;
         }
         globalThis.axolotlCompilerRequestInput(resolve);
-    });
+    }
+    );
     if (answer === null || answer === undefined) return 0;
     const value = String(answer);
     const size = lengthBytesUTF8(value) + 1;
@@ -31,18 +29,17 @@ EM_ASYNC_JS(char*, axolotl_web_prompt, (), {
     if (!pointer) return 0;
     stringToUTF8(value, pointer, size);
     return pointer;
-});
-
+}
+);
 EM_JS(void, axolotl_web_emit_output, (const char* value), {
     const output = UTF8ToString(value);
     if (typeof globalThis.axolotlCompilerAppendOutput === "function") {
         globalThis.axolotlCompilerAppendOutput(output);
     }
-});
-
+}
+);
 static std::ostringstream* axolotlActiveCapturedOutput = nullptr;
 static std::size_t axolotlEmittedOutputSize = 0;
-
 static void axolotl_web_flush_captured_output() {
     if (!axolotlActiveCapturedOutput) return;
     const std::string output = axolotlActiveCapturedOutput->str();
@@ -51,12 +48,10 @@ static void axolotl_web_flush_captured_output() {
     axolotlEmittedOutputSize = output.size();
     axolotl_web_emit_output(pending.c_str());
 }
-
 static void axolotl_web_remove_completion_message() {
     if (!axolotlActiveCapturedOutput) return;
     const std::string output = axolotlActiveCapturedOutput->str();
     if (output.empty()) return;
-
     // The interpreter may print platform notices after its completion banner.
     // Remove the banner wherever it appears, rather than assuming it is the last line.
     std::istringstream input(output);
@@ -68,23 +63,21 @@ static void axolotl_web_remove_completion_message() {
         if (!comparable.empty() && comparable.back() == '\r') comparable.pop_back();
         const bool normalCompletion = comparable == "Program finished.";
         const bool errorCompletion = comparable.rfind("Program finished with ", 0) == 0 &&
-            comparable.find(" error(s).") != std::string::npos;
+        comparable.find(" error(s).") != std::string::npos;
         if (normalCompletion || errorCompletion) continue;
         if (!firstLine) filtered += '\n';
         filtered += line;
         firstLine = false;
     }
     if (!output.empty() && output.back() == '\n' && !filtered.empty()) filtered += '\n';
-
     if (filtered != output) {
         axolotlActiveCapturedOutput->str(filtered);
         axolotlActiveCapturedOutput->clear();
         axolotlEmittedOutputSize = std::min(axolotlEmittedOutputSize, filtered.size());
     }
 }
-
 class AxolotlBrowserInputBuffer final : public std::streambuf {
-public:
+    public:
     int_type underflow() override {
         if (gptr() && gptr() < egptr()) {
             return traits_type::to_int_type(*gptr());
@@ -99,32 +92,37 @@ public:
         setg(pending_.data(), pending_.data(), pending_.data() + pending_.size());
         return traits_type::to_int_type(*gptr());
     }
-private:
+    private:
     std::string pending_;
-};
-
+}
+;
 static std::string axolotlJsonEscape(const std::string& value) {
     std::string result;
     result.reserve(value.size() + 8);
     for (unsigned char ch : value) {
         switch (ch) {
-            case '"': result += "\\\""; break;
-            case '\\': result += "\\\\"; break;
-            case '\n': result += "\\n"; break;
-            case '\r': result += "\\r"; break;
-            case '\t': result += "\\t"; break;
+            case '"': result += "\\\"";
+            break;
+            case '\\': result += "\\\\";
+            break;
+            case '\n': result += "\\n";
+            break;
+            case '\r': result += "\\r";
+            break;
+            case '\t': result += "\\t";
+            break;
             default:
-                if (ch < 0x20) {
-                    const char hex[] = "0123456789abcdef";
-                    result += "\\u00";
-                    result += hex[(ch >> 4) & 0x0f];
-                    result += hex[ch & 0x0f];
-                } else result += static_cast<char>(ch);
+            if (ch < 0x20) {
+                const char hex[] = "0123456789abcdef";
+                result += "\\u00";
+                result += hex[(ch >> 4) & 0x0f];
+                result += hex[ch & 0x0f];
+            }
+            else result += static_cast<char>(ch);
         }
     }
     return result;
 }
-
 static std::string axolotlBase64(const std::string& bytes) {
     static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     std::string output;
@@ -141,29 +139,32 @@ static std::string axolotlBase64(const std::string& bytes) {
     }
     return output;
 }
-
 static std::string axolotlSpriteData(const UiSprite& sprite) {
     std::ifstream input(sprite.path, std::ios::binary);
-    if (!input) return {};
+    if (!input) return {
+    }
+    ;
     std::string bytes((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
-    if (bytes.empty() || bytes.size() > 2 * 1024 * 1024) return {};
+    if (bytes.empty() || bytes.size() > 2 * 1024 * 1024) return {
+    }
+    ;
     std::string extension = std::filesystem::path(sprite.path).extension().u8string();
-    std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char ch) {
+        return static_cast<char>(std::tolower(ch));
+    }
+    );
     std::string mime = extension == ".jpg" || extension == ".jpeg" ? "image/jpeg" :
-                       extension == ".webp" ? "image/webp" :
-                       extension == ".gif" ? "image/gif" :
-                       extension == ".svg" ? "image/svg+xml" : "image/png";
+    extension == ".webp" ? "image/webp" :
+    extension == ".gif" ? "image/gif" :
+    extension == ".svg" ? "image/svg+xml" : "image/png";
     return "data:" + mime + ";base64," + axolotlBase64(bytes);
 }
-
 static std::string axolotlNumber(double value) {
     std::ostringstream stream;
     stream << std::setprecision(10) << value;
     return stream.str();
 }
-
 static std::string axolotlUiSnapshotJson;
-
 static void axolotlEmitUiSnapshot() {
     std::ostringstream json;
     json << "{\"blocks\":[";
@@ -172,25 +173,25 @@ static void axolotlEmitUiSnapshot() {
         if (!first) json << ',';
         first = false;
         json << "{\"name\":\"" << axolotlJsonEscape(item.name)
-             << "\",\"group\":\"" << axolotlJsonEscape(item.group)
-             << "\",\"x\":" << axolotlNumber(item.x)
-             << ",\"y\":" << axolotlNumber(item.y)
-             << ",\"width\":" << axolotlNumber(item.width)
-             << ",\"height\":" << axolotlNumber(item.height)
-             << ",\"curve_x1\":" << axolotlNumber(item.curveStartX)
-             << ",\"curve_y1\":" << axolotlNumber(item.curveStartY)
-             << ",\"curve_x2\":" << axolotlNumber(item.curveEndX)
-             << ",\"curve_y2\":" << axolotlNumber(item.curveEndY)
-             << ",\"bend\":" << axolotlNumber(item.curveBend)
-             << ",\"line_width\":" << axolotlNumber(item.lineWidth)
-             << ",\"color\":\"" << axolotlJsonEscape(item.color)
-             << "\",\"shape\":\"" << axolotlJsonEscape(item.shape) << "\""
-             << ",\"cornerRadius\":" << axolotlNumber(item.cornerRadius)
-             << ",\"glowColor\":\"" << axolotlJsonEscape(item.glowColor) << "\""
-             << ",\"glowIntensity\":" << axolotlNumber(item.glowIntensity)
-             << ",\"opacity\":" << axolotlNumber(item.opacity)
-             << ",\"angle\":" << axolotlNumber(item.angle)
-             << ",\"visible\":" << (item.visible ? "true" : "false") << '}';
+        << "\",\"group\":\"" << axolotlJsonEscape(item.group)
+        << "\",\"x\":" << axolotlNumber(item.x)
+        << ",\"y\":" << axolotlNumber(item.y)
+        << ",\"width\":" << axolotlNumber(item.width)
+        << ",\"height\":" << axolotlNumber(item.height)
+        << ",\"curve_x1\":" << axolotlNumber(item.curveStartX)
+        << ",\"curve_y1\":" << axolotlNumber(item.curveStartY)
+        << ",\"curve_x2\":" << axolotlNumber(item.curveEndX)
+        << ",\"curve_y2\":" << axolotlNumber(item.curveEndY)
+        << ",\"bend\":" << axolotlNumber(item.curveBend)
+        << ",\"line_width\":" << axolotlNumber(item.lineWidth)
+        << ",\"color\":\"" << axolotlJsonEscape(item.color)
+        << "\",\"shape\":\"" << axolotlJsonEscape(item.shape) << "\""
+        << ",\"cornerRadius\":" << axolotlNumber(item.cornerRadius)
+        << ",\"glowColor\":\"" << axolotlJsonEscape(item.glowColor) << "\""
+        << ",\"glowIntensity\":" << axolotlNumber(item.glowIntensity)
+        << ",\"opacity\":" << axolotlNumber(item.opacity)
+        << ",\"angle\":" << axolotlNumber(item.angle)
+        << ",\"visible\":" << (item.visible ? "true" : "false") << '}';
     }
     json << "],\"sprites\":[";
     first = true;
@@ -198,16 +199,16 @@ static void axolotlEmitUiSnapshot() {
         if (!first) json << ',';
         first = false;
         json << "{\"name\":\"" << axolotlJsonEscape(item.name)
-             << "\",\"group\":\"" << axolotlJsonEscape(item.group)
-             << "\",\"x\":" << axolotlNumber(item.x)
-             << ",\"y\":" << axolotlNumber(item.y)
-             << ",\"width\":" << axolotlNumber(item.width)
-             << ",\"height\":" << axolotlNumber(item.height)
-             << ",\"autoW\":" << (item.widthAuto ? "true" : "false")
-             << ",\"autoH\":" << (item.heightAuto ? "true" : "false")
-             << ",\"opacity\":" << axolotlNumber(item.opacity)
-             << ",\"visible\":" << (item.visible ? "true" : "false")
-             << ",\"data\":\"" << axolotlJsonEscape(axolotlSpriteData(item)) << "\"}";
+        << "\",\"group\":\"" << axolotlJsonEscape(item.group)
+        << "\",\"x\":" << axolotlNumber(item.x)
+        << ",\"y\":" << axolotlNumber(item.y)
+        << ",\"width\":" << axolotlNumber(item.width)
+        << ",\"height\":" << axolotlNumber(item.height)
+        << ",\"autoW\":" << (item.widthAuto ? "true" : "false")
+        << ",\"autoH\":" << (item.heightAuto ? "true" : "false")
+        << ",\"opacity\":" << axolotlNumber(item.opacity)
+        << ",\"visible\":" << (item.visible ? "true" : "false")
+        << ",\"data\":\"" << axolotlJsonEscape(axolotlSpriteData(item)) << "\"}";
     }
     json << "],\"texts\":[";
     first = true;
@@ -215,17 +216,17 @@ static void axolotlEmitUiSnapshot() {
         if (!first) json << ',';
         first = false;
         json << "{\"name\":\"" << axolotlJsonEscape(item.name)
-             << "\",\"group\":\"" << axolotlJsonEscape(item.group)
-             << "\",\"value\":\"" << axolotlJsonEscape(item.value)
-             << "\",\"x\":" << axolotlNumber(item.x)
-             << ",\"y\":" << axolotlNumber(item.y)
-             << ",\"size\":" << axolotlNumber(item.size)
-             << ",\"color\":\"" << axolotlJsonEscape(item.color)
-             << "\",\"font\":\"" << axolotlJsonEscape(item.font)
-             << "\",\"align\":\"" << axolotlJsonEscape(item.align)
-             << "\",\"opacity\":" << axolotlNumber(item.opacity)
-             << ",\"bold\":" << (item.bold ? "true" : "false")
-             << ",\"visible\":" << (item.visible ? "true" : "false") << '}';
+        << "\",\"group\":\"" << axolotlJsonEscape(item.group)
+        << "\",\"value\":\"" << axolotlJsonEscape(item.value)
+        << "\",\"x\":" << axolotlNumber(item.x)
+        << ",\"y\":" << axolotlNumber(item.y)
+        << ",\"size\":" << axolotlNumber(item.size)
+        << ",\"color\":\"" << axolotlJsonEscape(item.color)
+        << "\",\"font\":\"" << axolotlJsonEscape(item.font)
+        << "\",\"align\":\"" << axolotlJsonEscape(item.align)
+        << "\",\"opacity\":" << axolotlNumber(item.opacity)
+        << ",\"bold\":" << (item.bold ? "true" : "false")
+        << ",\"visible\":" << (item.visible ? "true" : "false") << '}';
     }
     json << "],\"buttons\":[";
     first = true;
@@ -233,65 +234,62 @@ static void axolotlEmitUiSnapshot() {
         if (!first) json << ',';
         first = false;
         json << "{\"name\":\"" << axolotlJsonEscape(item.name)
-             << "\",\"group\":\"" << axolotlJsonEscape(item.group)
-             << "\",\"label\":\"" << axolotlJsonEscape(item.label)
-             << "\",\"x\":" << axolotlNumber(item.x)
-             << ",\"y\":" << axolotlNumber(item.y)
-             << ",\"width\":" << axolotlNumber(item.width)
-             << ",\"height\":" << axolotlNumber(item.height)
-             << ",\"color\":\"" << axolotlJsonEscape(item.color)
-             << "\",\"textColor\":\"" << axolotlJsonEscape(item.textColor)
-             << "\",\"opacity\":" << axolotlNumber(item.opacity)
-             << ",\"cornerRadius\":" << axolotlNumber(item.cornerRadius)
-             << ",\"textSize\":" << axolotlNumber(item.textSize)
-             << ",\"textBold\":" << (item.textBold ? "true" : "false")
-             << ",\"visible\":" << (item.visible ? "true" : "false") << '}';
+        << "\",\"group\":\"" << axolotlJsonEscape(item.group)
+        << "\",\"label\":\"" << axolotlJsonEscape(item.label)
+        << "\",\"x\":" << axolotlNumber(item.x)
+        << ",\"y\":" << axolotlNumber(item.y)
+        << ",\"width\":" << axolotlNumber(item.width)
+        << ",\"height\":" << axolotlNumber(item.height)
+        << ",\"color\":\"" << axolotlJsonEscape(item.color)
+        << "\",\"textColor\":\"" << axolotlJsonEscape(item.textColor)
+        << "\",\"opacity\":" << axolotlNumber(item.opacity)
+        << ",\"cornerRadius\":" << axolotlNumber(item.cornerRadius)
+        << ",\"textSize\":" << axolotlNumber(item.textSize)
+        << ",\"textBold\":" << (item.textBold ? "true" : "false")
+        << ",\"visible\":" << (item.visible ? "true" : "false") << '}';
     }
     json << "]}";
     axolotlUiSnapshotJson = json.str();
 }
-
 extern "C" {
-EMSCRIPTEN_KEEPALIVE const char* axolotl_web_get_ui_snapshot() {
-    return axolotlUiSnapshotJson.c_str();
-}
-
-EMSCRIPTEN_KEEPALIVE void axolotl_web_run(const char* source) {
-    std::ostringstream capturedOutput;
-    AxolotlBrowserInputBuffer browserInput;
-    axolotlActiveCapturedOutput = &capturedOutput;
-    axolotlEmittedOutputSize = 0;
-    std::streambuf* previousOutput = std::cout.rdbuf(capturedOutput.rdbuf());
-    std::streambuf* previousInput = std::cin.rdbuf(&browserInput);
-    std::cout.clear();
-    std::cin.clear();
-
-    try {
-        projectRoot = std::filesystem::current_path();
-        // Read the playground's real canvas dimensions. Node smoke tests use
-        // a deterministic 16:9 fallback when no document exists.
-        axolotlScreenWidth = std::max(1, emscripten_run_script_int(
-            "(()=>{if(typeof document==='undefined')return 1280;const c=document.getElementById('compilerPreviewCanvas');return c?(c.clientWidth||c.width||1280):1280;})()"));
-        axolotlScreenHeight = std::max(1, emscripten_run_script_int(
-            "(()=>{if(typeof document==='undefined')return 720;const c=document.getElementById('compilerPreviewCanvas');return c?(c.clientHeight||c.height||720):720;})()"));
-        std::istringstream input(source ? source : "");
-        const std::vector<std::string> program = readProgram(input);
-        executeProgram(program);
-    } catch (const std::exception& error) {
-        capturedOutput << "ERROR " << error.what() << "\n";
-    } catch (...) {
-        capturedOutput << "ERROR Unknown Axolotl runtime error.\n";
+    EMSCRIPTEN_KEEPALIVE const char* axolotl_web_get_ui_snapshot() {
+        return axolotlUiSnapshotJson.c_str();
     }
-
-    std::cout.flush();
-    axolotl_web_remove_completion_message();
-    axolotl_web_flush_captured_output();
-    axolotlActiveCapturedOutput = nullptr;
-    std::cin.clear();
-    std::cin.rdbuf(previousInput);
-    std::cout.clear();
-    std::cout.rdbuf(previousOutput);
-
-    axolotlEmitUiSnapshot();
-}
+    EMSCRIPTEN_KEEPALIVE void axolotl_web_run(const char* source) {
+        std::ostringstream capturedOutput;
+        AxolotlBrowserInputBuffer browserInput;
+        axolotlActiveCapturedOutput = &capturedOutput;
+        axolotlEmittedOutputSize = 0;
+        std::streambuf* previousOutput = std::cout.rdbuf(capturedOutput.rdbuf());
+        std::streambuf* previousInput = std::cin.rdbuf(&browserInput);
+        std::cout.clear();
+        std::cin.clear();
+        try {
+            projectRoot = std::filesystem::current_path();
+            // Read the playground's real canvas dimensions. Node smoke tests use
+            // a deterministic 16:9 fallback when no document exists.
+            axolotlScreenWidth = std::max(1, emscripten_run_script_int(
+            "(()=>{if(typeof document==='undefined')return 1280;const c=document.getElementById('compilerPreviewCanvas');return c?(c.clientWidth||c.width||1280):1280;})()"));
+            axolotlScreenHeight = std::max(1, emscripten_run_script_int(
+            "(()=>{if(typeof document==='undefined')return 720;const c=document.getElementById('compilerPreviewCanvas');return c?(c.clientHeight||c.height||720):720;})()"));
+            std::istringstream input(source ? source : "");
+            const std::vector<std::string> program = readProgram(input);
+            executeProgram(program);
+        }
+        catch (const std::exception& error) {
+            capturedOutput << "ERROR " << error.what() << "\n";
+        }
+        catch (...) {
+            capturedOutput << "ERROR Unknown Axolotl runtime error.\n";
+        }
+        std::cout.flush();
+        axolotl_web_remove_completion_message();
+        axolotl_web_flush_captured_output();
+        axolotlActiveCapturedOutput = nullptr;
+        std::cin.clear();
+        std::cin.rdbuf(previousInput);
+        std::cout.clear();
+        std::cout.rdbuf(previousOutput);
+        axolotlEmitUiSnapshot();
+    }
 }
