@@ -2409,6 +2409,9 @@ namespace axolotlvm{
         }
         ;
         Program p;
+        // Resolve function names once when the VM is created. Calls are often
+        // inside hot loops, so a linear scan of the function table is costly.
+        std::unordered_map<std::string,std::size_t>functionIndices;
         std::vector<CallFrame>callFrames;
         std::vector<ExceptionHandler>handlers;
         InputCallback vmInputCallback=nullptr;
@@ -2468,6 +2471,9 @@ namespace axolotlvm{
         public:explicit VM(Program x):p(std::move(x)),vars(p.slotCount),types(p.slotCount),initialized(p.slotCount,0){
             stack.reserve(std::min<std::size_t>(p.code.size(),4096));
             callFrames.reserve(std::min<std::size_t>(p.functions.size(),64));
+            functionIndices.reserve(p.functions.size());
+            for(std::size_t index=0;index<p.functions.size();++index)
+                functionIndices.emplace(p.functions[index].name,index);
             handlers.reserve(16);
             std::lock_guard<std::mutex>lock(inputCallbackMutex);
             vmInputCallback=inputCallback;
@@ -2720,22 +2726,28 @@ namespace axolotlvm{
                         case Op::Pop:pop();
                         break;
                         case Op::Call:{
-                            auto found=std::find_if(p.functions.begin(),p.functions.end(),[&](const FunctionInfo&candidate){
-                                return candidate.name==i.text;
-                            }
-                            );
-                            if(found==p.functions.end())throw std::runtime_error("unknown function "+i.text);
-                            const auto&fn=*found;
+                            const auto found=functionIndices.find(i.text);
+                            if(found==functionIndices.end())throw std::runtime_error("unknown function "+i.text);
+                            const auto&fn=p.functions[found->second];
                             const auto argumentCount=static_cast<std::size_t>(i.number);
                             if(argumentCount!=fn.params.size())throw std::runtime_error("function "+i.text+" expects "+std::to_string(fn.params.size())+" arguments");
-                            std::vector<Value>args(argumentCount);
-                            for(std::size_t n=argumentCount;n>0;--n)args[n-1]=pop();
+                            // Pop directly into parameter slots in reverse order.
+                            // This preserves argument order without allocating a
+                            // temporary vector on every function invocation.
+                            if(argumentCount>fn.params.size())throw std::runtime_error("invalid function argument count");
+                            for(std::size_t n=argumentCount;n>0;--n){
+                                const auto slot=fn.params[n-1];
+                                vars[slot]=pop();
+                                types[slot]="dynamic";
+                                initialized[slot]=1;
+                            }
                             if(callFrames.size()>=1024)throw std::runtime_error("maximum function call depth exceeded");
                             CallFrame frame;
                             frame.returnPc=pc;
                             frame.resultSlot=i.slot;
                             frame.handlerDepth=handlers.size();
                             frame.functionName=fn.name;
+                            frame.saved.reserve(fn.locals.size());
                             for(auto slot:fn.locals){
                                 if(slot>=vars.size())throw std::runtime_error("function local slot outside table");
                                 frame.saved.push_back({
@@ -2746,12 +2758,6 @@ namespace axolotlvm{
                                 );
                             }
                             callFrames.push_back(std::move(frame));
-                            for(std::size_t n=0;n<argumentCount;++n){
-                                const auto slot=fn.params[n];
-                                vars[slot]=std::move(args[n]);
-                                types[slot]="dynamic";
-                                initialized[slot]=1;
-                            }
                             pc=fn.entry;
                             break;
                         }
