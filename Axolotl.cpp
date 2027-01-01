@@ -1580,6 +1580,10 @@ const char*sharedUiEventName(axolotl::ui::EventType type){
         case axolotl::ui::EventType::DragStart:return "drag_start";
         case axolotl::ui::EventType::Drag:return "drag";
         case axolotl::ui::EventType::DragEnd:return "drag_end";
+        case axolotl::ui::EventType::HoverEnter:return "hover_enter";
+        case axolotl::ui::EventType::HoverLeave:return "hover_leave";
+        case axolotl::ui::EventType::Press:return "press";
+        case axolotl::ui::EventType::Release:return "release";
         case axolotl::ui::EventType::KeyDown:return "key_down";
         case axolotl::ui::EventType::KeyUp:return "key_up";
     }
@@ -3931,7 +3935,7 @@ static bool evaluateConditionNode(const std::shared_ptr<const AxolotlConditionNo
     }
     return false;
 }
-static void normalizeControllerStick(double x,double y,double deadzone,double&outX,double&outY,double&magnitude){
+[[maybe_unused]] static void normalizeControllerStick(double x,double y,double deadzone,double&outX,double&outY,double&magnitude){
     x=std::clamp(x,-1.0,1.0);
     y=std::clamp(y,-1.0,1.0);
     const double raw=std::min(1.0,std::hypot(x,y));
@@ -6815,7 +6819,7 @@ void executeBlock(const std::vector<std::string>&program,std::size_t begin,std::
             if(cmd=="randomx_int"){
                 if(!need("randomx"))continue;
                 double minValue=0,maxValue=0;
-                if(tokens.size()!=4||!domainNumber(1,minValue)||!domainNumber(2,maxValue)||std::floor(minValue)!=minValue||std::floor(maxValue)!=maxValue||minValue>maxValue||minValue<std::numeric_limits<long long>::min()||maxValue>std::numeric_limits<long long>::max()){
+                if(tokens.size()!=4||!domainNumber(1,minValue)||!domainNumber(2,maxValue)||std::floor(minValue)!=minValue||std::floor(maxValue)!=maxValue||minValue>maxValue||static_cast<long double>(minValue)<static_cast<long double>(std::numeric_limits<long long>::min())||static_cast<long double>(maxValue)>static_cast<long double>(std::numeric_limits<long long>::max())){
                     reportError(i+1,"use randomx_int MIN MAX RESULT with whole-number bounds");
                     continue;
                 }
@@ -13710,15 +13714,6 @@ void executeBlock(const std::vector<std::string>&program,std::size_t begin,std::
                 const std::string lib=extensionHelper->second.substr(0,split);
                 const std::string op=extensionHelper->second.substr(split+1);
                 if(!need(lib))continue;
-                auto joined=[&](std::size_t first,std::size_t last){
-                    std::string value;
-                    for(std::size_t k=first;k<last;++k){
-                        if(k>first)value+=' ';
-                        value+=valueFor(tokens[k],variables);
-                    }
-                    return value;
-                }
-                ;
                 if(op=="text_length"||op=="text_words"||op=="text_upper"||op=="text_lower"||op=="text_trim"||op=="text_reverse"||op=="path_safe"||op=="path_name"||op=="path_extension"){
                     if(tokens.size()!=3){
                         reportError(i+1,"use "+cmd+" VALUE RESULT");
@@ -16868,9 +16863,7 @@ void executeBlock(const std::vector<std::string>&program,std::size_t begin,std::
                 }
                 const std::string raw=trim(propertyLine.substr(propertyEnd+1));
                 std::string numeric=raw;
-                bool percentage=false;
                 if(!numeric.empty()&&numeric.back()=='%'){
-                    percentage=true;
                     numeric.pop_back();
                 }
                 objectDefinitions[tokens[1]][propertyName]={
