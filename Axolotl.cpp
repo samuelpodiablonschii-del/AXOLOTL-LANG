@@ -26648,16 +26648,26 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                                    rhs.size()>targetName.size()&&rhs.compare(0,targetName.size(),targetName)==0&&
                                    std::isspace(static_cast<unsigned char>(rhs[targetName.size()]))){
                                     rhs=trim(rhs.substr(targetName.size()));
-                                    if(rhs.size()>=2&&(rhs[0]=='+'||rhs[0]=='-')){
+                                    if(rhs.size()>=2&&(rhs[0]=='+'||rhs[0]=='-'||rhs[0]=='*')){
                                         const char operation=rhs[0];
                                         double step=0.0;
                                         if(parseNumber(trim(rhs.substr(1)),step)&&std::isfinite(step)&&std::floor(step)==step){
                                             const double initial=numericValue(target->second);
-                                            const double delta=(operation=='+'?step:-step)*static_cast<double>(repeatCount);
-                                            const double result=initial+delta;
-                                            const double exactLimit=std::holds_alternative<float>(target->second.value)?16777216.0:9007199254740992.0;
-                                            if(std::floor(initial)==initial&&std::floor(result)==result&&
-                                               std::isfinite(result)&&std::fabs(result)<=exactLimit){
+                                            const double count=static_cast<double>(repeatCount);
+                                            const double exactLimit=std::holds_alternative<float>(target->second.value)?16777216.0:9007199254740991.0;
+                                            double result=0.0;
+                                            bool formulaValid=false;
+                                            if(operation=='+'||operation=='-'){
+                                                const double delta=step*count;
+                                                result=operation=='+'?initial+delta:initial-delta;
+                                                formulaValid=std::isfinite(delta)&&std::floor(delta)==delta&&std::fabs(delta)<=exactLimit;
+                                            }else{
+                                                const double factor=std::pow(step,count);
+                                                result=initial*factor;
+                                                formulaValid=std::isfinite(factor)&&std::floor(factor)==factor&&std::fabs(factor)<=exactLimit;
+                                            }
+                                            if(formulaValid&&std::floor(initial)==initial&&std::fabs(initial)<=exactLimit&&
+                                               std::floor(result)==result&&std::isfinite(result)&&std::fabs(result)<=exactLimit){
                                                 #ifdef __ANDROID__
                                                 if(androidStopRequested.load()){
                                                     flow.stopped=true;
