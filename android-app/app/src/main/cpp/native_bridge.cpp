@@ -649,9 +649,8 @@ Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) 
     try {
         return toJavaString(env, serializeState());
     }
-    catch (const std::exception& error) {
-        return toJavaString(env, std::string("{\"output\":\"SAFETY: result serialization failed: ") +
-            error.what() + "\",\"errors\":1,\"elapsed\":0}"); 
+    catch (const std::exception&) {
+        return toJavaString(env, "{\"output\":\"SAFETY: result serialization failed.\",\"errors\":1,\"elapsed\":0}");
     }
     catch (...) {
         return toJavaString(env, "{\"output\":\"SAFETY: result serialization failed.\",\"errors\":1,\"elapsed\":0}");
