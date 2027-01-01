@@ -257,6 +257,7 @@ export class TrgConnectRoom{
   for(const id of Object.keys(groupMessages))groupMessages[id]=(groupMessages[id]||[]).filter(message=>(message.from||"").toLowerCase()!==target);
   for(const other of Object.values(users)){other.blocked=(other.blocked||[]).filter(x=>x!==target);other.allowed=(other.allowed||[]).filter(x=>x!==target);}
   for(const challengeToken of Object.keys(challenges))if((challenges[challengeToken]?.username||"").toLowerCase()===target)delete challenges[challengeToken];
+  for(const item of Object.values(library))if(String(item.authorKey||"").toLowerCase()===target){item.author="Deleted account";delete item.authorKey;}
   delete users[target];
   await this.ctx.storage.put("users",users);await this.ctx.storage.put("friends",friends);await this.ctx.storage.put("friendRequests",requests);await this.ctx.storage.put("sessions",sessionsNow);await this.ctx.storage.put("invitations",invitations);await this.ctx.storage.put("ownedRooms",owned);await this.ctx.storage.put("allRooms",allRooms);await this.ctx.storage.put("roomMemberships",roomMemberships);await this.ctx.storage.put("directMessages",direct);await this.ctx.storage.put("chatGroups",groups);await this.ctx.storage.put("groupMessages",groupMessages);await this.ctx.storage.put("deleteChallenges",challenges);await this.ctx.storage.put("publicCodeLibrary",library);
   return json({deleted:true,username:victim.username});
