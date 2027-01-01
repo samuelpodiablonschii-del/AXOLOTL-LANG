@@ -2,11 +2,9 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
-
 static bool near(double a, double b, double epsilon = 1e-8) {
     return std::fabs(a - b) <= epsilon * std::max(1.0, std::fabs(b));
 }
-
 int main() {
     double amount = 0, converted = 0;
     std::string suffix;
@@ -25,13 +23,13 @@ int main() {
     assert(axolotl_units::convert(180, "deg", "rad", converted) && near(converted, 3.141592653589793));
     assert(!axolotl_units::convert(1, "m", "s", converted));
     assert(!axolotl_units::convert(1, "kg", "K", converted));
-
     // CSS and Axolotl layout units resolve against a 1920x1080 viewport.
     auto layout = [](const char* text, int axis, double expected) {
         double value = 0;
         assert(axolotl_units::parse_layout_measurement(text, axis, 1920, 1080, value));
         assert(near(value, expected));
-    };
+    }
+    ;
     layout("50vw", 0, 50);
     layout("50vw", 1, 88.88888888888889);
     layout("50vh", 0, 28.125);
@@ -89,7 +87,6 @@ int main() {
     assert(!axolotl_units::parse_layout_measurement("1fr", 0, 1920, 1080, invalidLayout));
     assert(!axolotl_units::parse_layout_measurement("auto", 0, 1920, 1080, invalidLayout));
     assert(!axolotl_units::parse_layout_measurement("min-content", 0, 1920, 1080, invalidLayout));
-
     std::cout << "Axolotl measurement unit tests passed\n";
     return 0;
 }
