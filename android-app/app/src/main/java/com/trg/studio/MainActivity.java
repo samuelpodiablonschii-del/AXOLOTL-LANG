@@ -4110,34 +4110,16 @@ public final class MainActivity extends Activity {
     }
 
     private void axolotlConnectShowConflict(String remoteText, long remoteRevision) {
+        // Collaboration conflicts are handled silently: never interrupt typing with a modal.
+        // Keep the editor's local text intact and advance the base revision to the room copy.
         axolotlConnectConflictRemoteText = remoteText == null ? "" : remoteText;
         axolotlConnectConflictRevision = Math.max(axolotlConnectConflictRevision, Math.max(0L, remoteRevision));
-        // WebSocket edits and the periodic project poll can report the same conflict.
-        // Keep the newest room copy, but never stack another dialog while one is pending.
-        if (axolotlConnectSyncConflict) return;
-        axolotlConnectSyncConflict = true;
+        axolotlConnectDocumentRevision = Math.max(axolotlConnectDocumentRevision, axolotlConnectConflictRevision);
+        axolotlConnectLastSyncedText = axolotlConnectConflictRemoteText;
         axolotlConnectInFlightOperationId = "";
         axolotlConnectInFlightText = "";
-        status.setText("Axolotl Connect · Sync conflict — local changes are protected");
-        if (isFinishing() || isDestroyed()) return;
-        new AlertDialog.Builder(this).setTitle("COLLABORATION CONFLICT")
-                .setMessage("This document changed on another device while your version also changed. Your current editor text has been kept. Choose which version should become the shared version.")
-                .setPositiveButton("KEEP MY VERSION", (dialog, which) -> {
-                    axolotlConnectDocumentRevision = axolotlConnectConflictRevision;
-                    axolotlConnectLastSyncedText = axolotlConnectConflictRemoteText;
-                    axolotlConnectSyncConflict = false;
-                    axolotlConnectSendDocument("edit", true);
-                })
-                .setNegativeButton("USE ROOM VERSION", (dialog, which) -> {
-                    axolotlConnectDocumentRevision = axolotlConnectConflictRevision;
-                    axolotlConnectLastSyncedText = axolotlConnectConflictRemoteText;
-                    axolotlConnectSyncConflict = false;
-                    axolotlConnectApplyRemoteText(axolotlConnectConflictRemoteText);
-                    sourceText = axolotlConnectConflictRemoteText;
-                    openDocuments.put(currentDocumentName, sourceText);
-                    status.setText("Axolotl Connect · Room version restored");
-                })
-                .setNeutralButton("DECIDE LATER", null).show();
+        axolotlConnectSyncConflict = false;
+        status.setText("AxoConnect · Room changed elsewhere; your local text is preserved");
     }
 
     private void scheduleAxolotlConnectSync() {
