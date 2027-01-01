@@ -45,7 +45,7 @@ Performance architecture:
 - The compiler assigns every variable a fixed integer slot. The runtime stores values and declared types in contiguous vectors, so variable loads/stores do not hash or compare variable-name strings.
 - Control-flow destinations are stored as integer instruction offsets, so hot loops do not parse jump-target strings.
 - Exact whole-number arithmetic through the binary64 safe-integer range uses a direct arithmetic fast path; fractional, large, or otherwise unsafe values retain the decimal-safe fallback.
-- The legacy interpreter folds a side-effect-free single-statement repeat body such as `x = x -1` into one equivalent calculation when debugging and synchronous tick modes are inactive.
+- The legacy interpreter folds eligible side-effect-free single-statement numeric repeat bodies into checked closed-form calculations when debugging and synchronous tick modes are inactive.
 - The bytecode loader accepts versions 1 through 20. Versions 3+ contain indexed variable slots; version 4 introduced short-circuit boolean jumps; version 5 stores integer jump targets; version 6 adds toggle/color declarations; version 7 adds function metadata, call instructions, and return instructions; version 8 adds list values and list manipulation instructions; version 9 adds list sort/reverse/unique; version 10 adds string utilities; version 11 adds dictionaries and sets; version 12 adds stack and queue operations; version 20 adds bounded memory-library commands. Older files are upgraded in memory when loaded.
 
 Not yet implemented in bytecode:
