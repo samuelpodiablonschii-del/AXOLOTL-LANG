@@ -91,9 +91,9 @@ if errorlevel 1 goto :failed
 
 echo.
 echo [8/8] Building Axolotl Connect for Windows...
-g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode "%ROOT%Axolotl-Connect-Windows.cpp" "%RESOURCE_OBJ%" -lwinhttp -lcomctl32 -lcomdlg32 -lgdi32 -luser32 -o "%ROOT%Axolotl-Connect.exe"
+g++.exe -std=c++17 -O2 -pipe -static -static-libgcc -static-libstdc++ -mwindows -municode "%ROOT%Axolotl-Connect-Windows.cpp" "%RESOURCE_OBJ%" -lwinhttp -lcomctl32 -lcomdlg32 -lgdi32 -luser32 -o "%ROOT%AxoConnect.exe"
 if errorlevel 1 goto :failed
-copy /Y "%ROOT%Axolotl-Connect.exe" "%ROOT%Axolotl-Connect.exe" >nul
+copy /Y "%ROOT%AxoConnect.exe" "%ROOT%Axolotl-Connect.exe" >nul
 if errorlevel 1 goto :failed
 goto :check_output
 
@@ -156,13 +156,13 @@ if errorlevel 1 goto :failed
 
 echo.
 echo [8/8] Building Axolotl Connect for Windows...
-cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%Axolotl-Connect-Windows.cpp" "%RESOURCE_RES%" /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib gdi32.lib user32.lib /OUT:"%ROOT%Axolotl-Connect.exe"
+cl.exe /nologo /std:c++17 /EHsc /O2 /MT "%ROOT%Axolotl-Connect-Windows.cpp" "%RESOURCE_RES%" /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib gdi32.lib user32.lib /OUT:"%ROOT%AxoConnect.exe"
 if errorlevel 1 goto :failed
-copy /Y "%ROOT%Axolotl-Connect.exe" "%ROOT%Axolotl-Connect.exe" >nul
+copy /Y "%ROOT%AxoConnect.exe" "%ROOT%Axolotl-Connect.exe" >nul
 if errorlevel 1 goto :failed
 
 :check_output
-for %%F in ("%ROOT%Axolotl-build.exe" "%ROOT%Axolotl.exe" "%ROOT%Axolotl.exe" "%ROOT%UI-app.exe" "%ROOT%Console-app.exe" "%ROOT%Checker.exe" "%ROOT%Axolotl-interpreter.exe" "%ROOT%AXOLOTLVM.exe" "%ROOT%Axolotl-Connect.exe" "%ROOT%Axolotl-Connect.exe") do (
+for %%F in ("%ROOT%Axolotl-build.exe" "%ROOT%Axolotl.exe" "%ROOT%Axolotl.exe" "%ROOT%UI-app.exe" "%ROOT%Console-app.exe" "%ROOT%Checker.exe" "%ROOT%Axolotl-interpreter.exe" "%ROOT%AXOLOTLVM.exe" "%ROOT%AxoConnect.exe" "%ROOT%Axolotl-Connect.exe") do (
     if not exist "%%~F" (
         echo ERROR: The build did not produce %%~nxF.
         goto :failed
@@ -183,8 +183,8 @@ echo   %ROOT%UI-app.exe
 echo   %ROOT%Console-app.exe
 echo   %ROOT%Axolotl-interpreter.exe  (legacy source interpreter; no IDE assets)
 echo   %ROOT%AXOLOTLVM.exe  (portable bytecode compiler and VM)
-echo   %ROOT%Axolotl-Connect.exe  (Axolotl collaboration and live file sync)
-echo   %ROOT%Axolotl-Connect.exe  (legacy compatibility alias)
+echo   %ROOT%AxoConnect.exe  (Axolotl Connect - primary client)
+echo   %ROOT%Axolotl-Connect.exe  (legacy executable alias)
 echo   %ROOT%Axolotl.exe  (primary desktop editor)
 echo   %ROOT%Axolotl.exe  (legacy compatibility alias)
 echo.
