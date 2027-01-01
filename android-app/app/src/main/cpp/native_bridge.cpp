@@ -553,7 +553,7 @@ Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) 
         axolotlStudioRunWatchdogCondition.notify_all();
         return toJavaString(env, serializeState());
     }
-    const bool managedInteractiveRun =
+    const bool managedInteractiveRun = axolotlStudioDebugEnabled ||
         sourceText.find("add (controls)") != std::string::npos ||
         sourceText.find("add (game)") != std::string::npos ||
         sourceText.find("add (engine)") != std::string::npos ||
