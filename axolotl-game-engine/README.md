@@ -43,3 +43,9 @@ Backend-disabled builds return 0 for unavailable backend operations. They never 
 ## Integration boundary
 
 This initial native layer does not replace the interpreter's existing 2D physics or lightweight primitive 3D scene/editor. It provides a stable C ABI for the next host integration step. Axolotl source commands, Studio autocomplete, and the bytecode VM host-library dispatcher are not connected yet. The bytecode VM's actual language coverage and remaining host-library work are documented in ../Axolotl-VM.md; this native library does not claim that every interpreter library has migrated into bytecode.
+
+## Physics performance
+
+The dependency-free fallback backend uses a fixed-step update and a reusable sweep-and-prune broad phase. It sorts body AABBs by minimum X, stops pair scans once X intervals cannot overlap, and rejects Y/Z-separated pairs before narrow-phase response. The proxy buffer is reused between substeps, and the fallback body map reserves a small initial capacity so creating an engine does not eagerly allocate for the full body limit.
+
+Release builds use the compiler's optimized target-specific machine code. The physics loop keeps arithmetic inline so the compiler can schedule/vectorize it; handwritten assembly is not forced into each collision test because function-call overhead can outweigh a scalar instruction saving. Architecture-specific kernels should be added only when profiling identifies a stable hotspot and benchmarks show a win. The existing C runtime retains its separate architecture-specific integer assembly primitives with portable C fallbacks.
