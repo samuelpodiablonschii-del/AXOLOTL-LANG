@@ -2100,6 +2100,8 @@ public final class MainActivity extends Activity {
                     if (lastRunState.optInt("errors") == 0 && hasRenderedProgramUi(lastRunState)) {
                         showProgramPreviewDialog();
                     }
+                } catch (OutOfMemoryError error) {
+                    showRunSafetyFailure("Studio ran low on memory while displaying the result. The editor remains open; close unused previews or reduce the program output.", runGeneration);
                 } catch (RuntimeException error) {
                     showRunSafetyFailure("The runtime finished, but Studio could not safely display its result: " + error.getClass().getSimpleName(), runGeneration);
                 }
