@@ -2,6 +2,39 @@
 
 The shared C++ UI model now supports responsive grids, edge anchoring, hover state, and pressed state. Existing absolute-positioned scripts remain valid.
 
+## Reusable styles on blocks
+
+Define a style once, then create a block directly from it with `block style NAME`.
+The style name becomes the block's stable object name. Repeating the declaration
+updates the same block rather than creating duplicates.
+
+```axolotl
+add (ui)
+add (style)
+
+color green = #00FF00
+
+style playButton (
+    y = 5
+    x = 10
+    w = 80
+    h = 20
+    color green
+)
+
+block style playButton
+```
+
+A style-backed block inherits its position, dimensions, colour, label, opacity,
+shape-independent visual effects, and visibility settings. Use a normal
+`block name NAME ...` declaration when you need a custom object name or
+properties that are not part of a reusable style.
+
+For a static screen, declare the block once. Do not wrap it in an unconditional
+`while` loop: the interpreter must finish the source run before Studio can open
+the resulting UI preview. Use `every` for scheduled updates or `while` with a
+condition that eventually becomes false.
+
 ## Responsive grid
 
 Use a named block as the layout parent. Children declared with parent are arranged in a grid whose column count is selected from the available parent width.
