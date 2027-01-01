@@ -17,6 +17,8 @@ std::atomic<bool> androidStopRequested{
 std::atomic<std::uint64_t> axolotlStudioRunGeneration{0};
 std::atomic<bool> axolotlStudioRunActive{false};
 std::atomic<bool> axolotlStudioRunTimedOut{false};
+std::mutex axolotlStudioRunWatchdogMutex;
+std::condition_variable axolotlStudioRunWatchdogCondition;
 std::mutex androidInputMutex;
 namespace {
     std::string fromJavaString(JNIEnv* env, jstring value) {
@@ -558,14 +560,25 @@ Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) 
         sourceText.find("every ") != std::string::npos ||
         sourceText.find("at ") != std::string::npos;
     if (!managedInteractiveRun) {
-        std::thread([runGeneration] {
-            std::this_thread::sleep_for(std::chrono::seconds(60));
-            if (axolotlStudioRunActive.load() &&
-                axolotlStudioRunGeneration.load() == runGeneration) {
-                axolotlStudioRunTimedOut.store(true);
-                androidStopRequested.store(true);
-            }
-        }).detach();
+        try {
+            std::thread([runGeneration] {
+                std::unique_lock<std::mutex> lock(axolotlStudioRunWatchdogMutex);
+                const bool finished = axolotlStudioRunWatchdogCondition.wait_for(
+                    lock, std::chrono::seconds(60), [runGeneration] {
+                        return !axolotlStudioRunActive.load() ||
+                            axolotlStudioRunGeneration.load() != runGeneration;
+                    });
+                if (!finished && axolotlStudioRunActive.load() &&
+                    axolotlStudioRunGeneration.load() == runGeneration) {
+                    axolotlStudioRunTimedOut.store(true);
+                    androidStopRequested.store(true);
+                }
+            }).detach();
+        }
+        catch (...) {
+            // If the device cannot create a watchdog thread, keep the normal
+            // runtime alive rather than turning a safety feature into a crash.
+        }
     }
     const bool isolatedStudioMenu =
     sourceText.find("Axolotl Studio — redesigned workspace menu") != std::string::npos;
@@ -628,6 +641,7 @@ Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) 
         ++errorCount;
     }
     axolotlStudioRunActive.store(false);
+    axolotlStudioRunWatchdogCondition.notify_all();
     if (isolatedStudioMenu) currentSourcePath = previousSourcePath;
     try {
         return toJavaString(env, serializeState());
