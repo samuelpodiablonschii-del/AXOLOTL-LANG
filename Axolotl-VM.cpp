@@ -1115,8 +1115,24 @@ namespace axolotlvm{
                 Token library=take();
                 need(")");
                 const auto lib=lower(library.text);
+                static const std::unordered_set<std::string>knownLibraries={
+                    "all","ui","physics","art","collision","controls","style","audio","memory",
+                    "math","string","data","files","json","database","db","crypto","logging","log",
+                    "profiler","profile","web","engine","3d","manual","animation","network","ai",
+                    "git","github","batch","process","build","binary","regex","compression",
+                    "powershell","system","windows","linux","raspberry","accessibility","time",
+                    "convert","stats","units","android","easy","ads","purchase","monetization",
+                    "video","camera","speech","midi","microphone","bluetooth","gps","sensors","maps",
+                    "pdf","email","websocket","server","image","spreadsheet","markdown","fonts",
+                    "clipboard","notifications","archive","datetime","geometry","color","uuid","xml",
+                    "yaml","checksum","csv","validation","encoding","hashing","randomx","collections",
+                    "vector3","formatting","matrix","signal","textsearch","datecalc","unitsx","graph",
+                    "statisticsx","sortx","simulation","algebra","semver","toml","ini","unicode",
+                    "permutation","markup","jsonschema","protocol","csvtools","tree","easing","bezier",
+                    "angles","pathfind","probability","timeline","colorx","noise","stateflow","vector2"
+                };
                 if(lib=="memory")memoryEnabled=true;
-                else if(lib!="math"&&lib!="string"&&lib!="data")fail("library '"+library.text+"' is not supported by AXOLOTLVM yet");
+                else if(!knownLibraries.count(lib))fail("unknown library '"+library.text+"'");
                 endLine();
                 return;
             }
