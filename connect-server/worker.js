@@ -256,7 +256,7 @@ export class TrgConnectRoom{
   const users=await this.ctx.storage.get("users")||{},user=users[username.toLowerCase()];
   if(!user||accountBanned(user))return json({error:"Account unavailable."},403);
   const seconds=Math.max(0,Math.min(60,Math.floor(Number(d.seconds)||0)));
-  const characters=Math.max(0,Math.min(100000,Math.floor(Number(d.characters)||0)));
+  const characters=Math.max(0,Math.min(5000,Math.floor(Number(d.characters)||0)));
   const lines=Math.max(0,Math.min(10000,Math.floor(Number(d.lines)||0)));
   if(!seconds&&!characters&&!lines)return json({recorded:true});
   const now=new Date(),month=now.toISOString().slice(0,7);
