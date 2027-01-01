@@ -1745,7 +1745,36 @@ public final class MainActivity extends Activity {
         outputHeader.setTextSize(11);
         outputHeader.setGravity(Gravity.CENTER_VERTICAL);
         outputHeader.setBackgroundColor(Color.rgb(25, 18, 39));
-        outputScreen.addView(outputHeader, new LinearLayout.LayoutParams(-1, dp(36)));
+        LinearLayout outputToolbar = new LinearLayout(this);
+        outputToolbar.setOrientation(LinearLayout.HORIZONTAL);
+        outputToolbar.setGravity(Gravity.CENTER_VERTICAL);
+        outputToolbar.setBackgroundColor(Color.rgb(25, 18, 39));
+        outputHeader.setLayoutParams(new LinearLayout.LayoutParams(0, dp(36), 1f));
+        outputToolbar.addView(outputHeader);
+        TextView copyErrorsButton = new TextView(this);
+        copyErrorsButton.setText("COPY ERRORS");
+        copyErrorsButton.setTextColor(Color.rgb(255, 190, 190));
+        copyErrorsButton.setTextSize(10);
+        copyErrorsButton.setTypeface(fixedUiFontBold);
+        copyErrorsButton.setGravity(Gravity.CENTER);
+        copyErrorsButton.setPadding(dp(9), 0, dp(9), 0);
+        copyErrorsButton.setBackgroundColor(Color.rgb(57, 31, 48));
+        copyErrorsButton.setOnClickListener(v -> copyTerminalOutput(true));
+        outputToolbar.addView(copyErrorsButton, new LinearLayout.LayoutParams(-2, dp(30)));
+        TextView copyOutputButton = new TextView(this);
+        copyOutputButton.setText("COPY OUTPUT");
+        copyOutputButton.setTextColor(Color.rgb(222, 208, 255));
+        copyOutputButton.setTextSize(10);
+        copyOutputButton.setTypeface(fixedUiFontBold);
+        copyOutputButton.setGravity(Gravity.CENTER);
+        copyOutputButton.setPadding(dp(9), 0, dp(9), 0);
+        copyOutputButton.setBackgroundColor(Color.rgb(48, 37, 65));
+        copyOutputButton.setOnClickListener(v -> copyTerminalOutput(false));
+        LinearLayout.LayoutParams copyOutputParams = new LinearLayout.LayoutParams(-2, dp(30));
+        copyOutputParams.leftMargin = dp(6);
+        copyOutputParams.rightMargin = dp(6);
+        outputToolbar.addView(copyOutputButton, copyOutputParams);
+        outputScreen.addView(outputToolbar, new LinearLayout.LayoutParams(-1, dp(36)));
 
         runtimeOutputScroll = new ScrollView(this);
         runtimeOutputScroll.setFillViewport(true);
@@ -1951,6 +1980,38 @@ public final class MainActivity extends Activity {
                     status.setText("Recovered previous code  |  " + currentDocumentName);
                     showCodeScreen();
                 }).show();
+    }
+
+    private String extractErrorOutput(String text) {
+        StringBuilder errors = new StringBuilder();
+        if (text == null || text.isEmpty()) return "";
+        for (String line : text.split("\\R", -1)) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("ERROR") || trimmed.startsWith("AXOLOTLVM error:")
+                    || trimmed.startsWith("Interpreter response error:")) {
+                if (errors.length() > 0) errors.append("\\n");
+                errors.append(line);
+            }
+        }
+        return errors.toString();
+    }
+
+    private void copyTerminalOutput(boolean errorsOnly) {
+        String value = output == null ? "" : output.getText().toString();
+        if (errorsOnly) value = extractErrorOutput(value);
+        if (value == null || value.trim().isEmpty()) {
+            Toast.makeText(this, errorsOnly ? "No error output to copy" : "No output to copy",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard == null) {
+            Toast.makeText(this, "Clipboard is unavailable", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        clipboard.setPrimaryClip(ClipData.newPlainText(errorsOnly ? "Axolotl errors" : "Axolotl output", value));
+        Toast.makeText(this, errorsOnly ? "Error output copied" : "Program output copied",
+                Toast.LENGTH_SHORT).show();
     }
 
     private void runSource() {
@@ -7074,11 +7135,8 @@ public final class MainActivity extends Activity {
                 runtimeOutputScroll.setLayoutParams(outputParams);
                 runtimeOutputScroll.post(() -> runtimeOutputScroll.fullScroll(View.FOCUS_DOWN));
             }
-            lastRunError = "";
+            lastRunError = extractErrorOutput(programOutput);
             if (state.optInt("errors") > 0) {
-                String[] lines = state.optString("output").split("\\R");
-                lastRunError = "";
-                for (String line : lines) if (line.startsWith("ERROR")) { lastRunError = line; break; }
                 status.setText("Error: " + state.optInt("errors") + " issue(s)");
             } else if (!showingOutput) {
                 status.setText("Ready  |  Axolotl C++ interpreter");
@@ -7113,13 +7171,7 @@ public final class MainActivity extends Activity {
                 target.invalidate();
             }
             if (state.optInt("errors") > 0) {
-                String[] lines = state.optString("output").split("\\R");
-                for (String line : lines) {
-                    if (line.startsWith("ERROR")) {
-                        lastRunError = line;
-                        break;
-                    }
-                }
+                lastRunError = extractErrorOutput(state.optString("output"));
             }
         } catch (JSONException exception) {
             android.util.Log.e("AxolotlStudio", "Could not apply scheduled frame state", exception);
