@@ -3256,7 +3256,7 @@ public final class MainActivity extends Activity {
         WebView web = new WebView(this);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(false);
+        settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -3359,7 +3359,7 @@ public final class MainActivity extends Activity {
             admin = identity.optBoolean("admin", admin);
         } catch (Exception ignored) {}
         getPreferences(MODE_PRIVATE).edit().putString("axolotl_connect_token", token)
-            .putString("axolotl_connect_username", username).putString("axolotl_connect_account_id", result.optString("accountId","")).putBoolean("axolotl_connect_is_admin", admin).putBoolean("axolotl_connect_identity_checked", true).putInt("axolotl_connect_admin_ui_version", 3).apply();
+            .putString("axolotl_connect_username", username).putString("axolotl_connect_account_id", result.optString("accountId","")).putBoolean("axolotl_connect_is_admin", admin).putBoolean("axolotl_connect_identity_checked", true).putInt("axolotl_connect_admin_ui_version", 3).commit();
         final boolean finalAdmin = admin;
         runOnUiThread(() -> {
             status.setText("AxoConnect · Signed in as " + username);
