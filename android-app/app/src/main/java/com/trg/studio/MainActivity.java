@@ -615,9 +615,9 @@ public final class MainActivity extends Activity {
     private String axolotlConnectLastSyncedText = "";
     private String axolotlConnectInFlightOperationId = "";
     private String axolotlConnectInFlightText = "";
-    private String axolotlConnectConflictRemoteText = "";
-    private long axolotlConnectConflictRevision = 0L;
-    private boolean axolotlConnectSyncConflict = false;
+    private String axolotlConnectRebaseRemoteText = "";
+    private long axolotlConnectRebaseRevision = 0L;
+    private boolean axolotlConnectSyncRebasePending = false;
     private int axolotlConnectReconnectAttempts = 0;
     private Runnable axolotlConnectProjectPollRunnable;
     private android.widget.PopupWindow completionPopup;
@@ -1934,9 +1934,7 @@ public final class MainActivity extends Activity {
         roomInfoBg.setStroke(dp(1), Color.rgb(105, 75, 145));
         axolotlConnectRoomInfoView.setBackground(roomInfoBg);
         axolotlConnectRoomInfoView.setVisibility(View.GONE);
-        FrameLayout.LayoutParams roomInfoParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-        roomInfoParams.setMargins(0, dp(8), dp(8), 0);
-        editorSurface.addView(axolotlConnectRoomInfoView, roomInfoParams);
+        editorScreen.addView(axolotlConnectRoomInfoView, 2, new LinearLayout.LayoutParams(-1, dp(42)));
         root.addView(editorSurface, new LinearLayout.LayoutParams(-1, 0, 1));
         loadEditorBackground();
 
@@ -4128,8 +4126,8 @@ public final class MainActivity extends Activity {
         } catch (Exception e) { android.util.Log.w("AxolotlConnect", "Could not queue document update", e); }
     }
 
-    private void axolotlConnectShowConflict(String remoteText, long remoteRevision) {
-        // Collaboration conflicts are handled silently: never interrupt typing with a modal.
+    private void axolotlConnectRebaseLocalText(String remoteText, long remoteRevision) {
+        // Rebase stale room revisions silently; never interrupt typing with a modal.
         // Keep the editor's local text intact and advance the base revision to the room copy.
         axolotlConnectConflictRemoteText = remoteText == null ? "" : remoteText;
         axolotlConnectConflictRevision = Math.max(axolotlConnectConflictRevision, Math.max(0L, remoteRevision));
@@ -4138,7 +4136,7 @@ public final class MainActivity extends Activity {
         axolotlConnectInFlightOperationId = "";
         axolotlConnectInFlightText = "";
         axolotlConnectSyncConflict = false;
-        status.setText("AxoConnect · Room changed elsewhere; your local text is preserved");
+        status.setText("AxoConnect · Room updated; local text preserved");
     }
 
     private void scheduleAxolotlConnectSync() {
