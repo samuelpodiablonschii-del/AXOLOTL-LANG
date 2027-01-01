@@ -4269,7 +4269,7 @@ public final class MainActivity extends Activity {
                     axolotlConnectInFlightText = "";
                     if (editor != null && !editor.getText().toString().equals(axolotlConnectLastSyncedText)) scheduleAxolotlConnectSync();
                 }
-            } else if ("stale_revision".equals(type)) {
+            } else if ("conflict".equals(type)) {
                 JSONObject payload = packet.optJSONObject("payload");
                 if (payload != null && currentDocumentName.equals(payload.optString("path")))
                     axolotlConnectRebaseLocalText(payload.optString("content", ""), payload.optLong("revision", 0L));
