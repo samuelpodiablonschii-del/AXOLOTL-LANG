@@ -64,7 +64,9 @@ namespace {
         return result.str();
     }
     std::string serializeState() {
-        std::lock_guard<std::mutex> joystickStateLock(androidInputMutex);
+        // Serialization reads interpreter/UI state, not androidMobileInputs.
+        // Do not hold the touch-input mutex while building a potentially large
+        // JSON snapshot; that needlessly stalls input delivery on slower phones.
         std::ostringstream result;
         result << std::setprecision(15);
         result << "{\"output\":" << jsonString(androidOutput)
