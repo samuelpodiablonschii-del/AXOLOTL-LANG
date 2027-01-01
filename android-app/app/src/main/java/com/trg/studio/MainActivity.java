@@ -4111,7 +4111,10 @@ public final class MainActivity extends Activity {
 
     private void axolotlConnectShowConflict(String remoteText, long remoteRevision) {
         axolotlConnectConflictRemoteText = remoteText == null ? "" : remoteText;
-        axolotlConnectConflictRevision = Math.max(0L, remoteRevision);
+        axolotlConnectConflictRevision = Math.max(axolotlConnectConflictRevision, Math.max(0L, remoteRevision));
+        // WebSocket edits and the periodic project poll can report the same conflict.
+        // Keep the newest room copy, but never stack another dialog while one is pending.
+        if (axolotlConnectSyncConflict) return;
         axolotlConnectSyncConflict = true;
         axolotlConnectInFlightOperationId = "";
         axolotlConnectInFlightText = "";
@@ -5125,7 +5128,7 @@ public final class MainActivity extends Activity {
                                 String serverText = current.optString("content", "");
                                 long serverRevision = Math.max(0L, current.optLong("revision", 0L));
                                 String localText = editor.getText().toString();
-                                if (!localText.equals(axolotlConnectLastSyncedText) && !serverText.equals(axolotlConnectLastSyncedText) && !localText.equals(serverText)) {
+                                if (!axolotlConnectSyncConflict && !localText.equals(axolotlConnectLastSyncedText) && !serverText.equals(axolotlConnectLastSyncedText) && !localText.equals(serverText)) {
                                     axolotlConnectShowConflict(serverText, serverRevision);
                                 } else if (localText.equals(axolotlConnectLastSyncedText) && !localText.equals(serverText)) {
                                     axolotlConnectDocumentRevision = serverRevision;
