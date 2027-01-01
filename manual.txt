@@ -1,9 +1,9 @@
-# TRG LANGUAGE DICTIONARY
+# AXOLOTL LANGUAGE MANUAL
 Complete language and library reference
-Generated from the current TRG interpreter documentation and its editor vocabulary.
+Generated from the current Axolotl interpreter documentation and its editor vocabulary.
 Canonical easy-library spelling: add (easy). The drag clause uses "where", not "were".
 
-AXOLOTL CONNECT — LIVE COLLABORATION RELIABILITY
+AXOLOTL CONNECT (AXOCONNECT) — LIVE COLLABORATION RELIABILITY
 ================================================
 
 Axolotl Connect synchronizes a shared project through authenticated WebSocket
