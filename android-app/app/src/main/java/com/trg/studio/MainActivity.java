@@ -3260,7 +3260,11 @@ public final class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        web.addJavascriptInterface(new AxolotlConnectWebBridge(dialog), "Axolotl");
+        AxolotlConnectWebBridge bridge = new AxolotlConnectWebBridge(dialog);
+        // The hosted Axolotl Connect page calls window.TRG for native session storage.
+        // Keep Axolotl as a compatibility alias for older app-side integrations.
+        web.addJavascriptInterface(bridge, "TRG");
+        web.addJavascriptInterface(bridge, "Axolotl");
         web.setWebViewClient(new android.webkit.WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 android.net.Uri uri = android.net.Uri.parse(url);
@@ -3269,7 +3273,7 @@ public final class MainActivity extends Activity {
         });
         web.loadUrl(AxolotlConnectClient.BASE + "/app");
         dialog.setContentView(web);
-        dialog.setOnDismissListener(d -> { if (axolotlConnectWebDialog == dialog) axolotlConnectWebDialog = null; web.stopLoading(); web.removeJavascriptInterface("Axolotl"); web.destroy(); });
+        dialog.setOnDismissListener(d -> { if (axolotlConnectWebDialog == dialog) axolotlConnectWebDialog = null; web.stopLoading(); web.removeJavascriptInterface("TRG"); web.removeJavascriptInterface("Axolotl"); web.destroy(); });
         axolotlConnectWebDialog = dialog; dialog.show();
         if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1, -1);
     }
@@ -3280,11 +3284,11 @@ public final class MainActivity extends Activity {
         @android.webkit.JavascriptInterface public String getUsername() { return getPreferences(MODE_PRIVATE).getString("axolotl_connect_username", ""); }
         @android.webkit.JavascriptInterface public void saveSession(String token, String username, String accountId, boolean admin) {
             if (token == null || token.isEmpty()) return;
-            getPreferences(MODE_PRIVATE).edit().putString("axolotl_connect_token", token).putString("axolotl_connect_username", username == null ? "User" : username).putString("axolotl_connect_account_id", accountId == null ? "" : accountId).putBoolean("axolotl_connect_is_admin", admin).putBoolean("axolotl_connect_identity_checked", true).apply();
+            getPreferences(MODE_PRIVATE).edit().putString("axolotl_connect_token", token).putString("axolotl_connect_username", username == null ? "User" : username).putString("axolotl_connect_account_id", accountId == null ? "" : accountId).putBoolean("axolotl_connect_is_admin", admin).putBoolean("axolotl_connect_identity_checked", true).commit();
             runOnUiThread(() -> { status.setText("AxoConnect · Signed in as " + (username == null ? "User" : username)); axolotlConnectCheckInvitations(); });
         }
         @android.webkit.JavascriptInterface public void logout() {
-            getPreferences(MODE_PRIVATE).edit().remove("axolotl_connect_token").remove("axolotl_connect_username").remove("axolotl_connect_account_id").remove("axolotl_connect_is_admin").remove("axolotl_connect_identity_checked").apply();
+            getPreferences(MODE_PRIVATE).edit().remove("axolotl_connect_token").remove("axolotl_connect_username").remove("axolotl_connect_account_id").remove("axolotl_connect_is_admin").remove("axolotl_connect_identity_checked").commit();
         }
         @android.webkit.JavascriptInterface public void joinRoom(String id, String password) {
             runOnUiThread(() -> { dialog.dismiss(); axolotlConnectJoin(id, password == null ? "" : password); });
