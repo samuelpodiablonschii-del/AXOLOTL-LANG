@@ -4665,6 +4665,7 @@ public final class MainActivity extends Activity {
                             final String friend=friends.optString(i);
                             content.addView(axolotlConnectUiButton("PROFILE  ·  "+friend,()->axolotlConnectViewPublicProfile(friend)));
                             content.addView(axolotlConnectUiButton("MANAGE ACCESS  ·  "+friend,()->axolotlConnectUsernameAction("Manage access for "+friend,"manage")));
+                            content.addView(axolotlConnectUiButton("UNFRIEND  ·  "+friend,()->axolotlConnectConfirmUnfriend(friend,screen)));
                         }
                     }
                     TextView requestsHeader = new TextView(this);
@@ -4694,6 +4695,28 @@ public final class MainActivity extends Activity {
                 });
             } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show()); }
         }).start();
+    }
+
+    private void axolotlConnectConfirmUnfriend(String friend, Dialog screen) {
+        new AlertDialog.Builder(this)
+            .setTitle("UNFRIEND " + friend + "?")
+            .setMessage("This removes the friendship for both accounts. It does not block the user or delete existing messages.")
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("UNFRIEND", (dialog, which) -> new Thread(() -> {
+                try {
+                    JSONObject payload = new JSONObject();
+                    payload.put("username", friend);
+                    AxolotlConnectClient.request("POST", "/api/friends/remove", payload, axolotlConnectToken());
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, friend + " removed from friends.", Toast.LENGTH_SHORT).show();
+                        screen.dismiss();
+                        axolotlConnectShowFriends();
+                    });
+                } catch (Exception e) {
+                    runOnUiThread(() -> Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show());
+                }
+            }, "axolotl-connect-unfriend").start())
+            .show();
     }
 
     private void axolotlConnectUsernameAction(String title, String action) {
