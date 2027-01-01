@@ -70,6 +70,8 @@ jobs:
         run: |
           cl.exe /nologo /std:c++17 /EHsc /O2 /MT /DUNICODE /D_UNICODE Axolotl-Connect-Windows.cpp axolotl-resource.res /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib shell32.lib user32.lib gdi32.lib /OUT:AxoConnect.exe
           if errorlevel 1 exit /b 1
+          copy /Y AxoConnect.exe Axolotl-Connect.exe
+          if errorlevel 1 exit /b 1
 
       - name: Build Axolotl installer
         shell: cmd
@@ -115,7 +117,7 @@ jobs:
       - name: Smoke-test AxoConnect startup and shutdown
         shell: pwsh
         run: |
-          $process = Start-Process -FilePath ".\Axolotl-Connect.exe" -PassThru
+          $process = Start-Process -FilePath ".\AxoConnect.exe" -PassThru
           try {
             if (!$process.WaitForInputIdle(10000)) { throw "Axolotl Connect did not become ready within 10 seconds." }
             Start-Sleep -Milliseconds 500
