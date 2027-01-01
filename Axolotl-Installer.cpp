@@ -271,9 +271,9 @@ namespace {
             writeEmbeddedFile(uiAppResourceId, uiAppPath, L"UI-app.exe");
             writeEmbeddedFile(consoleAppResourceId, consoleAppPath, L"Console-app.exe");
             writeEmbeddedFile(checkerResourceId, checkerPath, L"Checker.exe");
-            writeEmbeddedFile(connectResourceId, connectPath, L"Axolotl-Connect.exe");
+            writeEmbeddedFile(connectResourceId, connectPath, L"AxoConnect.exe");
             std::filesystem::copy_file(connectPath, installDirectory / L"Axolotl-Connect.exe", std::filesystem::copy_options::overwrite_existing, error);
-            if (error) throw std::runtime_error("Could not create the Axolotl Connect executable alias.");
+            if (error) throw std::runtime_error("Could not create the legacy Axolotl-Connect.exe compatibility alias.");
             writeEmbeddedFile(rulesResourceId, installDirectory / L"checker.txt", L"checker.txt");
             std::error_code legacyRuntimeError;
             std::filesystem::remove(installDirectory / L"Runtime.exe", legacyRuntimeError);
@@ -460,7 +460,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     uiAppPath = installDirectory / L"UI-app.exe";
     consoleAppPath = installDirectory / L"Console-app.exe";
     checkerPath = installDirectory / L"Checker.exe";
-    connectPath = installDirectory / L"Axolotl-Connect.exe";
+    connectPath = installDirectory / L"AxoConnect.exe";
     try {
         shortcutPath = desktopShortcutPath(desktop);
         examplePath = desktopExamplePath(desktop);
