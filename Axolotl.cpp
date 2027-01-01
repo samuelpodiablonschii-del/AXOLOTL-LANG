@@ -34540,6 +34540,10 @@ void executeProgram(const std::vector<std::string>&program){
     physicsBodies.clear();
     physicsConstraints.clear();
     collisionWatches.clear();
+    // Object instances are scoped to one program run. Reuse stable _1, _2, ... names on rerun.
+    objectDefinitions.clear();
+    objectSpawnCounters.clear();
+    spawnedObjectCreationOrder.clear();
     webPageHtml.clear();
     Flow flow;
     errorCount=0;
