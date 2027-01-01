@@ -1199,7 +1199,7 @@ COMMAND REFERENCE
   standard deviation (divide by N, not N-1).
 - data filter DATASET COLUMN OP VALUE RESULT
   Creates a separate dataset containing rows that match OP and VALUE.
-  Supported operators: ==, !=, >, >=, <, <=, and contains.
+  Supported data-filter operators: = (equality; == is also accepted as a compatibility alias), !=, >, >=, <, <=, and contains. This command-specific alias does not change TRG expression syntax: ordinary conditions and expressions use = for equality, and do not use ==.
 - data sort DATASET COLUMN ascending|descending
   Sorts the named dataset in place. If the compared values are numeric, they
   are sorted numerically; otherwise they are sorted as text.
@@ -1489,6 +1489,12 @@ The command dictionary is a discovery index, not a guarantee of availability.
 
 25. SOURCE AND MANUAL MAINTENANCE
 manual.txt contains this guide followed by an embedded snapshot of TRG.cpp.
+The embedded C++ source is implementation reference material, not Axolotl
+language syntax. C++ operators such as ==, &&, and || may appear inside that
+snapshot; they must never be presented as operators users can write in .trg
+programs. In TRG expressions, use = for equality and the word operators and,
+or, and not for logic. The data filter command has its own documented operator
+argument; its accepted == compatibility alias is specific to that command.
 When TRG.cpp changes, refresh the embedded source from the exact same commit.
 Do not edit the embedded snapshot independently. Keep syntax examples aligned
 with actual interpreter validation and update the command index when handlers
