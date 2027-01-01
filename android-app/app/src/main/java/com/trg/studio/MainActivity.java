@@ -6608,7 +6608,7 @@ public final class MainActivity extends Activity {
                     while (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING
                             && (((long) track.getPlaybackHeadPosition()) & 0xffffffffL) < targetFrames
                             && android.os.SystemClock.elapsedRealtime() < deadline) {
-                        try { Thread.sleep(4L); }
+                        try { Thread.sleep(10L); }
                         catch (InterruptedException interrupted) {
                             Thread.currentThread().interrupt();
                             break;
