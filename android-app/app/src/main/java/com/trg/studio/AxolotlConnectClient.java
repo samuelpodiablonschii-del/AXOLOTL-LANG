@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 import okhttp3.*;
 
 final class AxolotlConnectClient {
+    // Legacy deployed relay hostname retained to preserve existing rooms and Durable Object storage.
     static final String BASE = "https://trg-connect-relay.trgconnectstudio.workers.dev";
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
