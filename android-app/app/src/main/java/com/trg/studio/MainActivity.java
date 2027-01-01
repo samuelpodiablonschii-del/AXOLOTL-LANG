@@ -1927,14 +1927,15 @@ public final class MainActivity extends Activity {
         axolotlConnectRoomInfoView.setTypeface(fixedUiFontBold);
         axolotlConnectRoomInfoView.setPadding(dp(10), dp(7), dp(10), dp(7));
         axolotlConnectRoomInfoView.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        axolotlConnectRoomInfoView.setMaxWidth(dp(190));
+        axolotlConnectRoomInfoView.setMaxLines(3);
+        axolotlConnectRoomInfoView.setEllipsize(android.text.TextUtils.TruncateAt.END);
         android.graphics.drawable.GradientDrawable roomInfoBg = new android.graphics.drawable.GradientDrawable();
         roomInfoBg.setColor(Color.argb(225, 28, 20, 43));
         roomInfoBg.setCornerRadius(dp(9));
         roomInfoBg.setStroke(dp(1), Color.rgb(105, 75, 145));
         axolotlConnectRoomInfoView.setBackground(roomInfoBg);
         axolotlConnectRoomInfoView.setVisibility(View.GONE);
-        editorScreen.addView(axolotlConnectRoomInfoView, 2, new LinearLayout.LayoutParams(-1, dp(42)));
+        editorScreen.addView(axolotlConnectRoomInfoView, 2, new LinearLayout.LayoutParams(-1, -2));
         root.addView(editorSurface, new LinearLayout.LayoutParams(-1, 0, 1));
         loadEditorBackground();
 
