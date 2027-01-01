@@ -1989,7 +1989,7 @@ public final class MainActivity extends Activity {
             String trimmed = line.trim();
             if (trimmed.startsWith("ERROR") || trimmed.startsWith("AXOLOTLVM error:")
                     || trimmed.startsWith("Interpreter response error:")) {
-                if (errors.length() > 0) errors.append("\\n");
+                if (errors.length() > 0) errors.append("\n");
                 errors.append(line);
             }
         }
