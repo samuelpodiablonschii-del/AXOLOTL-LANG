@@ -4374,8 +4374,8 @@ public final class MainActivity extends Activity {
         String current = editor == null ? "" : editor.getText().toString();
         int characters = current.codePointCount(0, current.length());
         StringBuilder label = new StringBuilder("IN ROOM · ").append(names.size());
-        for (String name : names) label.append("\\n").append(name);
-        label.append("\\n\\n").append(String.format(Locale.US, "%,d", characters)).append(" CHARACTERS IN CODE");
+        for (String name : names) label.append("\n").append(name);
+        label.append("\n\n").append(String.format(Locale.US, "%,d", characters)).append(" CHARACTERS IN CODE");
         axolotlConnectRoomInfoView.setText(label.toString());
         axolotlConnectRoomInfoView.setVisibility(View.VISIBLE);
     }
