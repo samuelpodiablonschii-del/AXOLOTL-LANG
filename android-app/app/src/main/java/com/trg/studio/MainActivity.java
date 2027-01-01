@@ -574,6 +574,8 @@ public final class MainActivity extends Activity {
     private long codingStatsPendingLines = 0L;
     private long codingStatsPendingSeconds = 0L;
     private long lastCodingEditElapsed = 0L;
+    private long lastCodingStatsTickElapsed = 0L;
+    private long codingStatsForegroundRemainderMs = 0L;
     private boolean codingStatsLoaded = false;
     private boolean codingStatsFlushInFlight = false;
     private final Runnable codingStatsFlushDebounce = this::flushCodingStats;
@@ -581,15 +583,8 @@ public final class MainActivity extends Activity {
     private final Runnable codingStatsTicker = new Runnable() {
         @Override public void run() {
             if (!studioActivityResumed || isFinishing() || isDestroyed()) return;
-            if (editor != null && editor.getVisibility() == View.VISIBLE && lastCodingEditElapsed > 0L
-                    && SystemClock.elapsedRealtime() - lastCodingEditElapsed <= 60000L) {
-                ensureCodingStatsLoaded();
-                synchronized (codingStatsLock) {
-                    codingStatsPendingSeconds += 10L;
-                    persistCodingStatsPendingLocked();
-                }
-                flushCodingStats();
-            }
+            recordCodingStatsForegroundTime();
+            flushCodingStats();
             codingStatsHandler.postDelayed(this, 10000L);
         }
     };
@@ -1579,6 +1574,28 @@ public final class MainActivity extends Activity {
                 .commit();
     }
 
+    // Count time only while Studio is foregrounded, regardless of editor visibility or typing.
+    private void recordCodingStatsForegroundTime() {
+        if (!studioActivityResumed) return;
+        long now = SystemClock.elapsedRealtime();
+        if (lastCodingStatsTickElapsed <= 0L) {
+            lastCodingStatsTickElapsed = now;
+            return;
+        }
+        long elapsed = Math.max(0L, now - lastCodingStatsTickElapsed);
+        lastCodingStatsTickElapsed = now;
+        // Bound delayed callbacks so a stalled main thread cannot create inflated activity time.
+        codingStatsForegroundRemainderMs += Math.min(elapsed, 30000L);
+        long seconds = codingStatsForegroundRemainderMs / 1000L;
+        codingStatsForegroundRemainderMs %= 1000L;
+        if (seconds <= 0L) return;
+        ensureCodingStatsLoaded();
+        synchronized (codingStatsLock) {
+            codingStatsPendingSeconds += seconds;
+            persistCodingStatsPendingLocked();
+        }
+    }
+
     private void recordCodingEdit(CharSequence value, int start, int insertedCount) {
         if (insertedCount <= 0 || value == null) return;
         int end = Math.min(value.length(), start + insertedCount);
@@ -1643,6 +1660,7 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         studioActivityResumed = true;
+        lastCodingStatsTickElapsed = SystemClock.elapsedRealtime();
         codingStatsHandler.removeCallbacks(codingStatsTicker);
         codingStatsHandler.postDelayed(codingStatsTicker, 10000L);
         codingStatsHandler.removeCallbacks(codingStatsFlushDebounce);
@@ -1658,7 +1676,9 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        recordCodingStatsForegroundTime();
         studioActivityResumed = false;
+        lastCodingStatsTickElapsed = 0L;
         codingStatsHandler.removeCallbacks(codingStatsTicker);
         codingStatsHandler.removeCallbacks(codingStatsFlushDebounce);
         flushCodingStats();
@@ -3366,6 +3386,8 @@ public final class MainActivity extends Activity {
         } catch (Exception ignored) {}
         getPreferences(MODE_PRIVATE).edit().putString("axolotl_connect_token", token)
             .putString("axolotl_connect_username", username).putString("axolotl_connect_account_id", result.optString("accountId","")).putBoolean("axolotl_connect_is_admin", admin).putBoolean("axolotl_connect_identity_checked", true).putInt("axolotl_connect_admin_ui_version", 3).commit();
+        // Flush activity collected before sign-in as soon as the account token is available.
+        flushCodingStats();
         final boolean finalAdmin = admin;
         runOnUiThread(() -> {
             status.setText("AxoConnect · Signed in as " + username);
@@ -3500,7 +3522,7 @@ public final class MainActivity extends Activity {
                     long totalCharacters = allTimeStats == null ? 0L : allTimeStats.optLong("characters",0L);
                     long totalLines = allTimeStats == null ? 0L : allTimeStats.optLong("lines",0L);
                     TextView codingStatsView = new TextView(this);
-                    codingStatsView.setText("CODING THIS MONTH\nTime coded: "+formatCodingDuration(monthSeconds)+"\nCharacters written: "+String.format(Locale.US,"%,d",monthCharacters)+"\nLines written: "+String.format(Locale.US,"%,d",monthLines)+"\n\nALL-TIME TOTALS\nTime coded: "+formatCodingDuration(totalSeconds)+"\nCharacters written: "+String.format(Locale.US,"%,d",totalCharacters)+"\nLines written: "+String.format(Locale.US,"%,d",totalLines));
+                    codingStatsView.setText("APP ACTIVITY THIS MONTH\nApp time: "+formatCodingDuration(monthSeconds)+"\nCharacters written: "+String.format(Locale.US,"%,d",monthCharacters)+"\nLines written: "+String.format(Locale.US,"%,d",monthLines)+"\n\nALL-TIME TOTALS\nApp time: "+formatCodingDuration(totalSeconds)+"\nCharacters written: "+String.format(Locale.US,"%,d",totalCharacters)+"\nLines written: "+String.format(Locale.US,"%,d",totalLines));
                     codingStatsView.setTextColor(Color.rgb(225,213,244)); codingStatsView.setTextSize(13); codingStatsView.setPadding(dp(12),dp(12),dp(12),dp(12));
                     codingStatsView.setBackgroundColor(Color.rgb(35,25,51)); page.addView(codingStatsView,new LinearLayout.LayoutParams(-1,dp(160)));
                     page.addView(axolotlConnectUiButton("ALL-TIME LEADERBOARD",this::axolotlConnectShowLeaderboard));
@@ -3554,7 +3576,7 @@ public final class MainActivity extends Activity {
                     LinearLayout page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL);
                     page.setPadding(dp(18),dp(20),dp(18),dp(16)); page.setBackgroundColor(Color.rgb(15,11,26));
                     TextView title = new TextView(this); title.setText("ALL-TIME CODING LEADERBOARD"); title.setTextColor(Color.WHITE); title.setTextSize(20); title.setTypeface(fixedUiFontBold); page.addView(title);
-                    appendCodingLeaderboard(page,"TIME CODED",time,"seconds");
+                    appendCodingLeaderboard(page,"APP TIME",time,"seconds");
                     appendCodingLeaderboard(page,"CHARACTERS WRITTEN",characters,"characters");
                     appendCodingLeaderboard(page,"LINES WRITTEN",lines,"lines");
                     page.addView(axolotlConnectUiButton("CLOSE",screen::dismiss));
