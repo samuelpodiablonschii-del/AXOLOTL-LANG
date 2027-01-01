@@ -239,7 +239,6 @@ export class TrgConnectRoom{
   if(!currentUser||currentUser.role!=="admin")return json({error:"Administrator access required."},403);
   const oldKey=String(d.username||"").trim().toLowerCase(),newUsername=String(d.newUsername||"").normalize("NFKC").trim(),newKey=newUsername.toLowerCase(),users=await this.ctx.storage.get("users")||{},victim=users[oldKey];
   if(!victim)return json({error:"Account not found."},404);
-  if(oldKey==="samuel")return json({error:"The primary administrator username is protected."},403);
   if(!/^[A-Za-z0-9_]{3,20}$/.test(newUsername))return json({error:"New username must be 3–20 letters, numbers or underscores."},400);
   if(Object.keys(users).some(key=>key!==oldKey&&key.normalize("NFKC").toLowerCase()===newKey))return json({error:"That username is already taken."},409);
   const oldName=victim.username;victim.username=newUsername;delete users[oldKey];users[newKey]=victim;await this.ctx.storage.put("users",users);
