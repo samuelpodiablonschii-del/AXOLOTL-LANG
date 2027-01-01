@@ -68,7 +68,7 @@ jobs:
       - name: Build Axolotl Connect
         shell: cmd
         run: |
-          cl.exe /nologo /std:c++17 /EHsc /O2 /MT /DUNICODE /D_UNICODE Axolotl-Connect-Windows.cpp axolotl-resource.res /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib shell32.lib user32.lib gdi32.lib /OUT:Axolotl-Connect.exe
+          cl.exe /nologo /std:c++17 /EHsc /O2 /MT /DUNICODE /D_UNICODE Axolotl-Connect-Windows.cpp axolotl-resource.res /link /SUBSYSTEM:WINDOWS winhttp.lib comctl32.lib comdlg32.lib shell32.lib user32.lib gdi32.lib /OUT:AxoConnect.exe
           if errorlevel 1 exit /b 1
 
       - name: Build Axolotl installer
@@ -82,7 +82,7 @@ jobs:
       - name: Verify generated executables
         shell: pwsh
         run: |
-          foreach ($file in @("Axolotl-build.exe", "Axolotl.exe", "UI-app.exe", "Console-app.exe", "Checker.exe", "Axolotl-Connect.exe", "Axolotl-Installer.exe")) {
+          foreach ($file in @("Axolotl-build.exe", "Axolotl.exe", "UI-app.exe", "Console-app.exe", "Checker.exe", "AxoConnect.exe", "Axolotl-Connect.exe", "Axolotl-Installer.exe")) {
             if (!(Test-Path $file) -or (Get-Item $file).Length -eq 0) { throw "$file is missing or empty." }
           }
       - name: Smoke-test Axolotl UI app launch and visibility
@@ -112,7 +112,7 @@ jobs:
             $process.Refresh()
             if (!$process.HasExited) { $process.Kill(); $process.WaitForExit(5000) }
           }
-      - name: Smoke-test Axolotl Connect startup and shutdown
+      - name: Smoke-test AxoConnect startup and shutdown
         shell: pwsh
         run: |
           $process = Start-Process -FilePath ".\Axolotl-Connect.exe" -PassThru
@@ -122,8 +122,8 @@ jobs:
             $process.Refresh()
             if ($process.HasExited) { throw "Axolotl Connect exited immediately after launch." }
             if (!$process.CloseMainWindow()) { throw "Axolotl Connect did not accept a normal window-close request." }
-            if (!$process.WaitForExit(5000)) { $process.Kill(); throw "Axolotl Connect did not shut down cleanly within 5 seconds." }
-            if ($process.ExitCode -ne 0) { throw "Axolotl Connect exited with code $($process.ExitCode)." }
+            if (!$process.WaitForExit(5000)) { $process.Kill(); throw "AxoConnect did not shut down cleanly within 5 seconds." }
+            if ($process.ExitCode -ne 0) { throw "AxoConnect exited with code $($process.ExitCode)." }
           } finally {
             $process.Refresh()
             if (!$process.HasExited) { $process.Kill() }
