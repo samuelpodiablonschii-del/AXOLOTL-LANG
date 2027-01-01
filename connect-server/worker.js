@@ -74,6 +74,7 @@ if(req.method==="GET"&&(u.pathname==="/app"||u.pathname==="/app/"))return new Re
 if(p[0]==="api"&&p[1]==="auth"&&req.method==="POST")return global.fetch(new Request("https://global/"+p.slice(2).join("/"),req));
 if(p[0]==="api"&&p[1]==="auth"&&p[2]==="identity"&&req.method==="GET")return global.fetch("https://global/identity",{headers:{Authorization:"Bearer "+auth(req)}});
 if(p[0]==="api"&&p[1]==="friends")return global.fetch(new Request("https://global/friends/"+p.slice(2).join("/"),req));
+ if(p[0]==="api"&&p[1]==="library")return global.fetch(new Request("https://global/library/"+p.slice(2).join("/")+u.search,req));
 if(p[0]==="api"&&p[1]==="chat")return global.fetch(new Request("https://global/chat/"+p.slice(2).join("/")+u.search,req));
 if(p[0]==="api"&&p[1]==="account"&&p[2]==="delete")return global.fetch(new Request("https://global/account/delete/"+(p[3]||"prepare"),req));
 if(p[0]==="api"&&p[1]==="users")return global.fetch(new Request("https://global/users/"+p.slice(2).join("/")+u.search,req));
@@ -90,7 +91,7 @@ if(p[0]==="api"&&p[1]==="rooms"&&p.length>=3){const id=p[2].toUpperCase(),stub=e
 if(p[3]==="invite"&&req.method==="POST"){const d=await body(req),g=await global.fetch("https://global/identity",{headers:{Authorization:"Bearer "+auth(req)}});if(!g.ok)return json({error:"Sign in required"},401);const user=await g.json(),target=String(d.username||"").trim();const invited=await stub.fetch("https://room/invite",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({owner:user.username,target})});if(!invited.ok)return invited;const info=await stub.fetch("https://room/info"),room=await info.json();return global.fetch("https://global/invitations/add",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+auth(req)},body:JSON.stringify({roomId:id,owner:user.username,target,name:room.name||"TRG room"})});}
 if(p[3]==="admin"&&p[4]==="rename"&&req.method==="POST")return stub.fetch(new Request("https://room/admin/rename",req));if(p[3]==="ws"&&req.headers.get("Upgrade")==="websocket")return stub.fetch(new Request("https://room/ws"+u.search,req));
 if(p[3]==="data")return stub.fetch(new Request("https://room/data",req));
-if(p[3]==="delete"&&req.method==="POST"){const deleted=await stub.fetch(new Request("https://room/delete",req));if(deleted.ok)await global.fetch("https://global/rooms/remove",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,ownerToken:auth(req)})});return deleted;}}
+if(p[3]==="delete"&&req.method==="POST"){const deleted=await stub.fetch(new Request("https://room/delete",req));if(!deleted.ok)return deleted;const cleanup=await global.fetch("https://global/rooms/remove",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,ownerToken:auth(req)})});if(!cleanup.ok)return json({error:"Room data was deleted, but its directory cleanup failed. Refresh the room list or contact an administrator."},502);const cleanupResult=await cleanup.json();if(!cleanupResult.removed)return json({error:"Room data was deleted, but the registry did not confirm removal."},502);return json({deleted:true,id,registryRemoved:true});}}
 return json({error:"Not found"},404);}};
 export class TrgConnectRoom{
  constructor(ctx,env){this.ctx=ctx;this.env=env;}
@@ -109,7 +110,7 @@ export class TrgConnectRoom{
  if(path==="rooms/canjoin"&&req.method==="POST"){const owner=String(d.owner||"").toLowerCase(),visitor=String(d.username||"").toLowerCase(),users=await this.ctx.storage.get("users")||{},friends=await this.ctx.storage.get("friends")||{},o=users[owner],v=users[visitor];if(!o||!v)return json({allowed:false});if((o.blocked||[]).includes(visitor))return json({allowed:false,reason:"blocked"});if(owner!==visitor&&(o.allowed||[]).length&&!(o.allowed||[]).includes(visitor)&&!d.passwordAuthorized&&!d.roomInvited)return json({allowed:false,reason:"not_whitelisted"});if(d.visibility==="friends"&&owner!==visitor&&!(friends[owner]||[]).includes(visitor))return json({allowed:false,reason:"friends_only"});return json({allowed:true});}
  if(path==="rooms/member/add"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const key=username.toLowerCase(),members=await this.ctx.storage.get("roomMemberships")||{},list=(members[key]||[]).filter(x=>x.id!==d.roomId);list.push({id:d.roomId,participantToken:d.participantToken});members[key]=list;await this.ctx.storage.put("roomMemberships",members);return json({ok:true});}
  if(path==="rooms/add"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const rooms=await this.ctx.storage.get("ownedRooms")||{};rooms[username.toLowerCase()]=[...(rooms[username.toLowerCase()]||[]),{id:d.id,name:d.name,visibility:d.visibility,ownerToken:d.ownerToken}];await this.ctx.storage.put("ownedRooms",rooms);const all=await this.ctx.storage.get("allRooms")||{};all[d.id]={id:d.id,name:d.name,visibility:d.visibility,owner:d.owner,createdAt:Date.now()};await this.ctx.storage.put("allRooms",all);return json({ok:true});}
- if(path==="rooms/remove"&&req.method==="POST"){const rooms=await this.ctx.storage.get("ownedRooms")||{};let removed=false;for(const key of Object.keys(rooms)){const before=rooms[key]||[];rooms[key]=before.filter(room=>!(room.id===d.id&&room.ownerToken===d.ownerToken));if(rooms[key].length!==before.length)removed=true;}await this.ctx.storage.put("ownedRooms",rooms);const all=await this.ctx.storage.get("allRooms")||{};delete all[d.id];await this.ctx.storage.put("allRooms",all);return json({removed});}
+ if(path==="rooms/remove"&&req.method==="POST"){const id=String(d.id||"").trim().toUpperCase(),ownerToken=String(d.ownerToken||"");if(!/^[A-HJ-NP-Z2-9]{8}$/.test(id)||!ownerToken)return json({error:"Room ID and owner credential are required."},400);const rooms=await this.ctx.storage.get("ownedRooms")||{};let removed=false;for(const key of Object.keys(rooms)){const before=rooms[key]||[];rooms[key]=before.filter(room=>!(String(room.id||"").toUpperCase()===id&&room.ownerToken===ownerToken));if(rooms[key].length!==before.length)removed=true;}if(!removed)return json({removed:false,error:"Room owner credential did not match the registry."},403);await this.ctx.storage.put("ownedRooms",rooms);const all=await this.ctx.storage.get("allRooms")||{};delete all[id];await this.ctx.storage.put("allRooms",all);const memberships=await this.ctx.storage.get("roomMemberships")||{};for(const key of Object.keys(memberships))memberships[key]=(memberships[key]||[]).filter(item=>String(item.id||"").toUpperCase()!==id);await this.ctx.storage.put("roomMemberships",memberships);const invites=await this.ctx.storage.get("invitations")||{};for(const key of Object.keys(invites))invites[key]=(invites[key]||[]).filter(item=>String(item.roomId||"").toUpperCase()!==id);await this.ctx.storage.put("invitations",invites);return json({removed:true,id});}
  if(path==="rooms/list"){if(!username)return json({error:"Sign in required"},401);const all=await this.ctx.storage.get("allRooms")||{},friends=await this.ctx.storage.get("friends")||{},mine=await this.ctx.storage.get("ownedRooms")||{};for(const [owner,items] of Object.entries(mine))for(const r of items||[])if(!all[r.id])all[r.id]={id:r.id,name:r.name,visibility:r.visibility,owner,createdAt:Date.now()};const own=mine[username.toLowerCase()]||[],ownById=Object.fromEntries(own.map(x=>[x.id,x]));const rooms=Object.values(all).filter(r=>r.visibility==="public"||r.owner.toLowerCase()===username.toLowerCase()||(r.visibility==="friends"&&(friends[username.toLowerCase()]||[]).includes(r.owner.toLowerCase()))).map(r=>({...r,ownerToken:ownById[r.id]?.ownerToken||""}));return json({rooms});}
  if(path==="invitations/add"&&req.method==="POST"){if(!username)return json({error:"Sign in required"},401);const target=String(d.target||"").toLowerCase(),users=await this.ctx.storage.get("users")||{};if(!users[target])return json({error:"User not found"},404);const invites=await this.ctx.storage.get("invitations")||{};const list=invites[target]||[];list.push({roomId:d.roomId,owner:d.owner,name:d.name||"TRG room",createdAt:Date.now(),status:"pending"});invites[target]=list;await this.ctx.storage.put("invitations",invites);return json({ok:true});}
  if(path==="invitations/list"&&req.method==="GET"){if(!username)return json({error:"Sign in required"},401);const invites=await this.ctx.storage.get("invitations")||{};return json({invitations:invites[username.toLowerCase()]||[]});}
@@ -228,6 +229,39 @@ export class TrgConnectRoom{
   const memberships=await this.ctx.storage.get("roomMemberships")||{},renamedInvites=await this.ctx.storage.get("invitations")||{},roomIds=new Set([...(owned[newKey]||[]),...(memberships[newKey]||[]),...(renamedInvites[newKey]||[])].map(x=>x.id||x.roomId).filter(Boolean));
   for(const id of roomIds){try{const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(id));await stub.fetch("https://room/admin/rename-account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({oldName,newName:newUsername})});}catch{}}
   return json({renamed:true,oldUsername:oldName,username:newUsername,accountId:victim.accountId||""});
+ }
+ if(path==="library/list"&&req.method==="GET"){
+  if(!username)return json({error:"Sign in required."},401);
+  const items=await this.ctx.storage.get("publicCodeLibrary")||{},query=String(new URL(req.url).searchParams.get("q")||"").trim().toLowerCase();
+  const entries=Object.values(items).filter(item=>!item.deleted&&( !query||[item.title,item.description,item.language,item.author].some(value=>String(value||"").toLowerCase().includes(query)))).sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0)).slice(0,100).map(({code,...item})=>({...item,codeLength:code.length}));
+  return json({entries,total:entries.length});
+ }
+ if(path==="library/item"&&req.method==="GET"){
+  if(!username)return json({error:"Sign in required."},401);
+  const id=String(new URL(req.url).searchParams.get("id")||""),items=await this.ctx.storage.get("publicCodeLibrary")||{},item=items[id];
+  if(!item||item.deleted)return json({error:"Library item not found."},404);
+  return json({item});
+ }
+ if(path==="library/upload"&&req.method==="POST"){
+  if(!username)return json({error:"Sign in required."},401);
+  const title=String(d.title||"").normalize("NFKC").trim(),description=String(d.description||"").trim(),language=String(d.language||"Text").trim(),code=String(d.code||"");
+  if(!title||title.length>80)return json({error:"Title must contain 1–80 characters."},400);
+  if(description.length>500)return json({error:"Description cannot exceed 500 characters."},400);
+  if(!language||language.length>32)return json({error:"Language must contain 1–32 characters."},400);
+  if(!code.trim()||code.length>50000)return json({error:"Code must contain 1–50,000 characters."},400);
+  const users=await this.ctx.storage.get("users")||{},author=users[username.toLowerCase()]?.username||username;
+  const items=await this.ctx.storage.get("publicCodeLibrary")||{},id=rand(12),createdAt=Date.now();
+  items[id]={id,title,description,language,code,author,createdAt,updatedAt:createdAt};
+  await this.ctx.storage.put("publicCodeLibrary",items);
+  return json({uploaded:true,item:{id,title,description,language,author,createdAt,codeLength:code.length}},201);
+ }
+ if(path==="library/delete"&&req.method==="POST"){
+  if(!username)return json({error:"Sign in required."},401);
+  const id=String(d.id||""),items=await this.ctx.storage.get("publicCodeLibrary")||{},item=items[id];
+  if(!item||item.deleted)return json({error:"Library item not found."},404);
+  if(String(item.author||"").toLowerCase()!==username.toLowerCase()&&currentUser?.role!=="admin")return json({error:"Only the uploader or an administrator can remove this item."},403);
+  delete items[id];await this.ctx.storage.put("publicCodeLibrary",items);
+  return json({deleted:true,id});
  }
  if(path==="profile/me"&&req.method==="GET"){
   if(!username)return json({error:"Sign in required."},401);
