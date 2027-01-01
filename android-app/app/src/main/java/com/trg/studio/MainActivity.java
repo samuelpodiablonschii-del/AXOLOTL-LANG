@@ -3698,8 +3698,10 @@ public final class MainActivity extends Activity {
                         long bannedUntil=item.optLong("bannedUntil",0);String status=banned?(bannedUntil>System.currentTimeMillis()?"TEMPORARILY BANNED UNTIL "+java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(bannedUntil)):"BANNED"):"Active";
                         details.setText(name+"  ·  "+item.optString("accountId","ID pending")+(role.equals("admin")?"  🛡 ADMIN":"")+"\nCreated: "+date+"\nStatus: "+status+(item.optString("bio").isEmpty()?"":"\n"+item.optString("bio")));
                         details.setTextColor(Color.WHITE); row.addView(details);
+                        // Renaming is available for every account, including the primary administrator.
+                        row.addView(axolotlConnectUiButton("RENAME ACCOUNT",()->axolotlConnectAdminRenameAccount(name,screen)));
+                        // Keep the primary administrator protected from bans, but do not block renaming.
                         if(!"samuel".equalsIgnoreCase(name)) {
-                            row.addView(axolotlConnectUiButton("RENAME ACCOUNT",()->axolotlConnectAdminRenameAccount(name,screen)));
                             row.addView(axolotlConnectUiButton("TEMPORARY BAN",()->axolotlConnectAdminTempBan(name,screen)));
                             row.addView(axolotlConnectUiButton(banned?"UNBAN ACCOUNT":"PERMANENT BAN",()->new AlertDialog.Builder(this)
                                 .setTitle(banned?"Unban "+name+"?":"Permanently ban "+name+"?")
@@ -3730,8 +3732,15 @@ public final class MainActivity extends Activity {
             .setView(input).setNegativeButton("CANCEL",null).setPositiveButton("RENAME",(d,w)->{
                 String next=input.getText().toString().trim();
                 new Thread(()->{try{
-                    AxolotlConnectClient.request("POST","/api/admin/rename-account",AxolotlConnectClient.object("username",username,"newUsername",next),axolotlConnectToken());
-                    runOnUiThread(()->{parent.dismiss();Toast.makeText(this,"Account renamed to "+next+".",Toast.LENGTH_LONG).show();axolotlConnectShowAdmin();});
+                    JSONObject renamed=AxolotlConnectClient.request("POST","/api/admin/rename-account",AxolotlConnectClient.object("username",username,"newUsername",next),axolotlConnectToken());
+                    runOnUiThread(()->{
+                        android.content.SharedPreferences prefs=getPreferences(MODE_PRIVATE);
+                        String signedIn=prefs.getString("axolotl_connect_username","");
+                        if(username.equalsIgnoreCase(signedIn))prefs.edit().putString("axolotl_connect_username",renamed.optString("username",next)).apply();
+                        parent.dismiss();
+                        Toast.makeText(this,"Account renamed to "+renamed.optString("username",next)+". Permanent account ID and permissions preserved.",Toast.LENGTH_LONG).show();
+                        axolotlConnectShowAdmin();
+                    });
                 }catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}}).start();
             }).show();
     }
