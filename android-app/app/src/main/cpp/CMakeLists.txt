@@ -14,16 +14,19 @@ target_include_directories(axolotl PRIVATE ../../../../../axolotl-c/runtime/incl
 target_compile_features(axolotl PRIVATE cxx_std_17)
 target_compile_definitions(axolotl PRIVATE AXOLOTLVM_EMBEDDED=1)
 
-# Axolotl.cpp is a large interpreter translation unit included by native_bridge.cpp.
-# Keep native execution responsive in Debug without the peak compiler-memory
-# cost of -O2 on the large interpreter translation unit. Release uses -O2 for
-# runtime throughput; section GC and Gradle stripping remove unused code.
+# Axolotl.cpp is currently included by native_bridge.cpp, creating a very large
+# translation unit. Use -O0 for Android Debug builds to keep Clang's peak memory
+# predictable on Termux devices. Release builds retain -O2 runtime optimization.
 # LTO stays disabled to avoid excessive build RAM on Termux and low-memory PCs.
+# Ninja compile pool prevents multiple native translation units from competing
+# for memory when the Android Gradle plugin invokes the external native build.
+set_property(GLOBAL APPEND PROPERTY JOB_POOLS axolotl_compile_pool=1)
+set_property(TARGET axolotl PROPERTY JOB_POOL_COMPILE axolotl_compile_pool)
 target_compile_options(axolotl PRIVATE
     "$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-Wall>"
     "$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-Wextra>"
     "$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-Wno-unused-parameter>"
-    "$<$<AND:$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>,$<CONFIG:Debug>>:-O1>"
+    "$<$<AND:$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>,$<CONFIG:Debug>>:-O0>"
     "$<$<AND:$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>,$<CONFIG:Debug>>:-g0>"
     "$<$<AND:$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>,$<NOT:$<CONFIG:Debug>>>:-O2>"
     "$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:-ffunction-sections>"
