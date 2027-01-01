@@ -334,6 +334,24 @@ namespace axolotlvm{
         return std::isfinite(result);
     }
     static double decimalResult(char op,double a,double b,const char*name){
+        // Fast path for exact whole-number arithmetic in hot loops. Every integer
+        // through 2^53-1 is exactly representable by binary64, as are the results
+        // accepted below; decimal/fixed-point handling remains the fallback.
+        constexpr double maxExactInteger=9007199254740991.0;
+        if(std::isfinite(a)&&std::isfinite(b)&&std::trunc(a)==a&&std::trunc(b)==b&&
+           std::fabs(a)<=maxExactInteger&&std::fabs(b)<=maxExactInteger){
+            double fast=0;
+            bool exact=false;
+            switch(op){
+                case '+': fast=a+b; exact=std::fabs(fast)<=maxExactInteger; break;
+                case '-': fast=a-b; exact=std::fabs(fast)<=maxExactInteger; break;
+                case '*': fast=a*b; exact=std::fabs(fast)<=maxExactInteger; break;
+                case '%': if(b!=0){fast=std::fmod(a,b);exact=true;} break;
+                case '/': if(b!=0){fast=a/b;exact=std::trunc(fast)==fast&&std::fabs(fast)<=maxExactInteger;} break;
+                default: break;
+            }
+            if(exact)return fast;
+        }
         double result=0;
         if(!decimalCalculate(op,a,b,result))throw std::runtime_error(std::string(name)+" exceeds fixed-point decimal range");
         return finiteResult(result,name);
