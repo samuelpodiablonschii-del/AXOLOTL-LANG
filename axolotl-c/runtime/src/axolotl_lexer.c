@@ -1,8 +1,6 @@
 #include "axolotl_frontend.h"
-
 #include <ctype.h>
 #include <string.h>
-
 typedef struct lexer_state {
     const char *source;
     size_t length, offset, line, column;
@@ -10,31 +8,37 @@ typedef struct lexer_state {
     size_t capacity, count;
     const char *source_name;
     axolotl_diagnostic *diagnostic;
-} lexer_state;
-
+}
+lexer_state;
 static char peek(const lexer_state *s, size_t ahead) {
     return ahead < s->length - s->offset ? s->source[s->offset + ahead] : '\0';
 }
 static char advance(lexer_state *s) {
     char c = peek(s, 0);
     if (s->offset < s->length) s->offset++;
-    if (c == '\n') { s->line++; s->column = 1; }
+    if (c == '\n') {
+        s->line++;
+        s->column = 1;
+    }
     else s->column++;
     return c;
 }
 static bool emit(lexer_state *s, axolotl_token_kind kind, size_t start,
-                 size_t line, size_t column) {
+size_t line, size_t column) {
     if (s->count >= s->capacity) {
         axolotl_diagnostic_set(s->diagnostic, AXOLOTL_ERROR_OVERFLOW, s->source_name,
-                           line, column, "token buffer capacity exceeded");
+        line, column, "token buffer capacity exceeded");
         return false;
     }
-    s->tokens[s->count++] = (axolotl_token){kind, start, s->offset - start, line, column};
+    s->tokens[s->count++] = (axolotl_token){
+        kind, start, s->offset - start, line, column
+    }
+    ;
     return true;
 }
 static bool fail(lexer_state *s, size_t line, size_t column, const char *message) {
     axolotl_diagnostic_set(s->diagnostic, AXOLOTL_ERROR_SYNTAX, s->source_name,
-                       line, column, message);
+    line, column, message);
     return false;
 }
 static bool identifier_start(unsigned char c) {
@@ -51,30 +55,40 @@ static bool lex_string(lexer_state *s, size_t start, size_t line, size_t column)
         if (c == quote) return emit(s, AXOLOTL_TOKEN_STRING, start, line, column);
         if (c == '\\' && s->offset < s->length) {
             advance(s);
-        } else if (c == '\n' && quote == '\'') {
+        }
+        else if (c == '\n' && quote == '\'') {
             return fail(s, line, column, "newline in single-quoted string");
         }
     }
     return fail(s, line, column, "unterminated string literal");
 }
-
 bool axolotl_lex(const char *source, size_t source_length,
-             axolotl_token *tokens, size_t token_capacity, size_t *token_count,
-             const char *source_name, axolotl_diagnostic *diagnostic) {
+axolotl_token *tokens, size_t token_capacity, size_t *token_count,
+const char *source_name, axolotl_diagnostic *diagnostic) {
     if (token_count) *token_count = 0;
     if (!source || !tokens || !token_count || token_capacity == 0) {
         axolotl_diagnostic_set(diagnostic, AXOLOTL_ERROR_INVALID_ARGUMENT, source_name,
-                           1, 1, "invalid lexer arguments");
+        1, 1, "invalid lexer arguments");
         return false;
     }
     axolotl_diagnostic_clear(diagnostic);
-    lexer_state s = {source, source_length, 0, 1, 1, tokens,
-                     token_capacity, 0, source_name, diagnostic};
+    lexer_state s = {
+        source, source_length, 0, 1, 1, tokens,
+        token_capacity, 0, source_name, diagnostic
+    }
+    ;
     while (s.offset < s.length) {
         unsigned char c = (unsigned char)peek(&s, 0);
         size_t start = s.offset, line = s.line, column = s.column;
-        if (c == ' ' || c == '\t' || c == '\r' || c == '\f') { advance(&s); continue; }
-        if (c == '\n') { advance(&s); if (!emit(&s, AXOLOTL_TOKEN_NEWLINE, start, line, column)) return false; continue; }
+        if (c == ' ' || c == '\t' || c == '\r' || c == '\f') {
+            advance(&s);
+            continue;
+        }
+        if (c == '\n') {
+            advance(&s);
+            if (!emit(&s, AXOLOTL_TOKEN_NEWLINE, start, line, column)) return false;
+            continue;
+        }
         if (c == '/' && peek(&s, 1) == '/') {
             while (s.offset < s.length && peek(&s, 0) != '\n') advance(&s);
             continue;
@@ -93,17 +107,24 @@ bool axolotl_lex(const char *source, size_t source_length,
         }
         if (isdigit(c) || (c == '.' && isdigit((unsigned char)peek(&s, 1)))) {
             bool dot = false;
-            if (c == '.') { dot = true; advance(&s); }
+            if (c == '.') {
+                dot = true;
+                advance(&s);
+            }
             while (isdigit((unsigned char)peek(&s, 0))) advance(&s);
             if (!dot && peek(&s, 0) == '.' && isdigit((unsigned char)peek(&s, 1))) {
-                advance(&s); while (isdigit((unsigned char)peek(&s, 0))) advance(&s);
+                advance(&s);
+                while (isdigit((unsigned char)peek(&s, 0))) advance(&s);
             }
             if (peek(&s, 0) == 'e' || peek(&s, 0) == 'E') {
                 size_t save = s.offset, save_col = s.column;
-                advance(&s); if (peek(&s, 0) == '+' || peek(&s, 0) == '-') advance(&s);
+                advance(&s);
+                if (peek(&s, 0) == '+' || peek(&s, 0) == '-') advance(&s);
                 if (!isdigit((unsigned char)peek(&s, 0))) {
-                    s.offset = save; s.column = save_col;
-                } else while (isdigit((unsigned char)peek(&s, 0))) advance(&s);
+                    s.offset = save;
+                    s.column = save_col;
+                }
+                else while (isdigit((unsigned char)peek(&s, 0))) advance(&s);
             }
             if (!emit(&s, AXOLOTL_TOKEN_NUMBER, start, line, column)) return false;
             continue;
@@ -117,24 +138,50 @@ bool axolotl_lex(const char *source, size_t source_length,
         advance(&s);
         axolotl_token_kind kind;
         switch (c) {
-            case '(': kind=AXOLOTL_TOKEN_LEFT_PAREN; break;
-            case ')': kind=AXOLOTL_TOKEN_RIGHT_PAREN; break;
-            case ',': kind=AXOLOTL_TOKEN_COMMA; break;
-            case '.': kind=AXOLOTL_TOKEN_DOT; break;
-            case ':': kind=AXOLOTL_TOKEN_COLON; break;
-            case ';': kind=AXOLOTL_TOKEN_SEMICOLON; break;
-            case '+': kind=AXOLOTL_TOKEN_PLUS; break;
-            case '-': kind=peek(&s,0)=='>' ? (advance(&s),AXOLOTL_TOKEN_ARROW) : AXOLOTL_TOKEN_MINUS; break;
-            case '*': kind=AXOLOTL_TOKEN_STAR; break;
-            case '/': kind=AXOLOTL_TOKEN_SLASH; break;
-            case '%': kind=AXOLOTL_TOKEN_PERCENT; break;
-            case '^': kind=AXOLOTL_TOKEN_CARET; break;
-            case '=': kind=peek(&s,0)=='=' ? (advance(&s),AXOLOTL_TOKEN_EQUAL_EQUAL) : AXOLOTL_TOKEN_EQUAL; break;
-            case '!': kind=peek(&s,0)=='=' ? (advance(&s),AXOLOTL_TOKEN_BANG_EQUAL) : AXOLOTL_TOKEN_BANG; break;
-            case '<': kind=peek(&s,0)=='=' ? (advance(&s),AXOLOTL_TOKEN_LESS_EQUAL) : AXOLOTL_TOKEN_LESS; break;
-            case '>': kind=peek(&s,0)=='=' ? (advance(&s),AXOLOTL_TOKEN_GREATER_EQUAL) : AXOLOTL_TOKEN_GREATER; break;
-            case '&': if (peek(&s,0)=='&') { advance(&s); kind=AXOLOTL_TOKEN_AND; } else return fail(&s,line,column,"unexpected '&'; use &&"); break;
-            case '|': if (peek(&s,0)=='|') { advance(&s); kind=AXOLOTL_TOKEN_OR; } else return fail(&s,line,column,"unexpected '|'; use ||"); break;
+            case '(': kind=AXOLOTL_TOKEN_LEFT_PAREN;
+            break;
+            case ')': kind=AXOLOTL_TOKEN_RIGHT_PAREN;
+            break;
+            case ',': kind=AXOLOTL_TOKEN_COMMA;
+            break;
+            case '.': kind=AXOLOTL_TOKEN_DOT;
+            break;
+            case ':': kind=AXOLOTL_TOKEN_COLON;
+            break;
+            case ';': kind=AXOLOTL_TOKEN_SEMICOLON;
+            break;
+            case '+': kind=AXOLOTL_TOKEN_PLUS;
+            break;
+            case '-': kind=peek(&s,0)=='>' ? (advance(&s),AXOLOTL_TOKEN_ARROW) : AXOLOTL_TOKEN_MINUS;
+            break;
+            case '*': kind=AXOLOTL_TOKEN_STAR;
+            break;
+            case '/': kind=AXOLOTL_TOKEN_SLASH;
+            break;
+            case '%': kind=AXOLOTL_TOKEN_PERCENT;
+            break;
+            case '^': kind=AXOLOTL_TOKEN_CARET;
+            break;
+            case '=': kind=peek(&s,0)=='=' ? (advance(&s),AXOLOTL_TOKEN_EQUAL_EQUAL) : AXOLOTL_TOKEN_EQUAL;
+            break;
+            case '!': kind=peek(&s,0)=='=' ? (advance(&s),AXOLOTL_TOKEN_BANG_EQUAL) : AXOLOTL_TOKEN_BANG;
+            break;
+            case '<': kind=peek(&s,0)=='=' ? (advance(&s),AXOLOTL_TOKEN_LESS_EQUAL) : AXOLOTL_TOKEN_LESS;
+            break;
+            case '>': kind=peek(&s,0)=='=' ? (advance(&s),AXOLOTL_TOKEN_GREATER_EQUAL) : AXOLOTL_TOKEN_GREATER;
+            break;
+            case '&': if (peek(&s,0)=='&') {
+                advance(&s);
+                kind=AXOLOTL_TOKEN_AND;
+            }
+            else return fail(&s,line,column,"unexpected '&'; use &&");
+            break;
+            case '|': if (peek(&s,0)=='|') {
+                advance(&s);
+                kind=AXOLOTL_TOKEN_OR;
+            }
+            else return fail(&s,line,column,"unexpected '|'; use ||");
+            break;
             default: return fail(&s,line,column,"unrecognized character");
         }
         if (!emit(&s, kind, start, line, column)) return false;
@@ -143,16 +190,16 @@ bool axolotl_lex(const char *source, size_t source_length,
     *token_count = s.count;
     return true;
 }
-
 const char *axolotl_token_kind_name(axolotl_token_kind kind) {
     static const char *names[] = {
         "eof","newline","identifier","number","string","(",")",",",".",":",";",
         "+","-","*","/","%","^","=","==","!","!=","<","<=",">",">=","and","or","->"
-    };
+    }
+    ;
     return (unsigned)kind < sizeof(names)/sizeof(names[0]) ? names[kind] : "invalid";
 }
 bool axolotl_token_text_equals(const char *source, const axolotl_token *token,
-                           const char *text) {
+const char *text) {
     size_t n;
     if (!source || !token || !text) return false;
     n = strlen(text);
