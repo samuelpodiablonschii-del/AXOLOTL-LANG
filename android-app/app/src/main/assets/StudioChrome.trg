@@ -36,6 +36,6 @@ button style studio-action name open label "OPEN" x 42 y 8 w 7.5 h 84
 button style studio-action name save label "SAVE" x 50.2 y 8 w 7.5 h 84
 button style studio-action name project label "PROJECT" x 58.4 y 8 w 7.5 h 84
 button style studio-danger-action name delete label "DELETE" x 66.6 y 8 w 7.5 h 84
-button style studio-action name organize label "ORGANIZE" x 74.8 y 8 w 7.5 h 84
+button style studio-action name organize label "ORGANIZE" text_size 0.22 x 74.8 y 8 w 7.5 h 84
 button style studio-action name theme label "THEME" x 83 y 8 w 7.5 h 84
 button style studio-action name debug label "DEBUG" x 91.2 y 8 w 7.5 h 84
