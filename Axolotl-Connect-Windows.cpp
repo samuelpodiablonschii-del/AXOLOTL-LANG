@@ -25,6 +25,7 @@
 #pragma comment(lib, "winhttp.lib")
 #pragma comment(lib, "comctl32.lib")
 namespace {
+    // Legacy deployed hostname: keep it until a custom-domain migration can preserve existing rooms.
     constexpr wchar_t kHost[] = L"trg-connect-relay.trgconnectstudio.workers.dev";
     constexpr int ID_USER=101, ID_PASS=102, ID_TOTP=103, ID_REGISTER=104, ID_LOGIN=105;
     constexpr int ID_ROOM_NAME=110, ID_VISIBILITY=111, ID_CREATE=112, ID_REFRESH=113, ID_ROOMS=114, ID_JOIN=115, ID_ROOM_PASS=116, ID_ROOM_CODE=117, ID_RENAME=118, ID_SHARE=119;
