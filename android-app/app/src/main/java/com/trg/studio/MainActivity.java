@@ -3391,7 +3391,11 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> { status.setText("AxoConnect · Signed in as " + (username == null ? "User" : username)); axolotlConnectCheckInvitations(); flushCodingStats(); });
         }
         @android.webkit.JavascriptInterface public void logout() {
-            getPreferences(MODE_PRIVATE).edit().remove("axolotl_connect_token").remove("axolotl_connect_username").remove("axolotl_connect_account_id").remove("axolotl_connect_is_admin").remove("axolotl_connect_identity_checked").commit();
+            getPreferences(MODE_PRIVATE).edit().remove("axolotl_connect_token").remove("axolotl_connect_username").remove("axolotl_connect_account_id").remove("axolotl_connect_is_admin").remove("axolotl_connect_identity_checked").remove("axolotl_connect_identity_checking").commit();
+            runOnUiThread(() -> axolotlConnectLeaveRoom());
+        }
+        @android.webkit.JavascriptInterface public void leaveRoom() {
+            runOnUiThread(() -> axolotlConnectLeaveRoom());
         }
         @android.webkit.JavascriptInterface public void joinRoom(String id, String password) {
             runOnUiThread(() -> { dialog.dismiss(); axolotlConnectJoin(id, password == null ? "" : password); });
