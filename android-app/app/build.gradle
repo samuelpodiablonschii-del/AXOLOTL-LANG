@@ -19,8 +19,8 @@ android {
         versionName providers.gradleProperty("AXOLOTL_VERSION_NAME").getOrElse("1.0.2")
 
         ndk {
-            // Axolotl Studio targets current Android phones/tablets; avoid bundling unused 32-bit and emulator binaries.
-            abiFilters "arm64-v8a"
+            // Ship modern 64-bit and legacy 32-bit ARM builds for older Android phones.
+            abiFilters "arm64-v8a", "armeabi-v7a"
         }
 
         externalNativeBuild {
