@@ -187,6 +187,12 @@ static std::vector<TestCase> make_tests() {
         }
         ,
         {
+            "object_physics_material.trg", {
+                "TRG_OBJECT_PHYSICS_MATERIAL_PASSED"
+            }
+        }
+        ,
+        {
             "block_index.trg", {
                 "TRG_BLOCK_INDEX_PASSED"
             }
