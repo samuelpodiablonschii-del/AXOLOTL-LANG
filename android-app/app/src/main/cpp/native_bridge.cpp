@@ -14,6 +14,9 @@ std::atomic<bool> androidStopRequested{
     false
 }
 ;
+std::atomic<std::uint64_t> axolotlStudioRunGeneration{0};
+std::atomic<bool> axolotlStudioRunActive{false};
+std::atomic<bool> axolotlStudioRunTimedOut{false};
 std::mutex androidInputMutex;
 namespace {
     std::string fromJavaString(JNIEnv* env, jstring value) {
@@ -537,6 +540,33 @@ Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) 
     // currently open project/editor file into them: doing so can leave the
     // editor toolbar visible underneath or inside the workspace-menu preview.
     const std::string sourceText = fromJavaString(env, source);
+    const std::uint64_t runGeneration = axolotlStudioRunGeneration.fetch_add(1) + 1;
+    axolotlStudioRunActive.store(true);
+    axolotlStudioRunTimedOut.store(false);
+    if (sourceText.size() > 2U * 1024U * 1024U) {
+        appendOutput("SAFETY: source exceeds the 2 MiB mobile execution limit.\n");
+        ++errorCount;
+        axolotlStudioRunActive.store(false);
+        return toJavaString(env, serializeState());
+    }
+    const bool managedInteractiveRun =
+        sourceText.find("add (controls)") != std::string::npos ||
+        sourceText.find("add (game)") != std::string::npos ||
+        sourceText.find("add (engine)") != std::string::npos ||
+        sourceText.find("add (all)") != std::string::npos ||
+        sourceText.find("sync ") != std::string::npos ||
+        sourceText.find("every ") != std::string::npos ||
+        sourceText.find("at ") != std::string::npos;
+    if (!managedInteractiveRun) {
+        std::thread([runGeneration] {
+            std::this_thread::sleep_for(std::chrono::seconds(60));
+            if (axolotlStudioRunActive.load() &&
+                axolotlStudioRunGeneration.load() == runGeneration) {
+                axolotlStudioRunTimedOut.store(true);
+                androidStopRequested.store(true);
+            }
+        }).detach();
+    }
     const bool isolatedStudioMenu =
     sourceText.find("Axolotl Studio — redesigned workspace menu") != std::string::npos;
     const std::filesystem::path previousSourcePath = currentSourcePath;
@@ -592,8 +622,23 @@ Java_com_trg_studio_MainActivity_nativeRun(JNIEnv* env, jclass, jstring source) 
         axolotlStudioDebugEnabled = false;
         appendOutput("ERROR: Unknown native runtime exception\n");
     }
+    if (axolotlStudioRunTimedOut.load() &&
+        axolotlStudioRunGeneration.load() == runGeneration) {
+        appendOutput("SAFETY: execution exceeded the 60-second mobile run limit and was stopped.\n");
+        ++errorCount;
+    }
+    axolotlStudioRunActive.store(false);
     if (isolatedStudioMenu) currentSourcePath = previousSourcePath;
-    return toJavaString(env, serializeState());
+    try {
+        return toJavaString(env, serializeState());
+    }
+    catch (const std::exception& error) {
+        return toJavaString(env, std::string("{\"output\":\"SAFETY: result serialization failed: ") +
+            error.what() + "\",\"errors\":1,\"elapsed\":0}"); 
+    }
+    catch (...) {
+        return toJavaString(env, "{\"output\":\"SAFETY: result serialization failed.\",\"errors\":1,\"elapsed\":0}");
+    }
 }
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_trg_studio_MainActivity_nativeRunEvery(JNIEnv* env, jclass, jint index) {
