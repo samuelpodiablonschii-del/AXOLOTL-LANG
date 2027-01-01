@@ -3,6 +3,67 @@ Complete language and library reference
 Generated from the current TRG interpreter documentation and its editor vocabulary.
 Canonical easy-library spelling: add (easy). The drag clause uses "where", not "were".
 
+AXOLOTL CONNECT — LIVE COLLABORATION RELIABILITY
+================================================
+
+Axolotl Connect synchronizes a shared project through authenticated WebSocket
+room sessions. The relay is authoritative for committed document contents and
+revision numbers. Clients must not assume that a local edit was accepted until
+the server acknowledges it.
+
+NETWORK INTERRUPTION AND RECOVERY
+- Windows and Android clients reconnect with exponential backoff, capped at
+  approximately 30 seconds. Android adds a small delay jitter.
+- A disconnected client may continue editing locally, but it must wait for the
+  authoritative room snapshot/revision handshake before publishing queued edits.
+- On reconnect, the server sends the current room snapshot. A client can request
+  an explicit resync when its document revision/path baseline is missing.
+- Revision checks detect stale writes; operation identifiers support
+  duplicate-safe retry handling. Conflicts must be resolved rather than silently
+  replacing a newer server revision.
+- Windows keeps one document write in flight and exposes conflict preservation
+  and explicit publishing after manual merge. Android uses revision-aware
+  acknowledgements and does not blindly publish a full snapshot on reconnect.
+
+AUTHENTICATION AND LIVE ROOM SYNCHRONISATION
+- WebSocket room upgrades require a valid owner or participant bearer token.
+- The relay checks participant membership against the current room membership
+  record on every incoming WebSocket message, including edits and heartbeats.
+- Removing/revoking a participant therefore invalidates an already-open socket
+  before its next message is accepted.
+- Expired participant credentials and revoked owner sessions are rejected.
+- Room membership and the server's committed project/revision state are
+  authoritative; a connected client is not proof that its last edit was saved.
+
+LONG-RUNNING SESSIONS AND HEARTBEATS
+- Clients send presence heartbeats approximately every 15 seconds.
+- A valid participant heartbeat refreshes the server-side inactivity timestamp.
+- The seven-day session expiry is an inactivity limit, not a fixed maximum
+  lifetime: active sessions renew while valid heartbeats continue.
+- The room alarm checks live sockets periodically. A socket with no heartbeat
+  for more than 45 seconds is closed; revoked or expired memberships are also
+  closed and removed from active presence.
+- After a temporary network outage, reconnect using the existing room
+  credential while it remains valid, then accept the authoritative snapshot
+  before resuming synchronization.
+
+OPERATING AND VERIFICATION NOTES
+- A network reconnect test should interrupt connectivity, restore it, and verify
+  that the client receives the latest committed project and revision without
+  overwriting newer edits.
+- Authentication tests should cover invalid credentials, expired credentials,
+  participant revocation while connected, and owner revocation.
+- Long-session tests should keep a room active beyond seven days with heartbeats,
+  then separately test inactivity expiry and heartbeat timeout.
+- The collaboration regression tests are in
+  connect-server/tests/collaboration-protocol.test.mjs.
+- Run them from connect-server with: npm run test:collaboration
+- These tests and code changes require execution in the target environment.
+  Do not treat implementation or committed test cases as proof that the tests
+  passed. Cross-platform and real-network soak testing are still required before
+  claiming production or enterprise reliability.
+
+
 CONTROL FLOW — COUNTED REPEAT
   repeat 3 ( ... )       Run the block exactly three times.
   repeat x ( ... )       Use numeric variable x as the live countdown.
