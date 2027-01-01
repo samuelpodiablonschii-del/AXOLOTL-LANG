@@ -3480,6 +3480,20 @@ public final class MainActivity extends Activity {
                     TextView title = new TextView(this); title.setText("MY PROFILE"); title.setTextColor(Color.WHITE);
                     title.setTextSize(22); title.setTypeface(fixedUiFontBold); page.addView(title);
                     TextView accountId = new TextView(this); accountId.setText("ACCOUNT ID  ·  "+profile.optString("accountId","Assigning ID...")); accountId.setTextColor(Color.rgb(190,160,255)); accountId.setPadding(0,dp(5),0,dp(12)); page.addView(accountId);
+                    JSONObject codingStats = profile.optJSONObject("codingStats");
+                    JSONObject monthlyStats = codingStats == null ? null : codingStats.optJSONObject("monthly");
+                    JSONObject allTimeStats = codingStats == null ? null : codingStats.optJSONObject("allTime");
+                    long monthSeconds = monthlyStats == null ? 0L : monthlyStats.optLong("seconds",0L);
+                    long monthCharacters = monthlyStats == null ? 0L : monthlyStats.optLong("characters",0L);
+                    long monthLines = monthlyStats == null ? 0L : monthlyStats.optLong("lines",0L);
+                    long totalSeconds = allTimeStats == null ? 0L : allTimeStats.optLong("seconds",0L);
+                    long totalCharacters = allTimeStats == null ? 0L : allTimeStats.optLong("characters",0L);
+                    long totalLines = allTimeStats == null ? 0L : allTimeStats.optLong("lines",0L);
+                    TextView codingStatsView = new TextView(this);
+                    codingStatsView.setText("CODING THIS MONTH\\nTime coded: "+formatCodingDuration(monthSeconds)+"\\nCharacters written: "+String.format(Locale.US,"%,d",monthCharacters)+"\\nLines written: "+String.format(Locale.US,"%,d",monthLines)+"\\n\\nALL-TIME TOTALS\\nTime coded: "+formatCodingDuration(totalSeconds)+"\\nCharacters written: "+String.format(Locale.US,"%,d",totalCharacters)+"\\nLines written: "+String.format(Locale.US,"%,d",totalLines));
+                    codingStatsView.setTextColor(Color.rgb(225,213,244)); codingStatsView.setTextSize(13); codingStatsView.setPadding(dp(12),dp(12),dp(12),dp(12));
+                    codingStatsView.setBackgroundColor(Color.rgb(35,25,51)); page.addView(codingStatsView,new LinearLayout.LayoutParams(-1,dp(160)));
+                    page.addView(axolotlConnectUiButton("ALL-TIME LEADERBOARD",this::axolotlConnectShowLeaderboard));
                     EditText display = axolotlConnectInput("Display name"); display.setText(profile.optString("displayName","")); page.addView(display);
                     EditText bio = axolotlConnectInput("About me (240 characters)"); bio.setSingleLine(false); bio.setMinLines(3); bio.setText(profile.optString("bio","")); page.addView(bio);
                     EditText email = axolotlConnectInput("Private email address"); email.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS); email.setText(profile.optString("email","")); page.addView(email);
@@ -3509,6 +3523,52 @@ public final class MainActivity extends Activity {
                 });
             } catch(Exception e) { runOnUiThread(() -> Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show()); }
         }).start();
+    }
+
+    private String formatCodingDuration(long seconds) {
+        long safe = Math.max(0L, seconds);
+        long hours = safe / 3600L;
+        long minutes = (safe % 3600L) / 60L;
+        return hours > 0L ? hours + "h " + minutes + "m" : minutes + "m";
+    }
+
+    private void axolotlConnectShowLeaderboard() {
+        final String token = axolotlConnectToken();
+        new Thread(() -> {
+            try {
+                JSONObject time = AxolotlConnectClient.request("GET","/api/stats/leaderboard?metric=seconds",null,token);
+                JSONObject characters = AxolotlConnectClient.request("GET","/api/stats/leaderboard?metric=characters",null,token);
+                JSONObject lines = AxolotlConnectClient.request("GET","/api/stats/leaderboard?metric=lines",null,token);
+                runOnUiThread(() -> {
+                    final Dialog screen = new Dialog(this);
+                    LinearLayout page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL);
+                    page.setPadding(dp(18),dp(20),dp(18),dp(16)); page.setBackgroundColor(Color.rgb(15,11,26));
+                    TextView title = new TextView(this); title.setText("ALL-TIME CODING LEADERBOARD"); title.setTextColor(Color.WHITE); title.setTextSize(20); title.setTypeface(fixedUiFontBold); page.addView(title);
+                    appendCodingLeaderboard(page,"TIME CODED",time,"seconds");
+                    appendCodingLeaderboard(page,"CHARACTERS WRITTEN",characters,"characters");
+                    appendCodingLeaderboard(page,"LINES WRITTEN",lines,"lines");
+                    page.addView(axolotlConnectUiButton("CLOSE",screen::dismiss));
+                    ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
+                    screen.setContentView(scroll); screen.show();
+                    if(screen.getWindow()!=null) screen.getWindow().setLayout(-1,-1);
+                });
+            } catch(Exception e) { runOnUiThread(() -> Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show()); }
+        }, "axolotl-leaderboard").start();
+    }
+
+    private void appendCodingLeaderboard(LinearLayout page, String heading, JSONObject data, String metric) {
+        TextView header = new TextView(this); header.setText(heading); header.setTextColor(Color.rgb(190,160,255)); header.setTextSize(14); header.setTypeface(fixedUiFontBold); header.setPadding(0,dp(14),0,dp(5)); page.addView(header);
+        JSONArray entries = data.optJSONArray("entries");
+        if(entries==null||entries.length()==0){TextView empty=new TextView(this);empty.setText("No coding activity recorded yet.");empty.setTextColor(Color.LTGRAY);page.addView(empty);return;}
+        int count=Math.min(entries.length(),10);
+        for(int i=0;i<count;i++){
+            JSONObject entry=entries.optJSONObject(i);if(entry==null)continue;
+            long value=entry.optLong("value",0L);
+            String shown="seconds".equals(metric)?formatCodingDuration(value):String.format(Locale.US,"%,d",value);
+            TextView row=new TextView(this);row.setText("#"+(i+1)+"  "+entry.optString("displayName",entry.optString("username","Unknown"))+"\\n"+entry.optString("username","")+"  ·  "+shown);
+            row.setTextColor(Color.rgb(235,226,248));row.setTextSize(12);row.setPadding(dp(10),dp(8),dp(10),dp(8));row.setBackgroundColor(Color.rgb(35,25,51));
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);params.bottomMargin=dp(5);page.addView(row,params);
+        }
     }
 
     private void axolotlConnectViewPublicProfile(String username) {
