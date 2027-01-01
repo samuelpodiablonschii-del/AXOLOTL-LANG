@@ -108,4 +108,7 @@ if "$BIN" compile tests/vm/undeclared-set.trg -o "$TMP/undeclared-set.trgb" > "$
   exit 1
 fi
 grep -q "must be declared before assignment" "$TMP/undeclared-set.log"
+"$BIN" compile tests/vm/repeat-10000.trg -o "$TMP/repeat-10000.trgb"
+"$BIN" run "$TMP/repeat-10000.trgb" > "$TMP/repeat-10000.actual.txt"
+diff -u tests/vm/repeat-10000.expected "$TMP/repeat-10000.actual.txt"
 echo "AXOLOTLVM core, memory, lists, dictionaries/sets, exceptions, error_count, dataframes, modules, math, plain-English commands, stack traces, recursion guard, strings, functions, recursion, flow-control, input, C API header, host I/O callbacks, and unsupported-feature tests passed."
