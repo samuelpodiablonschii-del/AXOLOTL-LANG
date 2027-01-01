@@ -979,6 +979,23 @@ std::vector<UiAnimation>uiAnimations;
 std::vector<EveryTask>everyTasks;
 std::vector<CollisionWatch>collisionWatches;
 std::unordered_map<std::string,PhysicsBody>physicsBodies;
+bool ensurePhysicsBodyForUi(const std::string&name){
+    if(physicsBodies.count(name))return true;
+    const auto visual=std::find_if(uiBlocks.begin(),uiBlocks.end(),[&](const UiBlock&item){return item.name==name;});
+    if(visual==uiBlocks.end())return false;
+    PhysicsBody body;
+    body.name=name;
+    body.x=visual->x;
+    body.y=visual->y;
+    body.width=std::max(0.1,visual->width);
+    body.height=std::max(0.1,visual->height);
+    body.shape=visual->shape;
+    body.isCircle=visual->shape=="circle";
+    body.dynamic=true;
+    body.solid=true;
+    physicsBodies.emplace(name,std::move(body));
+    return true;
+}
 std::unordered_map<std::string,PhysicsConstraint>physicsConstraints;
 std::unordered_map<std::string,AiModel>aiModels;
 std::unordered_map<std::string,axolotl::ai::Tensor>aiTensors;
@@ -23603,7 +23620,7 @@ void executeBlock(const std::vector<std::string>&program,std::size_t begin,std::
                 reportError(i+1,"squishy physics needs add (physics)");
                 continue;
             }
-            if(tokens.size()!=3||!physicsBodies.count(tokens[1])){
+            if(tokens.size()!=3||!ensurePhysicsBodyForUi(tokens[1])){
                 reportError(i+1,"use squishy NAME true|false, squish NAME 0..1, squish-speed NAME VALUE, or squish-bounce NAME 0..1");
                 continue;
             }
@@ -23993,7 +24010,7 @@ void executeBlock(const std::vector<std::string>&program,std::size_t begin,std::
                 continue;
             }
             if(action=="drag_launch"){
-                if(tokens.size()!=4||!physicsBodies.count(tokens[2])||!physicsBodies[tokens[2]].dynamic){
+                if(tokens.size()!=4||!ensurePhysicsBodyForUi(tokens[2])||!physicsBodies[tokens[2]].dynamic){
                     reportError(i+1,"use physics drag_launch BODY MAX_SPEED");
                     continue;
                 }
@@ -24058,7 +24075,7 @@ void executeBlock(const std::vector<std::string>&program,std::size_t begin,std::
                 physicsStep(seconds,variables,types);
                 continue;
             }
-            if(tokens.size()<4||!physicsBodies.count(tokens[2])){
+            if(tokens.size()<4||!ensurePhysicsBodyForUi(tokens[2])){
                 reportError(i+1,"physics setting needs a registered body; use physics body or physics solid first",tokens.size()>2?tokens[2]:"");
                 continue;
             }
