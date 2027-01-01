@@ -3490,7 +3490,7 @@ public final class MainActivity extends Activity {
                     long totalCharacters = allTimeStats == null ? 0L : allTimeStats.optLong("characters",0L);
                     long totalLines = allTimeStats == null ? 0L : allTimeStats.optLong("lines",0L);
                     TextView codingStatsView = new TextView(this);
-                    codingStatsView.setText("CODING THIS MONTH\\nTime coded: "+formatCodingDuration(monthSeconds)+"\\nCharacters written: "+String.format(Locale.US,"%,d",monthCharacters)+"\\nLines written: "+String.format(Locale.US,"%,d",monthLines)+"\\n\\nALL-TIME TOTALS\\nTime coded: "+formatCodingDuration(totalSeconds)+"\\nCharacters written: "+String.format(Locale.US,"%,d",totalCharacters)+"\\nLines written: "+String.format(Locale.US,"%,d",totalLines));
+                    codingStatsView.setText("CODING THIS MONTH\nTime coded: "+formatCodingDuration(monthSeconds)+"\nCharacters written: "+String.format(Locale.US,"%,d",monthCharacters)+"\nLines written: "+String.format(Locale.US,"%,d",monthLines)+"\n\nALL-TIME TOTALS\nTime coded: "+formatCodingDuration(totalSeconds)+"\nCharacters written: "+String.format(Locale.US,"%,d",totalCharacters)+"\nLines written: "+String.format(Locale.US,"%,d",totalLines));
                     codingStatsView.setTextColor(Color.rgb(225,213,244)); codingStatsView.setTextSize(13); codingStatsView.setPadding(dp(12),dp(12),dp(12),dp(12));
                     codingStatsView.setBackgroundColor(Color.rgb(35,25,51)); page.addView(codingStatsView,new LinearLayout.LayoutParams(-1,dp(160)));
                     page.addView(axolotlConnectUiButton("ALL-TIME LEADERBOARD",this::axolotlConnectShowLeaderboard));
@@ -3565,7 +3565,7 @@ public final class MainActivity extends Activity {
             JSONObject entry=entries.optJSONObject(i);if(entry==null)continue;
             long value=entry.optLong("value",0L);
             String shown="seconds".equals(metric)?formatCodingDuration(value):String.format(Locale.US,"%,d",value);
-            TextView row=new TextView(this);row.setText("#"+(i+1)+"  "+entry.optString("displayName",entry.optString("username","Unknown"))+"\\n"+entry.optString("username","")+"  ·  "+shown);
+            TextView row=new TextView(this);row.setText("#"+(i+1)+"  "+entry.optString("displayName",entry.optString("username","Unknown"))+"\n"+entry.optString("username","")+"  ·  "+shown);
             row.setTextColor(Color.rgb(235,226,248));row.setTextSize(12);row.setPadding(dp(10),dp(8),dp(10),dp(8));row.setBackgroundColor(Color.rgb(35,25,51));
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);params.bottomMargin=dp(5);page.addView(row,params);
         }
