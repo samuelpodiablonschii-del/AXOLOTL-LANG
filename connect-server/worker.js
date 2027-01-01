@@ -1,6 +1,7 @@
 function equalHash(a,b){if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;}
 function usersForChatName(key,users){return users?.[key]?.username||key;}
 function accountBanned(user){return !!user&&(user.banned===true||Number(user.bannedUntil||0)>Date.now());}
+export function leaderboardValue(user,metric){if(metric==="roomJoins")return Number(user?.roomStats?.totalJoins)||0;const field=metric==="characters"?"totalCharacters":metric==="lines"?"totalLines":"totalSeconds";return Number(user?.codingStats?.[field])||0;}
 const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Cache-Control":"no-store"};
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json; charset=utf-8",...CORS}});
 
@@ -273,9 +274,8 @@ export class TrgConnectRoom{
  if(path==="stats/leaderboard"&&req.method==="GET"){
   if(!username)return json({error:"Sign in required."},401);
   const metric=String(new URL(req.url).searchParams.get("metric")||"seconds");
-  const field=metric==="characters"?"totalCharacters":metric==="lines"?"totalLines":metric==="roomJoins"?"totalRoomJoins":"totalSeconds";
   const users=await this.ctx.storage.get("users")||{};
-  const entries=Object.values(users).filter(user=>user&&!accountBanned(user)).map(user=>({username:user.username,displayName:user.displayName||user.username,value:metric==="roomJoins"?(Number(user.roomStats?.totalJoins)||0):(Number(user.codingStats?.[field])||0)}));
+  const entries=Object.values(users).filter(user=>user&&!accountBanned(user)).map(user=>({username:user.username,displayName:user.displayName||user.username,value:leaderboardValue(user,metric)}));
   entries.sort((a,b)=>b.value-a.value||a.username.localeCompare(b.username));
   return json({metric,entries:entries.slice(0,50)});
  }
