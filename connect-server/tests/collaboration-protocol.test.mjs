@@ -112,6 +112,16 @@ test("reconnect resync restores the committed room snapshot without replaying st
   assert.equal(snapshot.type, "connected");
   assert.equal(snapshot.project["main.axo"].content, "committed");
   assert.equal(snapshot.project["main.axo"].revision, 1);
+  assert.equal(snapshot.sequence, 1);
+});
+
+test("resync sequence watermark advances with committed room operations", async () => {
+  const h = makeHarness(), alice = h.socket("Alice");
+  await h.room.webSocketMessage(alice, JSON.stringify({
+    type: "edit", payload: { path: "main.axo", text: "v1", baseRevision: 0, operationId: "watermark-1" }
+  }));
+  await h.room.webSocketMessage(alice, JSON.stringify({ type: "resync" }));
+  assert.equal(alice.messages.at(-1).sequence, 1);
 });
 
 test("revoked room membership closes an already-connected socket before accepting edits", async () => {
