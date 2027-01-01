@@ -16,13 +16,18 @@ function makeHarness() {
   const room = new TrgConnectRoom(ctx, {});
   function socket(username) {
     const messages = [];
+    const token = "token-" + username;
+    const participants = values.get("participants") || {};
+    participants[token] = participants[token] || { username, joinedAt: Date.now() };
+    values.set("participants", participants);
+    let attachment = { username, participantToken: token, color: "#b197fc", connectedAt: Date.now(), lastSeenAt: Date.now() };
     const ws = {
       readyState: 1,
       messages,
       send(raw) { messages.push(JSON.parse(raw)); },
-      close(code, reason) { this.closed = { code, reason }; },
-      deserializeAttachment() { return { username, color: "#b197fc", connectedAt: 1, lastSeenAt: Date.now() }; },
-      serializeAttachment() {}
+      close(code, reason) { this.closed = { code, reason }; this.readyState = 3; },
+      deserializeAttachment() { return structuredClone(attachment); },
+      serializeAttachment(value) { attachment = structuredClone(value); }
     };
     sockets.push(ws);
     return ws;
@@ -92,4 +97,59 @@ test("resync returns the authoritative room snapshot without writing", async () 
   assert.equal(connected.type, "connected");
   assert.equal(connected.project["main.axo"].revision, 7);
   assert.equal((await h.ctx.storage.get("project"))["main.axo"].revision, 7);
+});
+
+
+test("reconnect resync restores the committed room snapshot without replaying stale local text", async () => {
+  const h = makeHarness(), first = h.socket("Alice");
+  await h.room.webSocketMessage(first, JSON.stringify({
+    type: "edit", payload: { path: "main.axo", text: "committed", baseRevision: 0, operationId: "before-drop" }
+  }));
+  first.close(1006, "simulated network loss");
+  const reconnected = h.socket("Alice");
+  await h.room.webSocketMessage(reconnected, JSON.stringify({ type: "resync" }));
+  const snapshot = reconnected.messages.at(-1);
+  assert.equal(snapshot.type, "connected");
+  assert.equal(snapshot.project["main.axo"].content, "committed");
+  assert.equal(snapshot.project["main.axo"].revision, 1);
+});
+
+test("revoked room membership closes an already-connected socket before accepting edits", async () => {
+  const h = makeHarness(), alice = h.socket("Alice");
+  const participants = await h.ctx.storage.get("participants");
+  delete participants["token-Alice"];
+  await h.ctx.storage.put("participants", participants);
+  await h.room.webSocketMessage(alice, JSON.stringify({
+    type: "edit", payload: { path: "main.axo", text: "must not persist", baseRevision: 0, operationId: "revoked-write" }
+  }));
+  assert.equal(alice.closed.code, 4003);
+  assert.equal(await h.ctx.storage.get("project"), undefined);
+});
+
+test("expired room membership is rejected during WebSocket authentication", async () => {
+  const h = makeHarness();
+  await h.ctx.storage.put("meta", { id: "ROOM1234", owner: "Owner", ownerToken: "owner-secret" });
+  const participants = await h.ctx.storage.get("participants");
+  participants["token-Alice"].joinedAt = Date.now() - 604800001;
+  await h.ctx.storage.put("participants", participants);
+  const response = await h.room.fetch(new Request("https://room/ws", {
+    headers: { Upgrade: "websocket", Authorization: "Bearer token-Alice" }
+  }));
+  assert.equal(response.status, 401);
+});
+
+test("heartbeat timeout closes stale sockets during the Durable Object alarm", async () => {
+  const h = makeHarness(), alice = h.socket("Alice");
+  const attachment = alice.deserializeAttachment();
+  attachment.lastSeenAt = Date.now() - 46000;
+  alice.serializeAttachment(attachment);
+  await h.room.alarm();
+  assert.equal(alice.closed.code, 4008);
+});
+
+test("revoked credentials cannot continue sending heartbeat messages", async () => {
+  const h = makeHarness(), alice = h.socket("Alice");
+  await h.ctx.storage.put("participants", {});
+  await h.room.webSocketMessage(alice, JSON.stringify({ type: "heartbeat" }));
+  assert.equal(alice.closed.code, 4003);
 });
