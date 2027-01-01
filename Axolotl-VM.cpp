@@ -2731,16 +2731,9 @@ namespace axolotlvm{
                             const auto&fn=p.functions[found->second];
                             const auto argumentCount=static_cast<std::size_t>(i.number);
                             if(argumentCount!=fn.params.size())throw std::runtime_error("function "+i.text+" expects "+std::to_string(fn.params.size())+" arguments");
-                            // Pop directly into parameter slots in reverse order.
-                            // This preserves argument order without allocating a
-                            // temporary vector on every function invocation.
+                            // Validate before changing VM state. Arguments stay
+                            // on the operand stack until local slots are saved below.
                             if(argumentCount>fn.params.size())throw std::runtime_error("invalid function argument count");
-                            for(std::size_t n=argumentCount;n>0;--n){
-                                const auto slot=fn.params[n-1];
-                                vars[slot]=pop();
-                                types[slot]="dynamic";
-                                initialized[slot]=1;
-                            }
                             if(callFrames.size()>=1024)throw std::runtime_error("maximum function call depth exceeded");
                             CallFrame frame;
                             frame.returnPc=pc;
@@ -2758,6 +2751,15 @@ namespace axolotlvm{
                                 );
                             }
                             callFrames.push_back(std::move(frame));
+                            // Transfer arguments directly from the operand stack.
+                            // Reverse order preserves the original left-to-right
+                            // parameter mapping and avoids a per-call heap allocation.
+                            for(std::size_t n=argumentCount;n>0;--n){
+                                const auto slot=fn.params[n-1];
+                                vars[slot]=pop();
+                                types[slot]="dynamic";
+                                initialized[slot]=1;
+                            }
                             pc=fn.entry;
                             break;
                         }
