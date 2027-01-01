@@ -50,7 +50,7 @@ jobs:
             -sDISABLE_EXCEPTION_CATCHING=0 \
             -sASYNCIFY=1 \
             -s'EXPORTED_FUNCTIONS=["_axolotl_web_run","_axolotl_web_get_ui_snapshot","_malloc","_free"]' \
-            -s'EXPORTED_RUNTIME_METHODS=["ccall","lengthBytesUTF8","stringToUTF8","UTF8ToString"]'
+            -s'EXPORTED_RUNTIME_METHODS=["ccall","lengthBytesUTF8","stringToUTF8","UTF8ToString","FS_createDataFile","FS_createPath","FS_unlink"]'
 
       - name: Smoke-test the compiled Axolotl runtime
         shell: bash
@@ -65,6 +65,10 @@ jobs:
           const module = await createAxolotlModule({
             locateFile: name => new URL(name, import.meta.url).href
           });
+          for (const method of ["FS_createDataFile", "FS_createPath", "FS_unlink"]) {
+            if (typeof module[method] !== "function") throw new Error("Missing exported project filesystem method: " + method);
+          }
+          console.log("Project filesystem exports smoke test passed.");
           module.FS_createDataFile("/", "pixel.png", new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pXcAAAAASUVORK5CYII=", "base64")), true, true, true);
           await module.ccall("axolotl_web_run", null, ["string"], [
             'add (ui)\nblock x 10 y 15 w 30 h 20 color #8B5CF6 name panel\nsprite sample "pixel.png" x 50 y 50 w 10 h auto\ntext "Axolotl preview" x 10 y 42 size 6 color #FFFFFF\nsay "Axolotl WebAssembly smoke test passed"'
