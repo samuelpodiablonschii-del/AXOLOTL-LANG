@@ -235,6 +235,34 @@ export class TrgConnectRoom{
   await this.ctx.storage.put("invitations",invites);
   return json({deleted:true,id,registryCleaned:true,projectWasAlreadyMissing:deleted.status===404});
  }
+ if(path==="admin/account/delete"&&req.method==="POST"){
+  if(!currentUser||currentUser.role!=="admin")return json({error:"Administrator access required."},403);
+  const target=String(d.username||"").trim().toLowerCase(),users=await this.ctx.storage.get("users")||{},victim=users[target];
+  if(!victim)return json({error:"Account not found."},404);
+  if(target===String(currentUser.username||"").toLowerCase())return json({error:"You cannot delete the account currently administering this request."},403);
+  if(victim.role==="admin"||target==="samuel")return json({error:"Administrator accounts are protected from deletion."},403);
+  const friends=await this.ctx.storage.get("friends")||{},requests=await this.ctx.storage.get("friendRequests")||{},sessionsNow=await this.ctx.storage.get("sessions")||{},invitations=await this.ctx.storage.get("invitations")||{},owned=await this.ctx.storage.get("ownedRooms")||{},allRooms=await this.ctx.storage.get("allRooms")||{},roomMemberships=await this.ctx.storage.get("roomMemberships")||{},direct=await this.ctx.storage.get("directMessages")||{},groups=await this.ctx.storage.get("chatGroups")||{},groupMessages=await this.ctx.storage.get("groupMessages")||{};
+  for(const room of (roomMemberships[target]||[])){try{const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(room.id));await stub.fetch("https://room/remove-member",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:victim.username,participantToken:room.participantToken})});}catch{}}
+  delete roomMemberships[target];
+  for(const room of (owned[target]||[])){try{const stub=this.env.ROOMS.get(this.env.ROOMS.idFromName(room.id));await stub.fetch("https://room/delete",{method:"POST",headers:{Authorization:"Bearer "+room.ownerToken}});}catch{}}
+  delete owned[target];
+  for(const id of Object.keys(allRooms))if((allRooms[id].owner||"").toLowerCase()===target)delete allRooms[id];
+  for(const k of Object.keys(friends))friends[k]=(friends[k]||[]).filter(x=>x!==target);
+  delete friends[target];
+  for(const k of Object.keys(requests)){const item=requests[k];if(item&&((item.from||"").toLowerCase()===target||(item.to||"").toLowerCase()===target))delete requests[k];}
+  for(const k of Object.keys(sessionsNow))if((sessionsNow[k]?.username||"").toLowerCase()===target)delete sessionsNow[k];
+  for(const k of Object.keys(invitations))invitations[k]=(invitations[k]||[]).filter(x=>(x.owner||"").toLowerCase()!==target);
+  delete invitations[target];
+  for(const k of Object.keys(direct))if(k.split("|").includes(target))delete direct[k];
+  for(const id of Object.keys(groups)){const group=groups[id];if(!group)continue;group.members=(group.members||[]).filter(x=>x!==target);group.admins=(group.admins||[]).filter(x=>x!==target);if(group.owner===target){group.owner=group.members[0]||"";if(group.owner)group.admins=[...new Set([...group.admins,group.owner])];}
+   if(group.members.length===0){delete groups[id];delete groupMessages[id];}
+  }
+  for(const id of Object.keys(groupMessages))groupMessages[id]=(groupMessages[id]||[]).filter(message=>(message.from||"").toLowerCase()!==target);
+  delete users[target];
+  await this.ctx.storage.put("users",users);await this.ctx.storage.put("friends",friends);await this.ctx.storage.put("friendRequests",requests);await this.ctx.storage.put("sessions",sessionsNow);await this.ctx.storage.put("invitations",invitations);await this.ctx.storage.put("ownedRooms",owned);await this.ctx.storage.put("allRooms",allRooms);await this.ctx.storage.put("roomMemberships",roomMemberships);await this.ctx.storage.put("directMessages",direct);await this.ctx.storage.put("chatGroups",groups);await this.ctx.storage.put("groupMessages",groupMessages);
+  const library=await this.ctx.storage.get("publicCodeLibrary")||{};for(const item of Object.values(library))if(String(item.author||"").toLowerCase()===target)item.author="Deleted account";await this.ctx.storage.put("publicCodeLibrary",library);
+  return json({deleted:true,username:victim.username,roomsDeleted:(owned[target]||[]).length});
+ }
  if(path==="admin/rename-account"&&req.method==="POST"){
   if(!currentUser||currentUser.role!=="admin")return json({error:"Administrator access required."},403);
   const oldKey=String(d.username||"").trim().toLowerCase(),newUsername=String(d.newUsername||"").normalize("NFKC").trim(),newKey=newUsername.toLowerCase(),users=await this.ctx.storage.get("users")||{},victim=users[oldKey];
