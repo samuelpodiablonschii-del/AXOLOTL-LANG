@@ -89,9 +89,10 @@ namespace {
             firstButton = false;
         }
         result << "],\"widgets\":[";
-        const auto widgetOrder = sharedUi.drawOrder();
-        for (std::size_t index = 0; index < widgetOrder.size(); ++index) {
-            const axolotl::ui::Widget& widget = *widgetOrder[index];
+        // Reuse the already-built draw order instead of rebuilding the widget
+        // tree a second time on every mobile frame.
+        for (std::size_t index = 0; index < drawOrder.size(); ++index) {
+            const axolotl::ui::Widget& widget = *drawOrder[index];
             if (index) result << ',';
             result << "{\"name\":" << jsonString(widget.name)
             << ",\"label\":" << jsonString(widget.label)
