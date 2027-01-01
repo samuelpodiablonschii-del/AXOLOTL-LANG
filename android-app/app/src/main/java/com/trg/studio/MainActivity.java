@@ -3979,7 +3979,7 @@ public final class MainActivity extends Activity {
         axolotlConnectDocumentRevision = 0L;
         axolotlConnectRevisionPath = currentDocumentName;
         axolotlConnectLastSyncedText = "";
-        axolotlConnectSyncConflict = false;
+        axolotlConnectSyncRebasePending = false;
         axolotlConnectInFlightOperationId = "";
         axolotlConnectInFlightText = "";
         axolotlConnectLoadProjectDocument(axolotlConnectProject);
@@ -4078,7 +4078,7 @@ public final class MainActivity extends Activity {
         axolotlConnectDocumentRevision = Math.max(0L, item.optLong("revision", 0L));
         axolotlConnectRevisionPath = chosen;
         axolotlConnectLastSyncedText = text;
-        axolotlConnectSyncConflict = false;
+        axolotlConnectSyncRebasePending = false;
         axolotlConnectInFlightOperationId = "";
         currentDocumentName = chosen; sourceText = text; openDocuments.put(currentDocumentName, sourceText);
         if (editor != null) {
@@ -4097,7 +4097,7 @@ public final class MainActivity extends Activity {
 
     private void axolotlConnectSendDocument(String type, boolean force) {
         WebSocket socket = axolotlConnectSocket;
-        if (socket == null || editor == null || axolotlConnectSyncConflict || !axolotlConnectCanEdit) return;
+        if (socket == null || editor == null || axolotlConnectSyncRebasePending || !axolotlConnectCanEdit) return;
         if (!currentDocumentName.equals(axolotlConnectRevisionPath)) {
             axolotlConnectRevisionPath = currentDocumentName;
             axolotlConnectDocumentRevision = 0L;
@@ -4129,13 +4129,13 @@ public final class MainActivity extends Activity {
     private void axolotlConnectRebaseLocalText(String remoteText, long remoteRevision) {
         // Rebase stale room revisions silently; never interrupt typing with a modal.
         // Keep the editor's local text intact and advance the base revision to the room copy.
-        axolotlConnectConflictRemoteText = remoteText == null ? "" : remoteText;
-        axolotlConnectConflictRevision = Math.max(axolotlConnectConflictRevision, Math.max(0L, remoteRevision));
-        axolotlConnectDocumentRevision = Math.max(axolotlConnectDocumentRevision, axolotlConnectConflictRevision);
-        axolotlConnectLastSyncedText = axolotlConnectConflictRemoteText;
+        axolotlConnectRebaseRemoteText = remoteText == null ? "" : remoteText;
+        axolotlConnectRebaseRevision = Math.max(axolotlConnectRebaseRevision, Math.max(0L, remoteRevision));
+        axolotlConnectDocumentRevision = Math.max(axolotlConnectDocumentRevision, axolotlConnectRebaseRevision);
+        axolotlConnectLastSyncedText = axolotlConnectRebaseRemoteText;
         axolotlConnectInFlightOperationId = "";
         axolotlConnectInFlightText = "";
-        axolotlConnectSyncConflict = false;
+        axolotlConnectSyncRebasePending = false;
         status.setText("AxoConnect · Room updated; local text preserved");
     }
 
@@ -4249,7 +4249,7 @@ public final class MainActivity extends Activity {
                     axolotlConnectDocumentRevision = remoteRevision;
                     axolotlConnectRevisionPath = currentDocumentName;
                     if (localChanged && remoteChanged && !localText.equals(remoteText)) {
-                        axolotlConnectShowConflict(remoteText, remoteRevision);
+                        axolotlConnectRebaseLocalText(remoteText, remoteRevision);
                     } else if (localChanged && !remoteChanged) {
                         axolotlConnectSendDocument("snapshot", true);
                     } else {
@@ -4269,10 +4269,10 @@ public final class MainActivity extends Activity {
                     axolotlConnectInFlightText = "";
                     if (editor != null && !editor.getText().toString().equals(axolotlConnectLastSyncedText)) scheduleAxolotlConnectSync();
                 }
-            } else if ("conflict".equals(type)) {
+            } else if ("stale_revision".equals(type)) {
                 JSONObject payload = packet.optJSONObject("payload");
                 if (payload != null && currentDocumentName.equals(payload.optString("path")))
-                    axolotlConnectShowConflict(payload.optString("content", ""), payload.optLong("revision", 0L));
+                    axolotlConnectRebaseLocalText(payload.optString("content", ""), payload.optLong("revision", 0L));
             } else if ("protocol_error".equals(type)) {
                 status.setText("Axolotl Connect · Sync protocol error: " + packet.optString("error", "Unknown error"));
             } else if ("edit_lock".equals(type) || "edit_rejected".equals(type)) {
@@ -4290,12 +4290,12 @@ public final class MainActivity extends Activity {
                     axolotlConnectProject.put(path, file);
                     if (path.equals(currentDocumentName)) {
                         String localText = editor == null ? axolotlConnectLastSyncedText : editor.getText().toString();
-                        if (axolotlConnectSyncConflict) {
+                        if (axolotlConnectSyncRebasePending) {
                             // Preserve the editor while refreshing the pending room-side choice.
-                            axolotlConnectConflictRemoteText = text;
-                            axolotlConnectConflictRevision = Math.max(axolotlConnectConflictRevision, revision);
+                            axolotlConnectRebaseRemoteText = text;
+                            axolotlConnectRebaseRevision = Math.max(axolotlConnectRebaseRevision, revision);
                         } else if (!localText.equals(axolotlConnectLastSyncedText) && !localText.equals(text)) {
-                            axolotlConnectShowConflict(text, revision);
+                            axolotlConnectRebaseLocalText(text, revision);
                         } else {
                             axolotlConnectDocumentRevision = revision;
                             axolotlConnectLastSyncedText = text;
@@ -5156,8 +5156,8 @@ public final class MainActivity extends Activity {
                                 String serverText = current.optString("content", "");
                                 long serverRevision = Math.max(0L, current.optLong("revision", 0L));
                                 String localText = editor.getText().toString();
-                                if (!axolotlConnectSyncConflict && !localText.equals(axolotlConnectLastSyncedText) && !serverText.equals(axolotlConnectLastSyncedText) && !localText.equals(serverText)) {
-                                    axolotlConnectShowConflict(serverText, serverRevision);
+                                if (!axolotlConnectSyncRebasePending && !localText.equals(axolotlConnectLastSyncedText) && !serverText.equals(axolotlConnectLastSyncedText) && !localText.equals(serverText)) {
+                                    axolotlConnectRebaseLocalText(serverText, serverRevision);
                                 } else if (localText.equals(axolotlConnectLastSyncedText) && !localText.equals(serverText)) {
                                     axolotlConnectDocumentRevision = serverRevision;
                                     axolotlConnectLastSyncedText = serverText;
@@ -5181,7 +5181,7 @@ public final class MainActivity extends Activity {
         if(axolotlConnectSocket!=null){axolotlConnectSocket.close(1000,"Left room");axolotlConnectSocket=null;}
         axolotlConnectRoomId="";axolotlConnectParticipantToken="";axolotlConnectSetEditPermission(true);
         axolotlConnectRoomParticipants=new JSONArray();axolotlConnectRefreshRoomInfo();
-        axolotlConnectSyncConflict=false;axolotlConnectInFlightOperationId="";axolotlConnectInFlightText="";
+        axolotlConnectSyncRebasePending=false;axolotlConnectInFlightOperationId="";axolotlConnectInFlightText="";
         axolotlConnectReconnectAttempts=0;axolotlConnectRemoteCursors.clear();
         if(axolotlConnectCursorOverlay!=null)axolotlConnectCursorOverlay.removeAllViews();
         status.setText("AxoConnect · Disconnected"); Toast.makeText(this,"Left collaboration room.",Toast.LENGTH_SHORT).show();
