@@ -108,13 +108,35 @@ Main types:
   code       Reusable source/code value.
   unit       Measurement value with a unit suffix.
 
-If no initial value is supplied, the variable receives the current default for
-its type. Common defaults are 0 for num, false for toggle, and opaque white for
-color. Change a type's default before declaring variables of that type:
+DEFAULT VALUES
+--------------
+A num variable defaults to 0. You do not need to write a default command to
+make this happen:
+
+    num score
+    say score
+    // Output: 0
+
+Other built-in defaults include false for toggle and opaque white for color.
+word has no useful automatic text value, so initialise it before relying on
+its contents.
+
+The optional default TYPE VALUE command changes the default used by later
+declarations of that type. It does not change the built-in default unless you
+explicitly run it. For example, this deliberately overrides num's normal
+default of 0:
 
     default num 100
     num starting_health
-    say "Starting health:", starting_health
+    say starting_health
+    // Output: 100
+
+To restore the normal numeric default for subsequent declarations, use:
+
+    default num 0
+
+Declare variables after setting a custom default; existing variables are not
+retroactively changed by changing a type's default.
 
 A word containing one ordinary token can be unquoted in a declaration:
 
@@ -1907,12 +1929,10 @@ say "Score:" , score
 say "Status:" , state
 
 Variable names are case-sensitive. Command names are case-insensitive.
-A declaration without an explicit value uses the current default for its type.
-You can change a type's default with: default TYPE VALUE
-Example:
-default num 100
-num starting_health
-say "Starting health:" , starting_health
+A num declaration without an explicit value starts at 0 unless a previous
+default num VALUE command has deliberately changed the default for later num
+declarations. The normal default is restored with default num 0. A changed
+default applies to later declarations, not variables that already exist.
 
 3. OUTPUT AND INPUT
 say accepts quoted literal text, declared variable names, and numeric/boolean
