@@ -226,6 +226,34 @@ Example:
     num power = a ^ 2
     num result = (a + b) * 2
 
+Update an existing numeric variable with a compound assignment operator:
+
+    num score = 10
+    score += 5    // score is now 15
+    score -= 2    // score is now 13
+    score *= 3    // score is now 39
+    score /= 3    // score is now 13
+    score %= 5    // score is now 3
+    score ^= 2    // score is now 9
+    score++       // score is now 10
+    score--       // score is now 9
+
+Compound assignment operators:
+
+    +=   add the right-hand expression to the variable
+    -=   subtract the right-hand expression
+    *=   multiply by the right-hand expression
+    /=   divide by the right-hand expression
+    %=   store the remainder after division
+    ^=   raise the current value to the right-hand power
+    ++   increase by 1
+    --   decrease by 1
+
+These operators require an existing numeric variable. The right-hand side
+can be a numeric literal, another numeric variable, or a numeric expression.
+Division and remainder by zero are errors. For example, score += amount is
+equivalent to score = score + amount.
+
 Comparison operators:
 
     =    equal
@@ -898,6 +926,13 @@ are not arbitrary process pointers. Documented limits are 64 MiB per block
 and 256 MiB total live allocations. Types include u8/u16/u32/u64,
 i8/i16/i32/i64, f32, and f64. Exact 64-bit integer values must not be routed
 through floating-point conversion.
+
+FULL MEMORY REFERENCE
+---------------------
+The dedicated memory guide is in the repository at
+[Axolotl-MEMORY-GUIDE.md](Axolotl-MEMORY-GUIDE.md). It contains the complete
+working example, command reference, supported types, allocation limits,
+bounds-checking rules, and platform notes.
 
 20.2 Manual register and pixel tools
 
