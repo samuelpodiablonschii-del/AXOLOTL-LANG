@@ -1905,8 +1905,10 @@ public final class MainActivity extends Activity {
         editorDocument.setOrientation(LinearLayout.VERTICAL);
         editorDocument.setBackgroundColor(Color.argb(150, 14, 12, 23));
         editorDocument.addView(codePane, new LinearLayout.LayoutParams(-1, -2));
-        View editorBottomSpace = new View(this);
+        FrameLayout editorBottomSpace = new FrameLayout(this);
         editorBottomSpace.setBackgroundColor(Color.argb(150, 14, 12, 23));
+        editorBottomSpace.setClipChildren(false);
+        editorBottomSpace.setClipToPadding(false);
         LinearLayout.LayoutParams bottomSpaceParams =
                 new LinearLayout.LayoutParams(-1, dp(200));
         editorDocument.addView(editorBottomSpace, bottomSpaceParams);
@@ -1965,7 +1967,8 @@ public final class MainActivity extends Activity {
             }
         });
         axolotlConnectRoomInfoView.setVisibility(View.GONE);
-        editorScreen.addView(axolotlConnectRoomInfoView, 2, new LinearLayout.LayoutParams(-1, dp(64)));
+        FrameLayout.LayoutParams roomPanelParams = new FrameLayout.LayoutParams(-1, dp(64), Gravity.TOP | Gravity.START);
+        editorBottomSpace.addView(axolotlConnectRoomInfoView, roomPanelParams);
         axolotlConnectRoomInfoView.loadUrl(AxolotlConnectClient.BASE + "/room-panel");
         root.addView(editorSurface, new LinearLayout.LayoutParams(-1, 0, 1));
         loadEditorBackground();
@@ -4402,7 +4405,7 @@ public final class MainActivity extends Activity {
                 axolotlConnectRoomInfoExpanded = expanded;
                 axolotlConnectRoomPanelMemberCount = Math.max(0, memberCount);
                 if (axolotlConnectRoomInfoView == null) return;
-                LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) axolotlConnectRoomInfoView.getLayoutParams();
+                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) axolotlConnectRoomInfoView.getLayoutParams();
                 if (params != null) {
                     params.height = dp(expanded ? Math.min(220, 64 + axolotlConnectRoomPanelMemberCount * 22) : 64);
                     axolotlConnectRoomInfoView.setLayoutParams(params);
