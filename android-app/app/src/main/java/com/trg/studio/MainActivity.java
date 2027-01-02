@@ -1967,8 +1967,16 @@ public final class MainActivity extends Activity {
             }
         });
         axolotlConnectRoomInfoView.setVisibility(View.GONE);
-        FrameLayout.LayoutParams roomPanelParams = new FrameLayout.LayoutParams(-1, dp(64), Gravity.TOP | Gravity.START);
-        editorBottomSpace.addView(axolotlConnectRoomInfoView, roomPanelParams);
+        // Keep the server-rendered room control in the narrow strip directly below
+        // the Studio buttons, overlaying the top edge of the code area. Offset it
+        // past the line-number gutter so it never appears beneath the numbers.
+        FrameLayout.LayoutParams roomPanelParams = new FrameLayout.LayoutParams(
+                -1, dp(28), Gravity.TOP | Gravity.START);
+        roomPanelParams.topMargin = dp(138); // 100dp toolbar + 38dp tabs
+        roomPanelParams.leftMargin = dp(42); // clear the line-number gutter
+        roomPanelParams.rightMargin = dp(4);
+        axolotlConnectRoomInfoView.setElevation(dp(8));
+        editorSurface.addView(axolotlConnectRoomInfoView, roomPanelParams);
         axolotlConnectRoomInfoView.loadUrl(AxolotlConnectClient.BASE + "/room-panel");
         root.addView(editorSurface, new LinearLayout.LayoutParams(-1, 0, 1));
         loadEditorBackground();
@@ -4407,7 +4415,7 @@ public final class MainActivity extends Activity {
                 if (axolotlConnectRoomInfoView == null) return;
                 FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) axolotlConnectRoomInfoView.getLayoutParams();
                 if (params != null) {
-                    params.height = dp(expanded ? Math.min(220, 64 + axolotlConnectRoomPanelMemberCount * 22) : 64);
+                    params.height = dp(expanded ? Math.min(190, 54 + axolotlConnectRoomPanelMemberCount * 20) : 28);
                     axolotlConnectRoomInfoView.setLayoutParams(params);
                 }
             });
