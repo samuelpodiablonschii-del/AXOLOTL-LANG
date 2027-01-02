@@ -30692,7 +30692,7 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
             std::string name=trim(line.substr(0,eqPos));
             std::string rawValue=trim(line.substr(eqPos+1));
             char compoundOperator='\0';
-            if(!name.empty()&&(name.back()=='+'||name.back()=='-'||name.back()=='*'||name.back()=='/'||name.back()=='%')){
+            if(!name.empty()&&(name.back()=='+'||name.back()=='-'||name.back()=='*'||name.back()=='/'||name.back()=='%'||name.back()=='^')){
                 compoundOperator=name.back();
                 name=trim(name.substr(0,name.size()-1));
             }
@@ -30822,6 +30822,8 @@ img,video{display:block;max-width:100%;height:auto;border-radius:14px;margin:18p
                                 continue;
                             }
                             numeric=std::fmod(current,numeric);
+                            break;
+                            case '^':numeric=std::pow(current,numeric);
                             break;
                             default:reportError(i+1,"unsupported compound operator",name);
                             continue;
