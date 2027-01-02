@@ -1,0 +1,1193 @@
+AXOLOTL-LANG LEARNING GUIDE
+===========================
+
+PURPOSE
+-------
+This file teaches Axolotl from the first line to larger programs. It explains
+what each core command does, how to write it, and how to combine commands.
+
+Use dictionary.txt as the full command-name and library index. Use
+Axolotl-SYNTAX-STANDARD.md as the canonical grammar contract. The C++
+interpreter is the compatibility reference when documentation conflicts.
+Never invent a command or claim platform support without checking it.
+
+Axolotl source files normally use .axo. Older .trg files remain supported.
+This guide describes the C++ interpreter language. AXOLOTLVM and the
+experimental C frontend implement smaller documented subsets.
+
+CONTENTS
+--------
+01 First program and comments
+02 Libraries
+03 Variables and types
+04 Output and input
+05 Expressions and assignment
+06 Conditions
+07 Loops
+08 break and continue
+09 Functions and return values
+10 Structs and objects
+11 Lists
+12 Dictionaries, sets, stacks, and queues
+13 Text and conversion commands
+14 Files and projects
+15 Errors and tests
+16 UI, art, animation, physics, and controls
+17 Audio
+18 Network and web
+19 Data and databases
+20 Memory and manual tools
+21 Math, units, and utilities
+22 Platform-specific libraries
+23 How to read command signatures
+24 Complete command-family index
+25 Common mistakes
+26 Complete example
+27 Accuracy and runtime limitations
+
+01. FIRST PROGRAM AND COMMENTS
+------------------------------
+
+    say "Hello, Axolotl!"
+
+say writes output. Literal text in say must be surrounded by double quotes.
+A comment starts with // and continues to the end of that line:
+
+    // This is a comment.
+    say "This line runs."
+
+Axolotl uses parentheses for multi-line blocks, not curly braces:
+
+    if true (
+        say "This block runs."
+    )
+
+Indentation helps readability, but parentheses define the block.
+
+02. LIBRARIES
+-------------
+
+A library enables a group of commands. Enable it before using its commands:
+
+    add (ui)
+    add (physics)
+    add (audio)
+
+Use only the libraries a program needs. The syntax-standard v2 contract uses
+add (LIBRARY). Some newer README examples also document use LIBRARY; check
+the interpreter revision before changing an existing project's import form.
+
+add (all) enables the built-in library set. A smaller explicit list makes a
+program's dependencies clearer.
+
+A library does not change the block grammar or assignment rules. UI, physics,
+and audio still use the same variables, expressions, and parentheses as core
+Axolotl.
+
+03. VARIABLES AND TYPES
+-----------------------
+
+Declare a variable before using it. Put the type first, then its name, then an
+optional initial value:
+
+    word player_name = "Alex"
+    num score = 10
+    toggle alive = true
+    color accent = #8B5CF6
+
+Main types:
+
+  word       Text. Example: word title = "Level One"
+  num        Number. Example: num speed = 4.5
+  toggle     Boolean true/false. Example: toggle ready = false
+  color      Colour. Example: color panel = #252033
+  list       Ordered collection. Example: list scores = 10, 20, 30
+  dictionary Key/value collection. Example: dictionary player
+  stack      Last-in-first-out collection. Example: stack history
+  queue      First-in-first-out collection. Example: queue jobs
+  code       Reusable source/code value.
+  unit       Measurement value with a unit suffix.
+
+If no initial value is supplied, the variable receives the current default for
+its type. Common defaults are 0 for num, false for toggle, and opaque white for
+color. Change a type's default before declaring variables of that type:
+
+    default num 100
+    num starting_health
+    say "Starting health:", starting_health
+
+A word containing one ordinary token can be unquoted in a declaration:
+
+    word player = Alex
+    word state = Ready
+    word title = "Level One"
+
+Use quotes when text contains spaces or when leading/trailing spaces matter.
+In say, literal text must always be quoted.
+
+Variable names are case-sensitive. Command names are case-insensitive.
+Choose clear names such as player_score.
+
+Assign to an existing variable with =:
+
+    num score = 10
+    score = score + 5
+
+Do not use var or let for declarations. Do not use set, +=, -=, ++, or -- as
+the normal assignment style. Declare with a type, then assign with NAME =.
+
+Multiple assignment can swap values:
+
+    num left = 2
+    num right = 9
+    left, right = right, left
+
+Both sides must contain the same number of values.
+
+04. OUTPUT AND INPUT
+--------------------
+
+say is Axolotl's output command:
+
+    word name = "Alex"
+    num score = 42
+    say "Hello", name
+    say "Score:", score
+
+A comma inserts one space. Adjacent values without a comma concatenate
+directly. A period inserts a newline:
+
+    say "First", "Second"
+    say "First". "Second"
+
+Every literal text value in say must be quoted. An unquoted name is treated
+as a variable. An undeclared name contributes no value and can produce a
+warning. The plus sign is arithmetic, not text joining. A slash is division.
+
+Numbers and boolean literals may be unquoted:
+
+    say 100
+    say true
+
+ask obtains input and stores the response in a destination variable:
+
+    word player_name = ""
+    ask "What is your name?" player_name
+    say "Welcome", player_name
+
+The final token is the destination variable. In the quoted prompt form, the
+quoted prompt comes before that destination. Do not include the destination
+variable in the prompt itself. The host may show input in a terminal, editor
+prompt, or platform-specific interface.
+
+05. EXPRESSIONS AND ASSIGNMENT
+------------------------------
+
+Arithmetic operators:
+
+    +   addition
+    -   subtraction
+    *   multiplication
+    /   division
+    %   remainder
+    ^   power, where supported
+
+Example:
+
+    num a = 12
+    num b = 5
+    num total = a + b
+    num difference = a - b
+    num product = a * b
+    num quotient = a / b
+    num remainder = a % b
+    num power = a ^ 2
+    num result = (a + b) * 2
+
+Comparison operators:
+
+    =    equal
+    !=   not equal
+    <    less than
+    <=   less than or equal
+    >    greater than
+    >=   greater than or equal
+
+Logical operators:
+
+    and  both conditions must be true
+    or   at least one condition must be true
+    not  reverses a condition
+
+Use one equals sign for equality in conditions. Do not use == in new Axolotl
+code. Assignment and equality both use =; the surrounding statement tells
+the interpreter which meaning applies.
+
+06. CONDITIONS: if, else if, else
+---------------------------------
+
+if runs a block only when its condition is true:
+
+    num score = 75
+    if score >= 50 (
+        say "Passed."
+    )
+
+else runs when the preceding if condition is false:
+
+    if score >= 50 (
+        say "Passed."
+    )
+    else (
+        say "Try again."
+    )
+
+else if checks another condition when the earlier condition was false:
+
+    if score >= 90 (
+        say "Excellent."
+    )
+    else if score >= 70 (
+        say "Good."
+    )
+    else if score >= 50 (
+        say "Passed."
+    )
+    else (
+        say "Not passed."
+    )
+
+Combine conditions with and, or, and not:
+
+    toggle has_key = true
+    toggle door_open = false
+    if has_key = true and door_open = false (
+        say "The door can be opened."
+    )
+
+Every block uses parentheses. else and else if attach to the preceding if.
+
+07. LOOPS
+----------
+
+A loop repeats code. Choose the loop type that matches the job.
+
+07.1 while — repeat while a condition is true
+
+    num count = 0
+    while count < 5 (
+        say count
+        count = count + 1
+    )
+
+The condition is checked before each iteration. Make sure something inside
+the loop can eventually make the condition false. Otherwise it may continue
+until the runtime's safety limit or until the program is stopped.
+
+Countdown example:
+
+    num countdown = 3
+    while countdown > 0 (
+        say countdown
+        countdown = countdown - 1
+    )
+    say "Finished."
+
+07.2 repeat — run a fixed number of times
+
+    repeat 4 (
+        say "This runs four times."
+    )
+
+A numeric variable can be used as the live countdown:
+
+    num remaining = 3
+    repeat remaining (
+        say "Remaining:", remaining
+    )
+    say "Now remaining is", remaining
+
+In the variable form, the block sees the current counter and Axolotl
+decreases it after each completed iteration. An expression such as
+repeat remaining + 2 uses an internal counter and leaves the variable alone.
+The documented repeat count is a whole number from 0 through 100000.
+
+07.3 for each — visit collection items
+
+    list names = "Alex", "Sam", "Taylor"
+    for each name in names (
+        say name
+    )
+
+The iterator name receives the current item. Use this for collections when
+you want to process every item without manually tracking an index.
+
+07.4 every — schedule repeating work
+
+    every 250ms (
+        say "A quarter of a second passed."
+    )
+
+every schedules work while the program remains active. It is useful for timed
+UI/game updates. Supported time suffixes include ms and s; frame suffix f is
+also documented (1f is 1/60 second).
+
+07.5 at — schedule by frames per second
+
+    at 60fps (
+        // update work
+    )
+
+at RATEfps schedules a repeating block at the requested rate. The documented
+rate is greater than 0 and no higher than 1000fps. Scheduling is cooperative;
+it does not create a new worker thread.
+
+07.6 wait — pause
+
+    wait 250ms
+    wait 2s
+
+Use wait for a deliberate pause. Avoid long waits in time-critical update
+blocks unless that pause is intended.
+
+08. break AND continue
+---------------------
+
+break leaves the nearest enclosing loop:
+
+    num index = 0
+    while index < 10 (
+        index = index + 1
+        if index = 4 (
+            break
+        )
+        say index
+    )
+
+continue skips the rest of the current iteration and proceeds to the next:
+
+    num index = 0
+    while index < 5 (
+        index = index + 1
+        if index = 3 (
+            continue
+        )
+        say index
+    )
+
+Use these inside a loop. break does not stop the whole program; stop ends the
+current script action.
+
+09. FUNCTIONS: define, return, ->
+---------------------------------
+
+A function is a named block that can be called more than once:
+
+    define greet name (
+        say "Hello", name
+    )
+
+    greet "Alex"
+    greet "Sam"
+
+Parameters are the names after the function name. The caller supplies values
+in the same order.
+
+A function can return a value:
+
+    define add_scores first second (
+        return first + second
+    )
+
+    add_scores 10 5 -> total
+    say "Total:", total
+
+return sends a result back to the caller. -> RESULT_VARIABLE stores that
+returned value in a variable. Functions can call other functions and can be
+recursive where supported by the selected runtime.
+
+A function can also do work without returning a value:
+
+    define announce message (
+        say message
+    )
+    announce "Game started"
+
+code variables can store reusable code blocks in the C++ interpreter:
+
+    code show_status = (
+        say "The game is running."
+    )
+    show_status
+
+Use define for ordinary named functions with parameters and return values.
+Use code values when the feature specifically calls for reusable source blocks.
+
+10. STRUCTS AND OBJECTS
+-----------------------
+
+A struct defines a reusable group of typed fields. It is a simple data
+container; it does not define methods or inheritance.
+
+    struct Player (
+        word name = "Alex"
+        num score = 0
+        toggle active = true
+    )
+
+Create a named instance with new:
+
+    new Player hero
+
+Read or update fields with dot notation:
+
+    say hero.name
+    hero.score = 10
+    hero.active = false
+    say hero.name, "score:", hero.score
+
+The struct definition describes the fields. new Player hero creates an
+instance named hero. Each instance has its own field values. Use a struct
+when several related values belong together instead of creating many
+unrelated variables.
+
+Core object declarations are also available for named property templates:
+
+    object rock (
+        toughness 4
+        durability 80
+        smoothness 5
+        w 10
+        h 6
+    )
+
+Properties can be read with qualified names such as rock.toughness, rock.w,
+and rock.h. spawn object rock 3 creates three instances when the relevant
+runtime/library is active. delete rock_1 deletes one named instance.
+edit object rock ( durability 60 ) updates template properties and matching
+live instances. delete object all removes spawned instances but keeps the
+template.
+
+Do not confuse struct data containers with object world/UI templates.
+
+11. LISTS
+---------
+
+A list is an ordered collection. Normal list indexes start at zero:
+
+    list scores = 10, 20, 30
+    get scores 0 first_score
+    say first_score
+
+Common operations:
+
+    push scores 40
+    get scores 1 selected_score
+    insert scores 1 15
+    remove scores 2
+    length scores score_count
+    sort scores
+    reverse scores
+    pop scores last_score
+
+push adds an item to the end. get reads an item. insert adds at an index.
+remove removes an item at the specified index in the relevant list form.
+pop removes the final item and stores it in the destination variable.
+length obtains the number of items. sort orders items and reverse reverses
+their order.
+
+Convert between text and lists:
+
+    split "red|green|blue" "|" colours
+    join colours ", " colour_text
+
+for each is the easiest way to visit every item:
+
+    for each colour in colours (
+        say colour
+    )
+
+Other documented list operations include replace_at, unique, map, filter,
+take, and drop. Check dictionary.txt for each exact signature; some forms
+differ between list, stack, queue, and extension-library commands.
+
+Numeric arrays are separate from generic lists and use contiguous numeric
+storage:
+
+    num_array samples
+    num_array_push samples 2.5
+    num_array_push samples 7
+    num_array_get samples 1 sample_value
+    num_array_length samples sample_count
+    num_array_sum samples total
+
+Numeric-array indexes are zero-based and values must be finite.
+
+12. DICTIONARIES, SETS, STACKS, AND QUEUES
+-----------------------------------------
+
+12.1 Dictionaries
+
+A dictionary stores values under text keys:
+
+    dictionary player
+    dict_set player name "Alex"
+    dict_set player score 250
+    dict_get player name loaded_name
+    dict_has player score has_score
+    dict_count player field_count
+    dict_keys player player_keys
+    dict_remove player score
+
+A dictionary is useful when values have meaningful keys rather than numeric
+positions. Nested keys can use dot notation where supported, for example
+profile.city.
+
+12.2 Sets
+
+A set stores unique values:
+
+    set_create visited
+    set_add visited "forest"
+    set_add visited "cave"
+    set_add visited "forest"
+    set_has visited "cave" found_cave
+    set_count visited visited_count
+    set_remove visited "forest"
+
+Adding an existing value does not create a duplicate.
+
+12.3 Stacks
+
+A stack is last-in, first-out:
+
+    stack history
+    stack_push history "screen_one"
+    stack_push history "screen_two"
+    stack_peek history current_screen
+    stack_pop history previous_screen
+
+The most recently pushed item is the next one removed.
+
+12.4 Queues
+
+A queue is first-in, first-out:
+
+    queue jobs
+    queue_enqueue jobs "download"
+    queue_enqueue jobs "save"
+    queue_peek jobs next_job
+    queue_dequeue jobs finished_job
+
+The oldest queued item is the next one removed.
+
+13. TEXT AND CONVERSION COMMANDS
+--------------------------------
+
+Common text helpers:
+
+    upper "hello" upper_text
+    lower "HELLO" lower_text
+    trim "  hello  " clean_text
+    contains "axolotl language" "language" has_word
+    starts_with "Axolotl" "Axo" has_prefix
+    ends_with "program.axo" ".axo" is_axo
+    index_of "Axolotl" "lot" position
+    replace "red blue" "blue" "green" updated_text
+    substring "Axolotl" 0 3 first_part
+    length "Axolotl" character_count
+
+index_of returns -1 when the searched text is not found. split creates a
+list; join combines a list into text. find, find_position, count_text,
+unique, replace_text, and regex are also indexed in the command dictionary.
+Check exact signatures before using less common forms.
+
+JSON and data conversion commands are library-dependent. Enable the matching
+library, then use the action and result-variable form documented in
+dictionary.txt. Do not assume a JSON command is available in every runtime.
+
+14. FILES AND PROJECT OPERATIONS
+--------------------------------
+
+File operations work with project files and paths:
+
+    word contents = ""
+    read_file "data/save.txt" contents
+    write_file "data/save.txt" contents
+    append_file "data/log.txt" "A new line"
+    file_exists "data/save.txt" file_found
+    file_size "data/save.txt" bytes
+
+Other file commands listed in the dictionary include copy_file, move_file,
+delete_file, rename_file, list_files, create_directory, and make_directory.
+Use project-relative paths for project assets and data. Respect the active
+runtime's path restrictions; some extension helpers restrict inspection to
+the active project folder.
+
+connect FILE.axo loads another Axolotl source file into a project in runtimes
+that implement project connection. Check the host implementation before
+relying on it in another runtime.
+
+15. ERRORS, try/catch, AND TESTS
+--------------------------------
+
+Use try and catch to handle supported runtime errors:
+
+    try (
+        // code that may fail
+    )
+    catch error (
+        say "Operation failed:", error
+    )
+
+throw raises an error:
+
+    throw "Invalid game state"
+
+Assertions check assumptions:
+
+    assert score >= 0
+    assert_equal score 10
+
+test provides script-level testing facilities. Exact test forms depend on the
+interpreter test implementation; consult dictionary.txt and the examples.
+Use assertions for conditions that must remain true, such as a score never
+being negative.
+
+error_count and stats are diagnostic tools in the relevant runtime.
+stop ends the current script action. exit is a compatibility spelling for
+ending the current action where supported.
+
+16. UI, ART, ANIMATION, PHYSICS, AND CONTROLS
+---------------------------------------------
+
+Enable UI before creating UI elements:
+
+    add (ui)
+
+A simple UI scene:
+
+    add (ui)
+    background color #171222
+    block name panel x 10 y 10 w 80 h 70 color #29233A
+    text "Welcome" x 15 y 70 size 6 color #FFFFFF
+    button name start label "Start" x 15 y 15 w 30 h 12 (
+        say "Start pressed."
+    )
+
+UI command families include text, button, block, background, image, sprite,
+color, set_text, set_color, move_ui, hide, show_image, and scroll. Exact
+properties vary by element. Prefer named properties such as x, y, w, h,
+color, name, and label rather than guessing positional arguments.
+
+A button's parentheses contain the Axolotl code that runs when it is clicked.
+show and hide control UI visibility. show is not an output command.
+
+16.1 Art
+
+Enable vector/art support:
+
+    add (art)
+
+Art scene creation and SVG interchange:
+
+    art player = create circle x 100 y 100 w 50 h 50 color #FF0000
+    art import "scene.svg"
+    art export "scene.svg"
+    art clear
+
+Supported vector elements include common rectangles, circles, ellipses,
+lines, paths, polygons, polylines, text, and images. Advanced SVG/CSS features
+depend on the platform renderer; do not assume every SVG feature is fully
+rendered.
+
+16.2 Animation
+
+    add (animation)
+    animate player x 10 y 0 fps 60 time 2s
+
+Animation targets a named object and changes requested properties over time.
+Confirm the target exists and that the runtime has an active renderer.
+
+16.3 Physics and collision
+
+    add (physics)
+    add (collision)
+
+Physics commands include gravity, velocity, bounce, collision detection,
+touching, watch_collision, and physics constraints. Example constraint forms:
+
+    physics joint rope_joint body_a body_b 100
+    physics spring spring_link body_a body_b 100 50 5
+    physics constraint_remove rope_joint
+
+Bodies must be registered with physics before constraints can connect them.
+The exact body-creation syntax depends on the UI/art/game setup. Consult the
+physics examples and dictionary before combining advanced physics commands.
+
+16.4 Controls
+
+    add (controls)
+    if key_x = press (
+        say "X is pressed."
+    )
+
+The controls library exposes state variables such as key_* and controller_*.
+Keyboard, controller, and mobile input availability differs by platform.
+
+17. AUDIO
+---------
+
+Enable audio:
+
+    add (audio)
+
+Example sequence:
+
+    audio bpm 112
+    audio wave triangle
+    audio volume 0.65
+    audio drum kick
+    audio note C4 1
+    audio chord C4,E4,G4 1
+    audio rest 1
+    audio drum snare
+    audio play
+
+Common audio commands:
+  audio bpm BPM
+  audio wave sine|square|triangle|saw|noise
+  audio volume VALUE
+  audio tone HZ [BEATS] [VOLUME]
+  audio note NOTE [BEATS] [VOLUME]
+  audio chord NOTE_LIST [BEATS] [VOLUME]
+  audio drum kick|snare|hat [VOLUME]
+  audio rest|step [BEATS]
+  audio play
+  audio render FILE.wav
+  audio clear
+  audio info
+
+Save reusable patterns:
+
+    sound club_beat
+    audio bpm 112
+    audio drum kick
+    audio drum hat
+    audio chord C4,E4,G4 1
+    sound save
+    sound play club_beat
+
+Audio output uses the native audio backend available on the platform. WAV
+rendering is optional; normal playback does not require an exported file.
+
+18. NETWORK AND WEB
+-------------------
+
+Enable network commands:
+
+    add (network)
+
+Synchronous request examples:
+
+    word response = ""
+    http_get "https://example.com" into response
+    say response
+
+    word post_response = ""
+    http_post "https://example.com/api" "name=Alex" into post_response
+
+Asynchronous requests:
+
+    word request_id = ""
+    word response = ""
+    word status = pending
+    http_get_async "https://example.com" into request_id
+
+    while status = pending (
+        http_result request_id response status
+        if status = pending (
+            wait 5ms
+        )
+    )
+
+    if status = complete (
+        say response
+    )
+    http_forget request_id
+
+Async status values include pending, complete, error, and unknown. Release
+completed request entries with http_forget. Network access depends on platform,
+permissions, and host configuration.
+
+The web library also documents web_page, web_text, web_heading, web_button,
+web_color, web_image, and web_show for supported web-runtime UI. These are not
+a general replacement for native UI.
+
+19. DATA AND DATABASES
+----------------------
+
+19.1 Data library
+
+    add (data)
+
+A dataset is a named table. CSV headers provide column names. The data library
+includes loading, selecting, filtering, sorting, grouping, joining, dropping,
+renaming, and statistical operations. A filter/group/join operation creates
+a separate result dataset; sort/drop/rename modify the named dataset according
+to their documented behavior. Numeric statistics skip empty cells. std is
+population standard deviation.
+
+Use exact action signatures in dictionary.txt and data examples. CSV parsing
+supports quoted fields, embedded commas, escaped quotes, and multiline
+fields, subject to documented row/field/column limits.
+
+19.2 Embedded database
+
+    add (database)
+    database open "scores.axolotldb"
+    table create players name score
+    row add players name Alex score 120
+    row get players 0 name first_name
+    row update players 0 score 150
+    database save
+    database close
+
+The database is an Axolotl project-local record store, not SQLite or a remote
+database server. Other documented forms include database, table, row, query,
+and related CRUD commands. Check DATABASE-GUIDE.md for exact current syntax.
+
+20. MEMORY AND MANUAL TOOLS
+---------------------------
+
+20.1 Bounded memory
+
+    add (memory)
+    num handle = 0
+    alloc 1024 -> handle
+    write handle u32 12345
+    read handle u32 -> loaded_value
+    say loaded_value
+    free handle
+
+Memory commands include alloc, resize, free, pointer, offset, read, write,
+copy, memory_size, and memory_address. Handles are opaque and checked; they
+are not arbitrary process pointers. Documented limits are 64 MiB per block
+and 256 MiB total live allocations. Types include u8/u16/u32/u64,
+i8/i16/i32/i64, f32, and f64. Exact 64-bit integer values must not be routed
+through floating-point conversion.
+
+20.2 Manual register and pixel tools
+
+add (manual) enables a bounded virtual-register interface. The manual virtual
+CPU is not unrestricted host assembly. Its documented instruction family
+includes register/memory move, arithmetic, bitwise operations, compare,
+stack push/pop, typed load/store, conditional jumps, and halt.
+
+With both manual and UI enabled, the pixel-buffer API can create, clear, read,
+write, fill, draw lines/circles/text, copy, swap, and present ARGB32 buffers:
+
+    add (manual)
+    add (ui)
+    pixel_buffer create frame 320 180 #FF101018
+    pixel_buffer fill frame 0 0 320 180 #FF101018
+    pixel_buffer line frame 0 0 319 179 #FFFFFFFF
+    pixel_buffer present frame 10 10 80 45
+
+21. MATH, UNITS, AND USEFUL UTILITIES
+-------------------------------------
+
+Core math commands include add, subtract, multiply, divide, random,
+absolute_number, square_root, round_number, minimum, maximum,
+format_number, and distance_between. The math library adds its documented
+math helpers.
+
+    num roll = 0
+    random 1 6 into roll
+    say "Dice:", roll
+
+The unit type stores a measurement literal:
+
+    unit distance = 12.5km
+    unit duration = 250ms
+    unit mass = 2.5kg
+    unit temperature = 21degC
+
+Enable add (units) or add (unitsx) for conversion. The exact conversion form
+is documented in dictionary.txt and the units guide. Conversions reject
+incompatible dimensions. Unit spelling is case-sensitive where SI symbols
+differ (for example m/M, B/bit, and C/Coulomb). UI layout units such as px
+and vw also have renderer-specific meanings.
+
+Other libraries provide geometry, vectors, matrices, easing, probability,
+statistics, graph, sorting, simulation, algebra, date/time, encoding,
+validation, hashing, checksums, compression, and many other utilities.
+Their exact command names are listed in dictionary.txt.
+
+22. PLATFORM-SPECIFIC LIBRARIES
+-------------------------------
+
+Platform commands require the matching host and permissions. A command in
+the dictionary is not proof that the current platform implements it.
+
+  windows        Windows system and process operations
+  linux          Linux system information and file opening
+  android        Android device, app, notification, and accessibility actions
+  powershell     Windows PowerShell operations
+  raspberry      Raspberry Pi-specific operations
+  camera         Camera capture and media inspection
+  microphone     Microphone recording and file inspection
+  bluetooth      Bluetooth discovery and device information
+  gps            Location and coordinate utilities
+  sensors        Device sensor values
+  maps           Map and route-related helpers
+  speech         Text-to-speech and speech utilities
+  notifications  Notification helpers
+  clipboard      Clipboard operations where supported
+  printer        Printer discovery and print operations where supported
+
+Check host permissions and platform availability before depending on these
+commands in a program.
+
+23. HOW TO READ COMMAND SIGNATURES
+----------------------------------
+
+A command signature describes the order of its inputs and outputs. Uppercase
+names are placeholders, not literal words.
+
+  read_file PATH RESULT
+    PATH is a file path; RESULT is the variable that receives the text.
+
+  random MIN MAX into RESULT
+    MIN and MAX are bounds; RESULT receives the chosen number.
+
+  http_get URL into RESPONSE
+    URL is the request address; RESPONSE receives the result.
+
+  physics joint NAME BODY_A BODY_B [LENGTH]
+    NAME is the constraint name; BODY_A and BODY_B are registered bodies.
+    Brackets mean the final argument is optional.
+
+A command may require a library. A command may also be platform-specific.
+Look up the command in dictionary.txt and inspect its focused guide/example
+before assuming its signature. Some dictionary tokens are subcommands or
+properties, not standalone commands.
+
+24. COMPLETE COMMAND-FAMILY INDEX
+---------------------------------
+
+The full current interpreter vocabulary is in dictionary.txt under
+Axolotl COMMAND DICTIONARY and Current editor vocabulary. The following
+index explains how to approach each family. It is not a promise that every
+item is supported by every backend.
+
+CORE VALUES AND FLOW
+  word, num, toggle, color, unit, code
+  say, ask, default, type_of, exists, error_count
+  if, else, else if, while, repeat, for each, every, at, sync
+  break, continue, wait, stop, exit
+  define, function, return, lambda, global
+  switch, case, enum
+  try, catch, throw
+  assert, assert_equal, test, stats
+
+MATH AND NUMBERS
+  add, subtract, multiply, divide
+  add_numbers, subtract_numbers, multiply_numbers, divide_numbers
+  random, absolute_number, square_root, round_number
+  minimum, maximum, format_number, distance_between
+  math, units, convert
+  Use numeric inputs and a destination variable where the signature requests
+  a result. + - * / % ^ are expression operators.
+
+COLLECTIONS
+  list, push, pop, get, insert, remove, replace_at
+  sort, reverse, split, join, length, map, filter, unique
+  dictionary, dict_set, dict_get, dict_has, dict_keys, dict_remove, dict_count
+  set_create, set_add, set_has, set_remove, set_count
+  stack, stack_push, stack_pop, stack_peek
+  queue, queue_enqueue, queue_dequeue, queue_peek
+  num_array and num_array_* operations
+  Choose the collection by access pattern: list=indexed, dictionary=keyed,
+  set=unique membership, stack=last-in-first-out, queue=first-in-first-out.
+
+TEXT, JSON, AND DATA
+  contains, find, find_position, count_text, starts_with, ends_with
+  index_of, replace, replace_text, substring, trim, upper, lower
+  data, json, regex, checksum, compress, binary, bit
+  query, sql, database, db, index, table, row, struct
+  See dictionary.txt for exact signatures and library requirements.
+
+FILES, PROJECTS, AND SYSTEM
+  git, batch, read_file, write_file, append_file, copy_file, move_file
+  delete_file, rename_file, file_exists, file_size, list_files
+  create_directory, make_directory, exists, connect, import, export, run
+  register, registry, register_add, windows, linux, accessibility
+
+MEMORY
+  alloc, resize, free, pointer, offset, read, write, copy
+  memory_size, memory_address, variant_write, variant_read, variant_type
+
+UI, ART, ANIMATION, PHYSICS
+  ui, art, text, button, block, background, image, sprite, color
+  set_text, set_color, move_ui, animate, particle, pixel_buffer
+  physics, collides, touching, watch_collision, hide, show_image, scroll
+  play, play_audio, play_video, time
+
+AUDIO
+  audio bpm, audio wave, audio volume, audio tone, audio note, audio chord
+  audio drum, audio rest, audio step, audio play, audio render
+  audio clear, audio info
+  sound, sound save, sound play, sound use, sound list, sound clear
+
+NETWORK AND WEB
+  http_get, http_post, http_get_async, http_post_async
+  http_result, http_forget
+  web_page, web_text, web_heading, web_button, web_color, web_image, web_show
+  websocket and server families where supported
+
+AI
+  ai and its documented model, tensor, prediction, training, persistence,
+  HBL simulation, consolidation, and evaluation subcommands.
+  Do not assume the dense neural network or HBL features are a general-purpose
+  LLM. Read the AI section of dictionary.txt and its focused guide.
+
+EXTENSION LIBRARIES
+  The dictionary lists import names and generated helper families for video,
+  camera, speech, midi, microphone, bluetooth, gps, sensors, maps, pdf, email,
+  websocket, server, image, spreadsheet, markdown, fonts, clipboard,
+  notifications, archive, datetime, geometry, color, uuid, xml, yaml, checksum,
+  csv, validation, encoding, hashing, randomx, collections, vector3,
+  formatting, matrix, signal, textsearch, datecalc, unitsx, graph,
+  statisticsx, sortx, simulation, algebra, semver, toml, ini, unicode,
+  permutation, markup, jsonschema, protocol, csvtools, tree, and other listed
+  imports.
+
+  Many extension helpers follow a consistent prefix pattern:
+      LIBRARY_text_...
+      LIBRARY_number_...
+      LIBRARY_path_...
+      LIBRARY_list_...
+      LIBRARY_hex_encode ...
+  Example: add (datetime), then use the documented datetime_* command.
+  Do not remove the library prefix or assume the same helper exists under a
+  different library. Exact arguments are in dictionary.txt.
+
+EASY LIBRARY
+  add (easy)
+  play button ... click = show SCREEN
+  shop button ... click = show SCREEN
+  game = show player launch where player drag
+  player bounce off wall
+  wall = edges
+
+  The drag connector is where. This library creates the required basic UI
+  and physics setup for its short-form game statements.
+
+25. COMMON MISTAKES
+-------------------
+
+Wrong:  say Hello
+Right:  say "Hello"
+
+Wrong:  var score = 10
+Right:  num score = 10
+
+Wrong:  set score = 20
+Right:  score = 20
+
+Wrong:  score += 1
+Right:  score = score + 1
+
+Wrong:  if score == 10 (
+Right:  if score = 10 (
+
+Wrong:  loop score < 10 (
+Right:  while score < 10 (
+
+Wrong:  if score > 5 {
+Right:  if score > 5 (
+
+Wrong:  print "Hello"
+Right:  say "Hello"
+
+Wrong:  say "Score: " + score
+Right:  say "Score:", score
+
+Wrong:  use a command without importing its required library
+Right:  add (library_name) before the command
+
+Wrong:  assume a command listed in dictionary.txt works on every platform
+Right:  check runtime and platform support first
+
+26. COMPLETE EXAMPLE PROGRAM
+----------------------------
+
+    word player_name = "Alex"
+    num score = 0
+    toggle playing = true
+    list bonus_points = 5, 10, 15
+
+    struct Player (
+        word name = "Unknown"
+        num points = 0
+        toggle active = true
+    )
+
+    new Player hero
+    hero.name = player_name
+
+    define add_points current amount (
+        return current + amount
+    )
+
+    num index = 0
+    while index < 3 (
+        num bonus = 0
+        get bonus_points index bonus
+        score = add_points score bonus
+        index = index + 1
+    )
+
+    hero.points = score
+
+    if hero.points >= 25 and playing = true (
+        say "Great work,", hero.name
+        say "Final score:", hero.points
+    )
+    else (
+        say "Keep practising,", hero.name
+    )
+
+Review:
+- word, num, and toggle declare typed variables.
+- list stores the three bonus values.
+- struct defines Player fields; new creates hero.
+- define declares add_points; return sends its calculation back.
+- while processes the list; get reads the item at the current index.
+- if chooses the final message.
+- say displays values with comma-separated spacing.
+
+27. ACCURACY AND RUNTIME LIMITATIONS
+------------------------------------
+
+1. The C++ interpreter is the compatibility reference for the complete
+   Axolotl language surface.
+2. AXOLOTLVM bytecode supports a documented subset. Check Axolotl-VM.md before
+   using a command in a bytecode-only program.
+3. The experimental C frontend is also a limited subset, not a replacement
+   for the production C++ interpreter.
+4. Platform-specific libraries require their host and may need permissions,
+   SDK integration, or external services.
+5. The dictionary is an index of recognized vocabulary. Some tokens are
+   subcommands, properties, or internal dispatch words rather than standalone
+   first-word commands.
+6. Do not claim code was compiled or tested unless it was actually run.
+7. When a command's exact syntax is not shown here, consult dictionary.txt,
+   its focused guide, examples, and the relevant interpreter handler.
+8. Keep examples consistent with Axolotl-SYNTAX-STANDARD.md. Do not reintroduce
+   deprecated aliases such as var, let, set-assignment, loop, print, class,
+   or record as the recommended syntax.
+
+END OF LEARNING GUIDE
+=====================
