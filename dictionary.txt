@@ -1702,8 +1702,15 @@ Declare variables with an explicit type:
 - `list names = "Sam", "Alex"` — ordered list.
 - `dictionary profile` — key/value dictionary.
 - `stack history` and `queue jobs` — stack and queue collections.
-Use a declaration before first use. Assignment updates an existing variable:
-`score = score + 1`. There is no separate `set x = ...` assignment form.
+Use a declaration before first use. Assignment updates an existing variable. Compound arithmetic assignment is supported for numeric variables:
+- `score += 1` — add.
+- `score -= 1` — subtract.
+- `score *= 2` — multiply.
+- `score /= 2` — divide (the right-hand value cannot be zero).
+- `score %= 2` — remainder (the right-hand value cannot be zero).
+- `score ^= 2` — raise the current value to a power.
+- `score++` / `score--` — add or subtract 1.
+These are equivalent to `score = score + 1`, `score = score - 1`, and the corresponding full arithmetic expressions. Compound operators require an existing numeric variable. There is no separate `set x = ...` assignment form.
 
 ### Expressions and operators
 - Arithmetic: `+`, `-`, `*`, `/`, `%`, and `^` where supported.
