@@ -1,15 +1,15 @@
-#include "../TRG-Memory-Variant.h"
+#include "../Axolotl-Memory-Variant.h"
 #include <cassert>
 #include <string>
 #include <utility>
 #include <vector>
 int main() {
     std::string error, block;
-    assert(trg::memory::allocate(128, block, error));
-    trg::memory::VariantValue value;
+    assert(axolotl::memory::allocate(128, block, error));
+    axolotl::memory::VariantValue value;
     const std::vector<std::pair<std::string, std::string>> cases = {
         {
-            "word", "hello TRG"
+            "word", "hello Axolotl"
         }
         , {
             "num", "42.125"
@@ -91,46 +91,46 @@ int main() {
     }
     ;
     for (const auto& item : cases) {
-        assert(trg::memory::variantWrite(block, item.first, item.second, error));
-        assert(trg::memory::variantRead(block, value, error));
+        assert(axolotl::memory::variantWrite(block, item.first, item.second, error));
+        assert(axolotl::memory::variantRead(block, value, error));
         assert(value.type == item.first);
         assert(value.value == item.second);
     }
     // Invalid writes must not damage the previously stored value.
-    assert(trg::memory::variantWrite(block, "u8", "255", error));
-    assert(!trg::memory::variantWrite(block, "u8", "256", error));
-    assert(trg::memory::variantRead(block, value, error));
+    assert(axolotl::memory::variantWrite(block, "u8", "255", error));
+    assert(!axolotl::memory::variantWrite(block, "u8", "256", error));
+    assert(axolotl::memory::variantRead(block, value, error));
     assert(value.type == "u8" && value.value == "255");
-    assert(!trg::memory::variantWrite(block, "toggle", "yes", error));
-    assert(!trg::memory::variantWrite(block, "u8", "-1", error));
-    assert(!trg::memory::variantWrite(block, "i8", "128", error));
-    assert(!trg::memory::variantWrite(block, "i8", "-129", error));
-    assert(!trg::memory::variantWrite(block, "u256", "-1", error));
-    assert(!trg::memory::variantWrite(block, "num", "nan", error));
-    assert(!trg::memory::variantWrite(block, "num", "inf", error));
-    assert(!trg::memory::variantWrite(block, "pointer", "0", error));
+    assert(!axolotl::memory::variantWrite(block, "toggle", "yes", error));
+    assert(!axolotl::memory::variantWrite(block, "u8", "-1", error));
+    assert(!axolotl::memory::variantWrite(block, "i8", "128", error));
+    assert(!axolotl::memory::variantWrite(block, "i8", "-129", error));
+    assert(!axolotl::memory::variantWrite(block, "u256", "-1", error));
+    assert(!axolotl::memory::variantWrite(block, "num", "nan", error));
+    assert(!axolotl::memory::variantWrite(block, "num", "inf", error));
+    assert(!axolotl::memory::variantWrite(block, "pointer", "0", error));
     // A write that does not fit must fail without changing the existing tag.
     std::string tiny;
-    assert(trg::memory::allocate(9, tiny, error));
-    assert(!trg::memory::variantWrite(tiny, "word", "x", error));
-    assert(!trg::memory::variantRead(tiny, value, error));
-    assert(trg::memory::release(tiny, error));
+    assert(axolotl::memory::allocate(9, tiny, error));
+    assert(!axolotl::memory::variantWrite(tiny, "word", "x", error));
+    assert(!axolotl::memory::variantRead(tiny, value, error));
+    assert(axolotl::memory::release(tiny, error));
     std::string type;
-    assert(trg::memory::variantType(block, type, error));
+    assert(axolotl::memory::variantType(block, type, error));
     assert(type == "u8");
     // Unknown reserved header data must be rejected without changing output.
     std::uint64_t blockId = 0;
     std::size_t blockOffset = 0;
-    assert(trg::memory::parse(block, blockId, blockOffset));
-    auto stored = trg::memory::blocks.find(blockId);
-    assert(stored != trg::memory::blocks.end());
+    assert(axolotl::memory::parse(block, blockId, blockOffset));
+    auto stored = axolotl::memory::blocks.find(blockId);
+    assert(stored != axolotl::memory::blocks.end());
     stored->second.bytes[blockOffset + 5] = 1;
-    trg::memory::VariantValue unchanged = value;
-    assert(!trg::memory::variantRead(block, value, error));
+    axolotl::memory::VariantValue unchanged = value;
+    assert(!axolotl::memory::variantRead(block, value, error));
     assert(value.type == unchanged.type && value.value == unchanged.value);
     stored->second.bytes[blockOffset + 5] = 0;
-    assert(trg::memory::variantRead(block, value, error));
-    assert(trg::memory::release(block, error));
-    assert(!trg::memory::variantRead(block, value, error));
+    assert(axolotl::memory::variantRead(block, value, error));
+    assert(axolotl::memory::release(block, error));
+    assert(!axolotl::memory::variantRead(block, value, error));
     return 0;
 }
